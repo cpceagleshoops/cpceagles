@@ -1291,6 +1291,8 @@ const arbCard=i=>`<button type="button" class="arbcard" data-act="arbOpen" data-
 function arbPanel(lv){if(!arb||arb.err||!isCoach())return"";
   const L=arbItems(LV_KEYS.includes(lv)?lv:null);if(!L.length)return"";
   return `<section class="card arbpanel attn" aria-label="Needs review"><div class="spread" style="flex-wrap:wrap;gap:8px"><h2 style="margin:0;font-size:16px">Needs review</h2><span class="chip warn num">${L.length}</span></div>${L.map(arbCard).join("")}</section>`}
+/* Home: one line for coaches when anything needs review. Opens the Calendar on all levels. */
+function arbBanner(){const n=isCoach()?arbItems(null).length:0;return n?`<a class="banner" href="#calendar" data-act="arbGoReview" style="text-decoration:none"><span class="chip warn">Needs review</span><span style="flex:1">${n===1?"1 schedule item needs":n+" schedule items need"} review.</span><b style="color:var(--gold-2)">Review →</b></a>`:""}
 /* Game schedule: the list on the left and the review panel on the right, only when there is something to review. */
 const schedSplit=(lv,main)=>{const p=arbPanel(lv);return p?`<div class="schsplit"><div class="schside">${p}</div><div class="schmain">${main}</div></div>`:main};
 /* Side-by-side view of the items in conflict: what is on the schedule, and what Arbiter has. hot: line indexes to highlight. */
@@ -1806,7 +1808,7 @@ function homeView0(){
   if(isCoach()){
         const feed=items("notes").sort((a,b)=>b.ts-a.ts).slice(0,4);
     const ns=needsScore();
-    return `<div class="head"><div><div class="eyebrow">${longDate(TODAY)}</div><h1>Welcome back, Coach</h1></div>${chips}</div>${ns.length?`<a class="banner" href="#schedule" style="text-decoration:none"><span class="chip warn">Action needed</span><span style="flex:1">${ns.length===1?"1 past game needs":ns.length+" past games need"} a final score.</span><b style="color:var(--gold-2)">Enter scores →</b></a>`:""}${talkCard()}${todayCard()}
+    return `<div class="head"><div><div class="eyebrow">${longDate(TODAY)}</div><h1>Welcome back, Coach</h1></div>${chips}</div>${ns.length?`<a class="banner" href="#schedule" style="text-decoration:none"><span class="chip warn">Action needed</span><span style="flex:1">${ns.length===1?"1 past game needs":ns.length+" past games need"} a final score.</span><b style="color:var(--gold-2)">Enter scores →</b></a>`:""}${arbBanner()}${talkCard()}${todayCard()}
     ${nextGames()}
 `;
   }
@@ -3671,6 +3673,7 @@ function cpcGameExtras(obj,src){const o={...obj};const exh=src.type==="exh";
 
 Object.assign(ACT,{
   arbOpen:d=>arbDlgOpen(d.k,d.key),
+  arbGoReview(){ACT.calLevel({v:"all"});location.hash="calendar"},
   arbClose:()=>arbDlgClose(),
   arbEdit(d){arbDlgClose();if(d.coll==="games")ACT.editGame({id:d.id});else ACT.editEvent({id:d.id})},
   arbDelete(d){arbDlgClose();deleteFlow(d.coll==="games"?"game":"event",d.id)},
