@@ -134,7 +134,10 @@ main{padding:22px clamp(16px,2.6vw,34px) 60px;max-width:1180px;width:100%;min-wi
 .arbitem{padding:10px 0;border-top:1px solid var(--line)}
 .arbcard{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line);padding:10px 0;color:inherit;font:inherit;cursor:pointer}
 .arbcard:first-of-type{margin-top:10px}.arbcard>span:first-child{display:flex;flex-direction:column;gap:2px;min-width:0}.arbcard:hover b,.arbcard:focus-visible b{color:var(--accent-text)}.arbgo{font-size:20px;line-height:1;opacity:.6}
-.cfm.arbdlg{border-color:var(--warn)}.cfm.arbdlg h2{font-size:18px;text-transform:none}.arbacts{display:flex;flex-direction:column;gap:8px;margin-top:14px}.arbacts .btn{justify-content:center}
+.arbcmp{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}.arbcmp>div{display:flex;flex-direction:column;gap:8px;min-width:0}
+.arbev{border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:2px;align-items:flex-start}.arbev.src{border-color:var(--warn);background:var(--warn-bg)}.arbev b{overflow-wrap:anywhere}.arbdiff{color:var(--warn);font-weight:700}
+@media (max-width:520px){.arbcmp{grid-template-columns:1fr}}
+.cfm.arbdlg{width:min(580px,calc(100% - 28px));border-color:var(--warn)}.cfm.arbdlg h2{font-size:18px;text-transform:none}.arbacts{display:flex;flex-direction:column;gap:8px;margin-top:14px}.arbacts .btn{justify-content:center}
 .arbitem p{margin:0 0 4px}
 .arbact{margin-top:8px}
 .chip.gold{background:var(--gold-bg);color:var(--accent-text)}
@@ -1237,7 +1240,7 @@ async function sbLoad(silent){
 /* Arbiter calendar sync, coach view. Loaded for coaches only; a failed load shows no badges rather than stale ones. */
 let arb=null,arbGen=0,arbTimer=0;
 const CANCELLED_CHIP='<span class="chip bad">Cancelled</span>';
-const ARB_LABEL={date:"Date",time:"Tip-off",start:"Start",end:"End",cancelled:"Cancelled"};
+const ARB_LABEL={date:"Date",time:"Tip-off",start:"Start",end:"End",cancelled:"Cancelled"};const ARB_ORDER=Object.keys(ARB_LABEL);
 const ARB_WHY={"no-exact-match":"No matching item on the schedule","shared-local-match":"More than one schedule item matches this game","field-differs":"Same game as one on the schedule, but the end time differs. Set the end time to Arbiter's and it will link on the next check","linked-document-invalid":"The linked schedule item has a date or time that sync can't read. Open it and save it again","missing-from-feed":"Arbiter no longer lists this game. Check Arbiter, then delete the game here if it is off"};
 async function arbLoad(){
   if(!SB||!isCoach()||!sbLoaded)return;const g=++arbGen;let s,f;
@@ -1274,8 +1277,8 @@ const arbFlagTitle=x=>{const d=x.detail||{};const tm=v=>fmtTime(v)||String(v);co
 /* Everything a coach has to settle, one entry each. one: a single level ("V", "JV", "C"), or null for all. */
 function arbItems(one){if(!arb||arb.err)return[];
   const dupLv=x=>{if(x.doc_coll==="games")return one==="V";const d=get("events",x.doc_id);return !!d&&evTeams(d).includes(one)};
-  const held=arb.status.links.filter(l=>!one||l.level===one).map(l=>({l,out:l.fields.filter(x=>x.state==="out")})).filter(x=>x.out.length)
-    .map(({l,out})=>({k:"held",key:verKey(l.coll,l.id),c:l.coll,id:l.id,out,title:`${lvName(l.level)} · ${arbDocLabel(l.coll,l.id)}`,sub:"Differs from Arbiter: "+out.map(f=>ARB_LABEL[f.field]).join(", ")}));
+  const held=arb.status.links.filter(l=>!one||l.level===one).map(l=>({l,out:l.fields.filter(x=>x.state==="out").sort((a,b)=>ARB_ORDER.indexOf(a.field)-ARB_ORDER.indexOf(b.field))})).filter(x=>x.out.length)
+    .map(({l,out})=>({k:"held",key:verKey(l.coll,l.id),c:l.coll,id:l.id,out,fields:l.fields,title:`${lvName(l.level)} · ${arbDocLabel(l.coll,l.id)}`,sub:"Differs from Arbiter: "+out.map(f=>ARB_LABEL[f.field]).join(", ")}));
   const review=arb.flags.filter(x=>x.kind==="review"&&(!one||x.source_level===one))
     .map(x=>({k:"review",key:verKey(x.source_level,x.source_uid),flag:x,title:arbFlagTitle(x),sub:ARB_WHY[x.reason]||"Check this one against Arbiter"}));
   const dups=arb.flags.filter(x=>x.kind==="duplicate"&&(!one||dupLv(x)))
@@ -1289,23 +1292,37 @@ function arbPanel(lv,quiet){if(!arb||!isCoach())return"";
   const last=arb.status.lastOkAt?`Last checked ${ago(new Date(arb.status.lastOkAt).getTime())}`:"Not checked yet";
   const head=quiet?`<h2 style="margin:0;font-size:16px">Needs review</h2><span class="chip warn num">${L.length}</span>`:`<h2 style="margin:0;font-size:16px">Arbiter sync</h2><span class="small muted">${last}</span>`;
   return `<section class="card arbpanel${quiet?" attn":""}" aria-label="${quiet?"Needs review":"Arbiter sync"}"><div class="spread" style="flex-wrap:wrap;gap:8px">${head}</div>${arb.status.enabled?"":`<p class="small muted" style="margin:6px 0 0">Sync is off. An admin turns it on under Staff &amp; changes.</p>`}${L.map(arbCard).join("")||`<p class="small muted" style="margin:8px 0 0">Nothing to review.</p>`}</section>`}
+/* Side-by-side view of the items in conflict: what is on the schedule, and what Arbiter has. hot: line indexes to highlight. */
+const arbEv=(head,title,lines,cancelled,cls="",hot=[])=>`<div class="arbev ${cls}"><div class="eyebrow">${esc(head)}</div><b>${esc(title)}</b>${lines.map((x,i)=>`<div class="small ${hot.includes(i)?"arbdiff":"muted"}">${esc(x)}</div>`).join("")}${cancelled?CANCELLED_CHIP:""}</div>`;
+const arbWhen=(date,a,b)=>[realDate(date)?longDate(D(date)):"No date set",a&&a!=="TBA"?(fmtTime(a)||String(a))+(b?" – "+(fmtTime(b)||String(b)):""):"Time TBA"];
+const arbDocName=(c,d)=>c==="games"?`${vsAt(d)} ${oppName(d.opp)}`:(d.title||"Event");
+function arbDocEv(c,id,head){const d=get(c,id);if(!d)return"";return arbEv(head,arbDocName(c,d),arbWhen(d.date,c==="games"?d.time:d.start,c==="games"?"":d.end),d.cancelled===true)}
+const arbCmp=(left,right)=>`<div class="arbcmp"><div>${left}</div><div>${right}</div></div>`;
+const SCHED="On the schedule";
 /* Resolution dialog for one review card. Reloading the sync status re-renders it, and closes it once the item is settled. */
 let arbDlg=null;
 function arbDlgHTML(i){
   const btn=(act,label,attrs="",cls="")=>`<button type="button" class="btn ${cls}" data-act="${act}" ${attrs}>${esc(label)}</button>`;
   const doc=(c,id)=>`data-coll="${c}" data-id="${esc(id)}"`;const what=c=>c==="games"?"game":"event";
-  let body="",acts=[];
-  if(i.k==="held"){body=`<p class="muted">Arbiter and the schedule don't match. Pick one for each difference, or edit the ${what(i.c)}.</p>${i.out.map(f=>arbHeld(i.c,i.id,f,false)).join("")}`;acts.push(btn("arbEdit","Edit "+what(i.c),doc(i.c,i.id)))}
-  else if(i.k==="dup"){body=`<p class="muted">Another copy of this item is on the schedule. Delete the extra copy. Nothing was removed.</p>`;acts.push(btn("arbEdit","Open this copy",doc(i.c,i.id)),btn("arbDelete","Delete this copy",doc(i.c,i.id),"del"))}
+  let body="",acts=[],cmp="";
+  if(i.k==="held"){const d=get(i.c,i.id)||{};const f={};i.fields.forEach(x=>f[x.field]=x);const off=k=>f[k]&&f[k].state!=="ok";const g=i.c==="games";
+    cmp=arbCmp(arbDocEv(i.c,i.id,SCHED),arbEv("Arbiter",arbDocName(i.c,d),arbWhen(f.date&&f.date.source,g?f.time&&f.time.source:f.start&&f.start.source,g?"":f.end&&f.end.source),!!(f.cancelled&&f.cancelled.source===true),"src",[...(off("date")?[0]:[]),...(off("time")||off("start")||off("end")?[1]:[])]));
+    body=`<p class="muted">Arbiter and the schedule don't match. Pick one for each difference, or edit the ${what(i.c)}.</p>${i.out.map(x=>arbHeld(i.c,i.id,x,false)).join("")}`;acts.push(btn("arbEdit","Edit "+what(i.c),doc(i.c,i.id)))}
+  else if(i.k==="dup"){const d=get(i.c,i.id)||{};const others=items(i.c).filter(x=>x.id!==i.id&&x.date===d.date&&(i.c==="games"?x.opp===d.opp:true)&&!!arbLink(i.c,x.id)).slice(0,2);
+    cmp=arbCmp(arbDocEv(i.c,i.id,"Extra copy"),others.map(x=>arbDocEv(i.c,x.id,"Linked to Arbiter")).join(""));
+    body=`<p class="muted">Another copy of this item is on the schedule. Delete the extra copy. Nothing was removed.</p>`;acts.push(btn("arbEdit","Open this copy",doc(i.c,i.id)),btn("arbDelete","Delete this copy",doc(i.c,i.id),"del"))}
   else{const x=i.flag,d=x.detail||{},lv=x.source_level;body=`<p class="muted">${esc(ARB_WHY[x.reason]||"Check this one against Arbiter")}. Nothing was changed.</p>`;
     const has=d.id&&get(d.coll,d.id);
-    if(x.reason==="missing-from-feed"){if(has)acts.push(btn("arbRv","Keep on the schedule",'data-v="keep"',"gold"),btn("arbEdit","Edit "+what(d.coll),doc(d.coll,d.id)),btn("arbDelete","Delete "+what(d.coll),doc(d.coll,d.id),"del"))}
-    else if(x.reason==="linked-document-invalid"){if(has)acts.push(btn("arbEdit","Edit "+what(d.coll),doc(d.coll,d.id)))}
+    const feedEv=()=>arbEv("Arbiter",d.opponent?`${d.site==="away"?"@":"vs"} ${d.opponent}`:(d.title||"Arbiter game"),arbWhen(d.date,d.time,d.endTime),d.cancelled===true,"src",x.reason==="field-differs"?[1]:[]);
+    if(x.reason==="missing-from-feed"){cmp=arbCmp(has?arbDocEv(d.coll,d.id,SCHED):"",arbEv("Arbiter","No longer listed",[],false,"src"));
+      if(has)acts.push(btn("arbRv","Keep on the schedule",'data-v="keep"',"gold"),btn("arbEdit","Edit "+what(d.coll),doc(d.coll,d.id)),btn("arbDelete","Delete "+what(d.coll),doc(d.coll,d.id),"del"))}
+    else if(x.reason==="linked-document-invalid"){cmp=arbCmp(has?arbDocEv(d.coll,d.id,SCHED):"",d.date?feedEv():"");if(has)acts.push(btn("arbEdit","Edit "+what(d.coll),doc(d.coll,d.id)))}
     else{if(x.reason==="no-exact-match"&&d.opponent&&d.cancelled!==true)acts.push(btn("arbRv","Add to the schedule",'data-v="add"',"gold"));
       const same=[...(lv==="V"?items("games").filter(g=>g.date===d.date).map(g=>["games",g.id]):[]),...items("events").filter(e=>e.date===d.date&&e.kind!=="off"&&evTeams(e).includes(lv)).map(e=>["events",e.id])].slice(0,3);
+      cmp=arbCmp(same.map(([c,id])=>arbDocEv(c,id,SCHED)).join("")||`<div class="arbev"><div class="eyebrow">${SCHED}</div><span class="small muted">Nothing for ${esc(lvName(lv))} that day</span></div>`,feedEv());
       same.forEach(([c,id])=>acts.push(btn("arbEdit","Edit "+arbDocLabel(c,id),doc(c,id))));
       acts.push(btn("arbRv","Ignore this game",'data-v="ignore"'))}}
-  return `<h2 id="arbd-t">${esc(i.title)}</h2>${body}<div class="arbacts">${acts.join("")}</div><div class="row" style="justify-content:flex-end;margin-top:12px"><button type="button" class="btn" data-act="arbClose">Close</button></div>`}
+  return `<h2 id="arbd-t">${esc(i.title)}</h2>${cmp}${body}<div class="arbacts">${acts.join("")}</div><div class="row" style="justify-content:flex-end;margin-top:12px"><button type="button" class="btn" data-act="arbClose">Close</button></div>`}
 function arbDlgClose(){const r=$("#cfmroot");if(arbDlg&&r)r.remove();if(arbDlg)document.removeEventListener("keydown",arbDlgKey,true);arbDlg=null}
 function arbDlgKey(e){if(e.key==="Escape"){e.stopPropagation();arbDlgClose()}}
 function arbDlgRefresh(){if(!arbDlg)return;const i=arbItems(null).find(x=>x.k===arbDlg.k&&x.key===arbDlg.key);const box=$("#cfmroot .arbdlg");if(!i||!box)return arbDlgClose();arbDlg=i;box.innerHTML=arbDlgHTML(i)}
