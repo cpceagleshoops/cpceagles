@@ -1268,14 +1268,17 @@ function arbWarn(c,id){const out=arbOut(c,id);if(!out.length)return"";
 const arbReviewRow=x=>{const d=x.detail||{};const tm=v=>fmtTime(v)||String(v);const when=d.time?tm(d.time)+(x.reason==="field-differs"&&d.endTime?" to "+tm(d.endTime):""):"";
   return `<div class="arbitem"><p><b>${esc(lvName(x.source_level))}</b> · ${[realDate(d.date)?shortDate(d.date):"",when,d.title||"Arbiter game"].filter(Boolean).map(esc).join(" · ")}</p><p class="small muted" style="margin:0">${esc(ARB_WHY[x.reason]||"Check this one against Arbiter")}. Nothing was changed.</p></div>`};
 const arbDupRow=x=>`<div class="arbitem"><p><b>${esc(arbDocLabel(x.doc_coll,x.doc_id))}</b></p><p class="small muted" style="margin:0">Another copy of this item is on the schedule. Delete the extra copy by hand. Nothing was removed.</p><div class="row arbact"><button type="button" class="btn sm" data-act="${x.doc_coll==="games"?"editGame":"editEvent"}" data-id="${esc(x.doc_id)}">Open</button></div></div>`;
-function arbPanel(){if(!arb||!isCoach())return"";
-  if(arb.err)return `<section class="card arbpanel" aria-label="Arbiter sync"><p class="small muted" style="margin:0">Couldn't check Arbiter sync just now. Refresh to try again.</p></section>`;
-  const held=arb.status.links.flatMap(l=>l.fields.filter(x=>x.state==="out").map(x=>({c:l.coll,id:l.id,f:x})));
-  const review=arb.flags.filter(x=>x.kind==="review"),dups=arb.flags.filter(x=>x.kind==="duplicate");
+/* lv: show one level only ("V", "JV", "C"); anything else shows every level. quiet: render nothing unless there is something to review (Calendar). */
+function arbPanel(lv,quiet){if(!arb||!isCoach())return"";const one=LV_KEYS.includes(lv)?lv:null;
+  if(arb.err)return quiet?"":`<section class="card arbpanel" aria-label="Arbiter sync"><p class="small muted" style="margin:0">Couldn't check Arbiter sync just now. Refresh to try again.</p></section>`;
+  const dupLv=x=>{if(x.doc_coll==="games")return one==="V";const d=get("events",x.doc_id);return !!d&&evTeams(d).includes(one)};
+  const held=arb.status.links.filter(l=>!one||l.level===one).flatMap(l=>l.fields.filter(x=>x.state==="out").map(x=>({c:l.coll,id:l.id,lv:l.level,f:x})));
+  const review=arb.flags.filter(x=>x.kind==="review"&&(!one||x.source_level===one)),dups=arb.flags.filter(x=>x.kind==="duplicate"&&(!one||dupLv(x)));
   const sec=(t,n,body)=>n?`<h3 class="arbh">${t} <span class="muted">(${n})</span></h3>${body}`:"";
-  const body=sec("Differs from Arbiter",held.length,held.map(h=>`<div class="arbgroup"><b>${esc(arbDocLabel(h.c,h.id))}</b>${arbHeld(h.c,h.id,h.f,false)}</div>`).join(""))
+  const body=sec("Differs from Arbiter",held.length,held.map(h=>`<div class="arbgroup"><b>${esc(lvName(h.lv))} · ${esc(arbDocLabel(h.c,h.id))}</b>${arbHeld(h.c,h.id,h.f,false)}</div>`).join(""))
     +sec("Needs a look",review.length,review.map(arbReviewRow).join(""))
     +sec("Duplicate copies",dups.length,dups.map(arbDupRow).join(""));
+  if(quiet&&!body)return"";
   const last=arb.status.lastOkAt?`Last checked ${ago(new Date(arb.status.lastOkAt).getTime())}`:"Not checked yet";
   return `<section class="card arbpanel" aria-label="Arbiter sync"><div class="spread" style="flex-wrap:wrap;gap:8px"><h2 style="margin:0;font-size:16px">Arbiter sync</h2><span class="small muted">${last}</span></div>${arb.status.enabled?"":`<p class="small muted" style="margin:6px 0 0">Sync is off. An admin turns it on under Staff &amp; changes.</p>`}${body||`<p class="small muted" style="margin:8px 0 0">Nothing to review.</p>`}</section>`}
 async function arbResolve(c,id,field,action){
@@ -2001,7 +2004,7 @@ function calendarView(){
    <div class="calnav"><button class="btn icon" data-act="calNav" data-dir="-1" aria-label="Previous month">${ARR("M10 3.5L5.5 8 10 12.5")}</button><button class="btn icon" data-act="calNav" data-dir="1" aria-label="Next month">${ARR("M6 3.5L10.5 8 6 12.5")}</button><button class="btn sm" data-act="calToday">Today</button></div></div>
   <div class="calbar2"><div class="seg lvseg" role="group" aria-label="Level">${LV_FILTERS.map(([v,l])=>`<button type="button" data-act="calLevel" data-v="${v}" data-lv="${v}" class="${calLevel===v?"on":""}" aria-pressed="${calLevel===v}" aria-label="${esc(l)}">${lvDot(v)}<span class="lvs">${lvShort[v]}</span><span class="lvl">${esc(l)}</span></button>`).join("")}</div>
    <button class="btn icon" data-act="calSub" aria-label="Subscribe in your phone's calendar" title="Subscribe">${ADDCAL}</button></div>
-  <div class="calmo">${body}</div>`;
+  <div class="calmo">${body}</div>${arbPanel(calLevel,true)}`;
 }
 /* Home: today's events (players see only "Everyone" events) plus the next game */
 function todayCard(){const t=ymd(TODAY);const lv=calLevel;const ok=e=>lvPass(lv,evTeams(e));const L=evs().filter(e=>e.date===t&&ok(e)).sort(evCmp).map(e=>({t:"ev",key:e.start||"",e}));
