@@ -130,6 +130,7 @@ main{padding:22px clamp(16px,2.6vw,34px) 60px;max-width:1180px;width:100%;min-wi
 .arbwarn{border:1px solid var(--warn);border-radius:12px;padding:12px 14px;margin:0 0 10px;background:var(--warn-bg)}
 .arbwarn>b{display:block;margin-bottom:4px}
 .arbpanel{margin-top:14px}
+.arbpanel.attn{border-color:var(--warn)}
 .arbh{font-size:15px;margin:14px 0 4px}
 .arbgroup,.arbitem{padding:10px 0;border-top:1px solid var(--line)}
 .arbitem p{margin:0 0 4px}
@@ -532,7 +533,7 @@ input[type=search]{padding-left:32px;background:var(--bg) url("data:image/svg+xm
   .calbar2{max-width:640px}.calhead-ph{max-width:none}.calttl{font-size:30px;text-transform:uppercase;letter-spacing:.02em}
   .mm-d{min-height:68px}.mm-d .n{width:34px;height:34px;font-size:16px}.mm-dots{height:8px;gap:4px}.mm-dots i{width:7px;height:7px}
 }
-@media (min-width:1080px){.calmo{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:14px;align-items:start}.calmo .mm{margin:0}.calmo .mm-agenda{position:sticky;top:16px;max-height:calc(100vh - 32px);overflow:auto}}
+@media (min-width:1080px){.calmo{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:14px;align-items:start}.calmo .mm{margin:0}.calmo .mm-side{position:sticky;top:16px;max-height:calc(100vh - 32px);overflow:auto}}
 [data-act=pbRoles]{white-space:nowrap;flex:none}
 .topbar .t1{white-space:nowrap}
 @media (max-width:359px){.topbar .sync{display:none}}
@@ -1280,7 +1281,8 @@ function arbPanel(lv,quiet){if(!arb||!isCoach())return"";const one=LV_KEYS.inclu
     +sec("Duplicate copies",dups.length,dups.map(arbDupRow).join(""));
   if(quiet&&!body)return"";
   const last=arb.status.lastOkAt?`Last checked ${ago(new Date(arb.status.lastOkAt).getTime())}`:"Not checked yet";
-  return `<section class="card arbpanel" aria-label="Arbiter sync"><div class="spread" style="flex-wrap:wrap;gap:8px"><h2 style="margin:0;font-size:16px">Arbiter sync</h2><span class="small muted">${last}</span></div>${arb.status.enabled?"":`<p class="small muted" style="margin:6px 0 0">Sync is off. An admin turns it on under Staff &amp; changes.</p>`}${body||`<p class="small muted" style="margin:8px 0 0">Nothing to review.</p>`}</section>`}
+  const head=quiet?`<h2 style="margin:0;font-size:16px">Needs review</h2><span class="chip warn num">${held.length+review.length+dups.length}</span>`:`<h2 style="margin:0;font-size:16px">Arbiter sync</h2><span class="small muted">${last}</span>`;
+  return `<section class="card arbpanel${quiet?" attn":""}" aria-label="${quiet?"Needs review":"Arbiter sync"}"><div class="spread" style="flex-wrap:wrap;gap:8px">${head}</div>${arb.status.enabled?"":`<p class="small muted" style="margin:6px 0 0">Sync is off. An admin turns it on under Staff &amp; changes.</p>`}${body||`<p class="small muted" style="margin:8px 0 0">Nothing to review.</p>`}</section>`}
 async function arbResolve(c,id,field,action){
   const {error}=await SB.rpc("arbiter_resolve_conflict",{p_coll:c,p_id:id,p_field:field,p_action:action});
   if(error)throw new Error(error.message||"Couldn't save. Try again.");
@@ -1991,7 +1993,7 @@ function calMiniMonth(){const first=new Date(calAnchor.getFullYear(),calAnchor.g
     return `<button type="button" class="mm-d ${inM(d)?"":"out"} ${s===t?"today":""} ${s===calSel?"sel":""} ${s<t?"past":""}" data-act="calSel" data-d="${s}" aria-pressed="${s===calSel}" aria-label="${esc(longDate(d))}${L.length?", "+plural(L.length,"item"):""}"><span class="n">${d.getDate()}</span><span class="mm-dots">${ks.map(k=>`<i style="background:${lvCol(k)}"></i>`).join("")}</span></button>`};
   const sd=D(calSel);const L=idx[calSel]||[];
   return `<div class="card mm" id="mm"><div class="mm-wd" aria-hidden="true">${["M","T","W","T","F","S","S"].map(w=>`<span>${w}</span>`).join("")}</div><div class="mm-grid ${calSlide?"slide-"+calSlide:""}" role="grid" aria-label="${esc(first.toLocaleDateString("en-US",{month:"long",year:"numeric"}))}">${cells.map(cell).join("")}</div></div>
-  <div class="card mm-agenda" aria-live="polite"><div class="cdh" id="cd-${calSel}"><b>${sd.toLocaleDateString("en-US",{weekday:"long"})}</b><span class="muted">${mon(sd)} ${sd.getDate()}</span>${calSel===t?'<span class="chip gold">Today</span>':""}${isCoach()?`<button class="btn icon edit addday" data-act="addEventOn" data-d="${calSel}" aria-label="Add event on ${esc(longDate(sd))}">${PLUS}</button>`:""}</div><div class="list">${L.map(x=>evRow(x)).join("")||`<p class="muted small cnone">Nothing scheduled</p>`}</div></div>`}
+  <div class="mm-side"><div class="card mm-agenda" aria-live="polite"><div class="cdh" id="cd-${calSel}"><b>${sd.toLocaleDateString("en-US",{weekday:"long"})}</b><span class="muted">${mon(sd)} ${sd.getDate()}</span>${calSel===t?'<span class="chip gold">Today</span>':""}${isCoach()?`<button class="btn icon edit addday" data-act="addEventOn" data-d="${calSel}" aria-label="Add event on ${esc(longDate(sd))}">${PLUS}</button>`:""}</div><div class="list">${L.map(x=>evRow(x)).join("")||`<p class="muted small cnone">Nothing scheduled</p>`}</div></div>${arbPanel(calLevel,true)}</div>`}
 let calSlide="";
 function calendarView(){
   const label=calAnchor.toLocaleDateString("en-US",{month:"long",year:"numeric"});
@@ -2004,7 +2006,7 @@ function calendarView(){
    <div class="calnav"><button class="btn icon" data-act="calNav" data-dir="-1" aria-label="Previous month">${ARR("M10 3.5L5.5 8 10 12.5")}</button><button class="btn icon" data-act="calNav" data-dir="1" aria-label="Next month">${ARR("M6 3.5L10.5 8 6 12.5")}</button><button class="btn sm" data-act="calToday">Today</button></div></div>
   <div class="calbar2"><div class="seg lvseg" role="group" aria-label="Level">${LV_FILTERS.map(([v,l])=>`<button type="button" data-act="calLevel" data-v="${v}" data-lv="${v}" class="${calLevel===v?"on":""}" aria-pressed="${calLevel===v}" aria-label="${esc(l)}">${lvDot(v)}<span class="lvs">${lvShort[v]}</span><span class="lvl">${esc(l)}</span></button>`).join("")}</div>
    <button class="btn icon" data-act="calSub" aria-label="Subscribe in your phone's calendar" title="Subscribe">${ADDCAL}</button></div>
-  <div class="calmo">${body}</div>${arbPanel(calLevel,true)}`;
+  <div class="calmo">${body}</div>`;
 }
 /* Home: today's events (players see only "Everyone" events) plus the next game */
 function todayCard(){const t=ymd(TODAY);const lv=calLevel;const ok=e=>lvPass(lv,evTeams(e));const L=evs().filter(e=>e.date===t&&ok(e)).sort(evCmp).map(e=>({t:"ev",key:e.start||"",e}));
