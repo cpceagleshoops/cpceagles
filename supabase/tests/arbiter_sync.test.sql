@@ -1,0 +1,406 @@
+-- Local-only, fully rolled back. Run against the local stack:
+--   docker exec -i supabase_db_cpceagles psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/arbiter_sync.test.sql
+
+begin;
+
+create function pg_temp.check(p_ok boolean, p_label text) returns void
+language plpgsql as $fn$
+begin
+  if not coalesce(p_ok, false) then raise exception 'FAILED: %', p_label; end if;
+  raise notice 'ok: %', p_label;
+end $fn$;
+
+create function pg_temp.expect_error(p_sql text, p_pattern text) returns void
+language plpgsql as $fn$
+begin
+  begin
+    execute p_sql;
+  exception when others then
+    if sqlerrm like p_pattern then
+      raise notice 'ok: error matches % for %', p_pattern, left(p_sql, 60);
+      return;
+    end if;
+    raise exception 'FAILED: unexpected error "%" for %', sqlerrm, p_sql;
+  end;
+  raise exception 'FAILED: no error matching "%" for %', p_pattern, p_sql;
+end $fn$;
+
+update public.arbiter_sync_settings set enabled = true;
+
+insert into public.docs (coll, id, data) values
+  ('games', 'g1', '{"date":"2026-12-03","time":"7:00 PM","opp":"mh"}'),
+  ('games', 'g2', '{"date":"2026-12-10","time":"19:00","opp":"x","deleted":true}'),
+  ('events', 'e1', '{"kind":"game","who":"all","date":"2026-12-03","start":"19:00","end":"21:00"}'),
+  ('events', 'e2', '{"kind":"game","who":"all","date":"2026-12-04","start":"19:00","end":"21:00"}');
+
+-- Time parsing matches the app's comparison rules.
+select pg_temp.check(public.arbiter_parse_time('7:00 PM') = '19:00', 'parse 7:00 PM');
+select pg_temp.check(public.arbiter_parse_time('19:00') = '19:00', 'parse 24-hour time');
+select pg_temp.check(public.arbiter_parse_time('12:00 AM') = '00:00', 'parse 12:00 AM as midnight');
+select pg_temp.check(public.arbiter_parse_time('12:30 PM') = '12:30', 'parse 12:30 PM as noon');
+select pg_temp.check(public.arbiter_parse_time('7 pm') = '19:00', 'parse bare hour with pm');
+select pg_temp.check(public.arbiter_parse_time(U&'\00a07:00\00a0PM') = '19:00', 'parse no-break spaces');
+select pg_temp.check(public.arbiter_parse_time('TBA') = 'TBA', 'parse TBA');
+select pg_temp.check(public.arbiter_parse_time('') = '', 'parse empty time');
+select pg_temp.check(public.arbiter_parse_time('7:60 PM') is null, 'reject minute 60');
+select pg_temp.check(public.arbiter_parse_time('13:00 PM') is null, 'reject 13 PM');
+select pg_temp.check(public.arbiter_parse_time('24:00') is null, 'reject 24:00');
+select pg_temp.check(public.arbiter_parse_time('noon') is null, 'reject words');
+
+-- Snapshot shape: only the managed fields, typed.
+select pg_temp.check(public.arbiter_valid_snapshot('games', '{"date":"2026-12-03","time":"19:00","cancelled":false}'), 'valid game snapshot');
+select pg_temp.check(not public.arbiter_valid_snapshot('games', '{}'), 'empty snapshot rejected');
+select pg_temp.check(not public.arbiter_valid_snapshot('games', '{"date":"2026-12-03","start":"19:00"}'), 'start is not a game field');
+select pg_temp.check(not public.arbiter_valid_snapshot('events', '{"date":"2026-12-03","start":"19:00","end":"","cancelled":"false"}'), 'cancelled must be boolean');
+select pg_temp.check(not public.arbiter_valid_snapshot('games', '{"date":"12/03/2026","time":"19:00","cancelled":false}'), 'date must be ISO');
+select pg_temp.check(not public.arbiter_valid_snapshot('events', '{"date":"2026-12-03","start":"TBA","end":"","cancelled":false}'), 'feed times must be HH:MM');
+
+-- Link creation: guarded by settings, document checks and the same snapshot rules.
+select pg_temp.expect_error($$select public.arbiter_create_link('V','u-g1','games','g1','{"date":"2026-12-03","time":"19:00","cancelled":false}','{"time":"19:00"}')$$, '%Invalid Arbiter link changes%');
+select pg_temp.expect_error($$select public.arbiter_create_link('JV','u-e2','events','e2','{"date":"2026-12-04","start":"20:00","end":"21:00","cancelled":false}','{}')$$, '%Document does not match%');
+select pg_temp.expect_error($$select public.arbiter_create_link('V','u-g2','games','g2','{"date":"2026-12-10","time":"19:00","cancelled":false}','{}')$$, '%Linked document missing or invalid%');
+
+-- g1 has no cancelled key: a missing flag means not cancelled, so nothing changes.
+do $do$
+declare r jsonb;
+begin
+  r := public.arbiter_create_link('V','u-g1','games','g1','{"date":"2026-12-03","time":"19:00","cancelled":false}','{}');
+  perform pg_temp.check(r->>'changed' = 'false' and r->>'revision' = '0', 'create_link leaves a matching document unchanged');
+  r := public.arbiter_create_link('JV','u-e1','events','e1','{"date":"2026-12-03","start":"19:00","end":"21:00","cancelled":false}','{}');
+  perform pg_temp.check(r->>'changed' = 'false', 'create_link links a matching event');
+  perform pg_temp.expect_error($$select public.arbiter_create_link('C','u-dup','events','e1','{"date":"2026-12-03","start":"19:00","end":"21:00","cancelled":false}','{}')$$, '%duplicate key%');
+  r := public.arbiter_create_link('C','u-e2','events','e2','{"date":"2026-12-04","start":"19:00","end":"21:00","cancelled":true}','{"cancelled":true}');
+  perform pg_temp.check(r->>'changed' = 'true', 'create_link writes a cancelled flag');
+  perform pg_temp.check(exists(select 1 from public.audit where actor = 'arbiter-sync' and coll = 'events' and doc_id = 'e2' and action = 'update'),
+    'link creation audits as arbiter-sync');
+  perform pg_temp.check((select data->>'cancelled' from public.docs where coll = 'events' and id = 'e2') = 'true', 'cancelled flag is visible on the event');
+end $do$;
+
+-- Applying a feed to a game with a box score keyed by its date: the date move is
+-- held for a coach; a cancellation applies.
+insert into public.docs (coll, id, data) values ('statgames', '2026-12-03', '{"lines":[]}');
+select pg_temp.expect_error($$select public.arbiter_apply_source('V','u-g1',9,'{"date":"2026-12-05","time":"19:00","cancelled":true}')$$, '%Stale Arbiter association revision%');
+select pg_temp.expect_error($$select public.arbiter_apply_source('V','nope',0,'{"date":"2026-12-05","time":"19:00","cancelled":true}')$$, '%association not found%');
+select pg_temp.expect_error($$select public.arbiter_apply_source('V','u-g1',0,'{"date":"2026-12-05","time":"19:00"}')$$, '%Invalid Arbiter projection%');
+
+do $do$
+declare r jsonb; d jsonb;
+begin
+  r := public.arbiter_apply_source('V','u-g1',0,'{"date":"2026-12-05","time":"19:00","cancelled":true}');
+  select data into d from public.docs where coll = 'games' and id = 'g1';
+  perform pg_temp.check(r->>'revision' = '1' and r->>'changed' = 'true', 'apply advances revision and reports change');
+  perform pg_temp.check((r->'conflicts') ? 'date' and not ((r->'conflicts') ? 'cancelled'), 'game date move is held when a box score is keyed by the date');
+  perform pg_temp.check(d->>'date' = '2026-12-03', 'game date stays on the coach value');
+  perform pg_temp.check((d->>'cancelled')::boolean and d->>'time' = '7:00 PM', 'cancellation applied; unchanged time kept as written');
+  perform pg_temp.check(exists(select 1 from public.audit where actor = 'arbiter-sync' and coll = 'games' and doc_id = 'g1' and action = 'update'),
+    'sync update audits as arbiter-sync');
+end $do$;
+
+select pg_temp.expect_error($$select public.arbiter_apply_source('V','u-g1',0,'{"date":"2026-12-05","time":"19:00","cancelled":true}')$$, '%Stale Arbiter association revision%');
+
+do $do$
+declare r jsonb; d jsonb;
+begin
+  r := public.arbiter_apply_source('V','u-g1',1,'{"date":"2026-12-05","time":"19:00","cancelled":false}');
+  select data into d from public.docs where coll = 'games' and id = 'g1';
+  perform pg_temp.check(r->>'revision' = '2' and (d->>'cancelled')::boolean = false, 'feed restoring a game clears the cancellation');
+end $do$;
+
+do $do$
+declare r jsonb;
+begin
+  r := public.arbiter_apply_source('V','u-g1',2,'{"date":"2026-12-05","time":"19:00","cancelled":false}');
+  perform pg_temp.check(r->>'revision' = '2' and r->>'changed' = 'false', 'identical snapshot leaves revision and document unchanged');
+end $do$;
+
+-- Event edits: feed changes apply when the coach has not edited; coach edits are kept.
+do $do$
+declare r jsonb; d jsonb;
+begin
+  r := public.arbiter_apply_source('JV','u-e1',0,'{"date":"2026-12-03","start":"19:00","end":"21:30","cancelled":false}');
+  select data into d from public.docs where coll = 'events' and id = 'e1';
+  perform pg_temp.check(d->>'end' = '21:30' and r->'conflicts' = '{}'::jsonb, 'unedited event field syncs');
+
+  update public.docs set data = jsonb_set(data, '{start}', '"20:00"') where coll = 'events' and id = 'e1';
+  r := public.arbiter_apply_source('JV','u-e1',1,'{"date":"2026-12-03","start":"19:30","end":"21:30","cancelled":false}');
+  select data into d from public.docs where coll = 'events' and id = 'e1';
+  perform pg_temp.check(d->>'start' = '20:00' and (r->'conflicts'->'start'->>'local') = '20:00'
+    and (r->'conflicts'->'start'->>'source') = '19:30', 'coach edit is kept and recorded as a conflict');
+
+  update public.docs set data = jsonb_set(data, '{start}', '"19:30"') where coll = 'events' and id = 'e1';
+  r := public.arbiter_apply_source('JV','u-e1',2,'{"date":"2026-12-03","start":"19:30","end":"21:30","cancelled":false}');
+  perform pg_temp.check(r->'conflicts' = '{}'::jsonb and r->>'revision' = '2', 'matching the feed again reports no conflict and leaves the link unchanged');
+
+  update public.docs set data = jsonb_set(data, '{start}', '"21:00"') where coll = 'events' and id = 'e1';
+end $do$;
+
+do $do$
+declare r jsonb; d jsonb;
+begin
+  r := public.arbiter_apply_source('JV','u-e1',2,'{"date":"2026-12-03","start":"19:30","end":"19:00","cancelled":false}');
+  select data into d from public.docs where coll = 'events' and id = 'e1';
+  perform pg_temp.check(r->>'changed' = 'false' and d->>'end' = '21:30' and (r->'conflicts'->'end'->>'source') = '19:00',
+    'merged time that would be invalid is held as a conflict and not written');
+end $do$;
+
+-- Disabled sync refuses every write path.
+update public.arbiter_sync_settings set enabled = false;
+select pg_temp.expect_error($$select public.arbiter_apply_source('V','u-g1',2,'{"date":"2026-12-05","time":"19:00","cancelled":false}')$$, '%Arbiter sync is disabled%');
+select pg_temp.expect_error($$select public.arbiter_create_link('V','u-new','games','g1','{"date":"2026-12-03","time":"19:00","cancelled":false}','{}')$$, '%Arbiter sync is disabled%');
+update public.arbiter_sync_settings set enabled = true;
+
+-- Privileges: only the worker role can run the write RPCs.
+select pg_temp.check(has_function_privilege('service_role', 'public.arbiter_apply_source(text,text,bigint,jsonb)', 'EXECUTE')
+  and not has_function_privilege('authenticated', 'public.arbiter_apply_source(text,text,bigint,jsonb)', 'EXECUTE')
+  and not has_function_privilege('anon', 'public.arbiter_apply_source(text,text,bigint,jsonb)', 'EXECUTE'),
+  'apply RPC is callable only by service_role');
+select pg_temp.check(has_function_privilege('service_role', 'public.arbiter_create_link(text,text,text,text,jsonb,jsonb)', 'EXECUTE')
+  and not has_function_privilege('authenticated', 'public.arbiter_create_link(text,text,text,text,jsonb,jsonb)', 'EXECUTE'),
+  'create_link RPC is callable only by service_role');
+select pg_temp.check(not has_function_privilege('authenticated', 'public.arbiter_valid_snapshot(text,jsonb)', 'EXECUTE')
+  and not has_function_privilege('anon', 'public.arbiter_parse_time(text)', 'EXECUTE'),
+  'helper functions are not callable by app roles');
+select pg_temp.check(not has_any_column_privilege('authenticated', 'public.arbiter_sync_links', 'SELECT')
+  and not has_any_column_privilege('anon', 'public.arbiter_sync_links', 'SELECT'),
+  'app roles cannot read the link table; coaches use arbiter_sync_status');
+select pg_temp.check(has_column_privilege('authenticated', 'public.arbiter_sync_settings', 'enabled', 'UPDATE')
+  and not has_column_privilege('authenticated', 'public.arbiter_sync_settings', 'singleton', 'UPDATE'),
+  'only the enabled flag is writable by app roles');
+select pg_temp.check(not has_table_privilege('service_role', 'public.arbiter_sync_links', 'INSERT'),
+  'worker cannot write links directly');
+
+-- A staff coach cannot read the link table directly.
+insert into public.staff (email, name, role, active) values ('coach@example.test', 'Coach', 'coach', true);
+set local role authenticated;
+select set_config('request.jwt.claims', '{"email":"coach@example.test","role":"authenticated"}', true);
+select pg_temp.expect_error($$select source_snapshot from public.arbiter_sync_links$$, '%permission denied%');
+reset role;
+
+-- A link whose document was deleted is a tombstone: a surviving copy of the game can take it over.
+insert into public.docs (coll, id, data) values
+  ('games', 'g-dead', '{"date":"2026-12-20","time":"19:00","opp":"mh"}'),
+  ('games', 'g-copy', '{"date":"2026-12-20","time":"19:00","opp":"mh"}');
+select public.arbiter_create_link('V','u-dead','games','g-dead','{"date":"2026-12-20","time":"19:00","cancelled":false}','{}');
+select pg_temp.expect_error($$select public.arbiter_create_link('V','u-dead','games','g-copy','{"date":"2026-12-20","time":"19:00","cancelled":false}','{}')$$, '%duplicate key%');
+delete from public.docs where coll = 'games' and id = 'g-dead';
+select pg_temp.check((select count(*) from public.arbiter_sync_links where source_uid = 'u-dead' and doc_id = 'g-dead') = 1,
+  'deleting a linked game leaves its link as a tombstone');
+select public.arbiter_create_link('V','u-dead','games','g-copy','{"date":"2026-12-20","time":"19:00","cancelled":false}','{}');
+select pg_temp.check((select doc_id from public.arbiter_sync_links where source_level = 'V' and source_uid = 'u-dead') = 'g-copy',
+  'a surviving copy takes over the link of a deleted game');
+delete from public.docs where coll = 'games' and id = 'g-copy';
+
+-- Feed URLs come only from Vault, through a worker-only function.
+select vault.create_secret('https://feeds.example.test/v.ics', 'arbiter_feed_v', 'test feed');
+select pg_temp.check(public.arbiter_feed_url('V') = 'https://feeds.example.test/v.ics', 'feed url read from vault');
+select pg_temp.check(public.arbiter_feed_url('C') is null, 'missing feed url is null');
+select pg_temp.expect_error($$select public.arbiter_feed_url('X')$$, '%Invalid Arbiter level%');
+select pg_temp.check(has_function_privilege('service_role', 'public.arbiter_feed_url(text)', 'EXECUTE')
+  and not has_function_privilege('authenticated', 'public.arbiter_feed_url(text)', 'EXECUTE')
+  and not has_function_privilege('anon', 'public.arbiter_feed_url(text)', 'EXECUTE'),
+  'feed url RPC is callable only by service_role');
+
+select pg_temp.check(not has_function_privilege('authenticated', 'public.arbiter_add_source(text,text,text,text,text,jsonb)', 'EXECUTE')
+  and has_function_privilege('service_role', 'public.arbiter_add_source(text,text,text,text,text,jsonb)', 'EXECUTE'),
+  'add RPC is callable only by service_role');
+
+-- Adding feed events: never cancelled, never onto an occupied day, never a bad name or time.
+select pg_temp.expect_error($$select public.arbiter_add_source('X','u-add-x0','X: CPC @ Lions','Lions','home','{"date":"2026-12-06","start":"18:00","end":"19:30","cancelled":false}')$$, '%Invalid Arbiter level for add%');
+select pg_temp.expect_error($$select public.arbiter_add_source('JV','u-add-x','JV: CPC @ Lions','Lions','home','{"date":"2026-12-06","start":"18:00","end":"19:30","cancelled":true}')$$, '%Invalid Arbiter projection%');
+select pg_temp.expect_error($$select public.arbiter_add_source('JV','u-add-y','JV: CPC @ Lions','Lions','home','{"date":"2026-12-03","start":"18:00","end":"19:30","cancelled":false}')$$, '%Local schedule item already occupies this date%');
+select pg_temp.expect_error(format($$select public.arbiter_add_source('JV','u-add-long',%L,'Lions','home','{"date":"2026-12-06","start":"18:00","end":"19:30","cancelled":false}')$$, 'vs ' || repeat('x', 78)), '%Invalid Arbiter title%');
+select pg_temp.expect_error($$select public.arbiter_add_source('C','u-add-z','C: CPC @ Lions','Lions','home','{"date":"2026-12-04","start":"18:00","end":"19:30","cancelled":false}')$$, '%Local schedule item already occupies this date%');
+
+do $do$
+declare r jsonb; d jsonb;
+begin
+  r := public.arbiter_add_source('JV','u-add-1','JV: CPC @ Lions','Lions','home','{"date":"2026-12-06","start":"18:00","end":"19:30","cancelled":false}');
+  select data into d from public.docs where coll = 'events' and id = r->>'id';
+  perform pg_temp.check(r->>'changed' = 'true' and r->>'revision' = '0' and (r->>'id') like 'arb-jv-%',
+    'add creates a JV event with a deterministic id');
+  perform pg_temp.check(d->>'title' = 'JV: CPC @ Lions' and d->>'start' = '18:00' and d->>'end' = '19:30'
+    and d->'teams' = '["JV"]'::jsonb and d->>'kind' = 'game' and d->>'who' = 'all' and d->>'author' = 'arbiter-sync',
+    'added event has the app event shape');
+  perform pg_temp.check(exists(select 1 from public.arbiter_sync_links where source_level = 'JV' and source_uid = 'u-add-1' and doc_id = r->>'id'),
+    'add writes the link for the new document');
+  perform pg_temp.check(exists(select 1 from public.audit where actor = 'arbiter-sync' and coll = 'events' and doc_id = r->>'id' and action = 'insert'),
+    'added event audits as arbiter-sync');
+  perform pg_temp.expect_error($$select public.arbiter_add_source('JV','u-add-2','JV: CPC @ Lions','Lions','home','{"date":"2026-12-06","start":"18:00","end":"19:30","cancelled":false}')$$, '%already occupies%');
+end $do$;
+
+-- Varsity adds a game: refused on an occupied day, creates the opponent once, and reuses it by exact name.
+select pg_temp.expect_error($$select public.arbiter_add_source('V','u-add-vx','','Hawks','home','{"date":"2026-12-03","time":"18:00","cancelled":false}')$$, '%Local schedule item already occupies this date%');
+select pg_temp.expect_error($$select public.arbiter_add_source('V','u-add-vb','','Hawks','home','{"date":"2026-12-07","start":"18:00","end":"19:30","cancelled":false}')$$, '%Invalid Arbiter projection%');
+select pg_temp.expect_error($$select public.arbiter_add_source('V','u-add-vc','','   ','home','{"date":"2026-12-07","time":"18:00","cancelled":false}')$$, '%Invalid Arbiter opponent%');
+select pg_temp.expect_error($$select public.arbiter_add_source('V','u-add-vd','','Hawks','courtside','{"date":"2026-12-07","time":"18:00","cancelled":false}')$$, '%Invalid Arbiter projection%');
+
+do $do$
+declare r jsonb; d jsonb; o jsonb; r2 jsonb; d2 jsonb;
+begin
+  r := public.arbiter_add_source('V','u-add-v1','CPC @ Hawks','Hawks','away','{"date":"2026-12-07","time":"18:00","cancelled":false}');
+  select data into d from public.docs where coll = 'games' and id = r->>'id';
+  select data into o from public.docs where coll = 'opps' and data->>'name' = 'Hawks';
+  perform pg_temp.check(r->>'changed' = 'true' and (r->>'id') like 'arb-v-%', 'varsity add creates a game with a deterministic id');
+  perform pg_temp.check(d->>'date' = '2026-12-07' and d->>'time' = '18:00' and d->>'site' = 'away'
+    and (d->>'home')::boolean = false and (d->>'lg')::boolean = false and d->>'opp' = (select id from public.docs where coll = 'opps' and data->>'name' = 'Hawks'),
+    'varsity game has the app game shape with the new opponent');
+  perform pg_temp.check(o->>'status' = 'none' and (o->>'league')::boolean = false and o->'keys' = '[]'::jsonb,
+    'new varsity opponent has the app opponent shape');
+  perform pg_temp.check(exists(select 1 from public.arbiter_sync_links where source_level = 'V' and source_uid = 'u-add-v1' and doc_coll = 'games' and doc_id = r->>'id'),
+    'varsity add writes a games link');
+
+  r2 := public.arbiter_add_source('V','u-add-v2','hawks  ','hawks  ','home','{"date":"2026-12-08","time":"19:00","cancelled":false}');
+  select data into d2 from public.docs where coll = 'games' and id = r2->>'id';
+  perform pg_temp.check(d2->>'opp' = d->>'opp' and (select count(*) from public.docs where coll = 'opps' and lower(data->>'name') = 'hawks') = 1,
+    'second varsity add reuses the opponent by exact name, case and spacing');
+end $do$;
+
+-- Two existing opponents that differ only in case: the add reuses the first by id, without error.
+insert into public.docs (coll, id, data) values
+  ('opps', 'o-rival-b', '{"name":"Rival Five","city":"","status":"none","league":false,"coach":{},"keys":[],"players":[],"last":[]}'),
+  ('opps', 'o-rival-a', '{"name":"rival five","city":"","status":"none","league":false,"coach":{},"keys":[],"players":[],"last":[]}');
+
+do $do$
+declare r jsonb; d jsonb;
+begin
+  r := public.arbiter_add_source('V','u-add-v3','','RIVAL five','home','{"date":"2026-12-09","time":"18:00","cancelled":false}');
+  select data into d from public.docs where coll = 'games' and id = r->>'id';
+  perform pg_temp.check(d->>'opp' = 'o-rival-a', 'varsity add reuses the first of several case-variant opponents');
+end $do$;
+
+-- Varsity dates follow the same merge as every other field: an unedited date
+-- moves with Arbiter, a coach-edited date is held, and the coach can take
+-- Arbiter's date. Only a box score keyed by the date blocks the move.
+insert into public.docs (coll, id, data) values ('games', 'g-mv', '{"date":"2026-12-21","time":"19:00","opp":"mh"}');
+select public.arbiter_create_link('V','u-mv','games','g-mv','{"date":"2026-12-21","time":"19:00","cancelled":false}','{}');
+do $do$
+declare r jsonb;
+begin
+  r := public.arbiter_apply_source('V','u-mv',0,'{"date":"2026-12-22","time":"19:00","cancelled":false}');
+  perform pg_temp.check(r->>'changed' = 'true' and r->'conflicts' = '{}'::jsonb
+    and (select data->>'date' from public.docs where coll = 'games' and id = 'g-mv') = '2026-12-22',
+    'unedited varsity game date moves with Arbiter');
+  update public.docs set data = data || '{"date":"2026-12-23"}' where coll = 'games' and id = 'g-mv';
+  r := public.arbiter_apply_source('V','u-mv',1,'{"date":"2026-12-24","time":"19:00","cancelled":false}');
+  perform pg_temp.check(r->>'changed' = 'false' and (r->'conflicts') ? 'date'
+    and (select data->>'date' from public.docs where coll = 'games' and id = 'g-mv') = '2026-12-23',
+    'coach-edited varsity game date is held as a conflict');
+  insert into public.docs (coll, id, data) values ('statgames', '2026-12-24', '{"lines":[]}');
+end $do$;
+
+-- Coach side: status, fix-or-fail, audit attribution, and persisted flags.
+create function pg_temp.field_state(p_coll text, p_id text, p_field text) returns text
+language sql as $fn$
+  select f ->> 'state' from jsonb_array_elements((public.arbiter_sync_status()) -> 'links') as l,
+    jsonb_array_elements(l -> 'fields') as f
+  where l ->> 'coll' = p_coll and l ->> 'id' = p_id and f ->> 'field' = p_field
+$fn$;
+
+select set_config('app.actor', '', true);
+
+select set_config('request.jwt.claims', '{"email":"nobody@example.test","role":"authenticated"}', true);
+select pg_temp.expect_error($$select public.arbiter_sync_status()$$, '%Staff only%');
+select pg_temp.expect_error($$select public.arbiter_resolve_conflict('events','e1','start','keep_mine')$$, '%Staff only%');
+
+select set_config('request.jwt.claims', '{"email":"coach@example.test","role":"authenticated"}', true);
+select pg_temp.check((public.arbiter_sync_status() ->> 'enabled')::boolean, 'status reports the enabled flag to staff');
+select pg_temp.check(not (public.arbiter_sync_status()::text like '%acknowledged%') and not (public.arbiter_sync_status()::text like '%source_snapshot%'),
+  'status exposes no acknowledgement or source snapshot column');
+select pg_temp.check(pg_temp.field_state('games', 'g1', 'date') = 'out' and pg_temp.field_state('games', 'g1', 'time') = 'ok',
+  'a held game date is out of sync and a matching time is ok');
+select pg_temp.check(pg_temp.field_state('events', 'e1', 'start') = 'out' and pg_temp.field_state('events', 'e1', 'end') = 'out',
+  'event fields differing from the feed are out of sync');
+
+select pg_temp.check(public.arbiter_resolve_conflict('events', 'e1', 'start', 'keep_mine') ->> 'action' = 'keep_mine',
+  'keep_mine is accepted for a held event field');
+select pg_temp.check(pg_temp.field_state('events', 'e1', 'start') = 'kept'
+  and (select data ->> 'start' from public.docs where coll = 'events' and id = 'e1') = '21:00',
+  'keep_mine marks the field kept and leaves the coach value');
+select pg_temp.expect_error($$select public.arbiter_resolve_conflict('games','g1','time','use_arbiter')$$, '%Already matches Arbiter%');
+select pg_temp.expect_error($$select public.arbiter_resolve_conflict('games','g1','date','use_arbiter')$$, '%applied by hand%');
+select pg_temp.expect_error($$select public.arbiter_resolve_conflict('games','g-mv','date','use_arbiter')$$, '%applied by hand%');
+delete from public.docs where coll = 'statgames' and id = '2026-12-24';
+select public.arbiter_resolve_conflict('games', 'g-mv', 'date', 'use_arbiter');
+select pg_temp.check((select data ->> 'date' from public.docs where coll = 'games' and id = 'g-mv') = '2026-12-24',
+  'use_arbiter moves a varsity game date when no box score is keyed by either date');
+select pg_temp.expect_error($$select public.arbiter_resolve_conflict('events','e1','start','delete')$$, '%Invalid action%');
+select pg_temp.expect_error($$select public.arbiter_resolve_conflict('games','g1','opp','keep_mine')$$, '%Not an Arbiter field%');
+select pg_temp.expect_error($$select public.arbiter_resolve_conflict('games','nope','date','keep_mine')$$, '%Not linked to Arbiter%');
+select pg_temp.expect_error($$select public.arbiter_resolve_conflict('events','e1','end','use_arbiter')$$, '%invalid event time%');
+
+select public.arbiter_resolve_conflict('games', 'g1', 'date', 'keep_mine');
+select pg_temp.check(pg_temp.field_state('games', 'g1', 'date') = 'kept', 'a game date can be kept, not moved');
+
+-- A coach edit that differs from the acknowledged value reopens the hold.
+update public.docs set data = jsonb_set(data, '{start}', '"20:00"') where coll = 'events' and id = 'e1';
+select pg_temp.check(pg_temp.field_state('events', 'e1', 'start') = 'out', 'a new coach value reopens a kept hold');
+select pg_temp.expect_error($$select public.arbiter_resolve_conflict('events','e1','end','use_arbiter')$$, '%invalid event time%');
+
+select public.arbiter_resolve_conflict('events', 'e1', 'start', 'use_arbiter');
+select pg_temp.check((select data ->> 'start' from public.docs where coll = 'events' and id = 'e1') = '19:30'
+  and pg_temp.field_state('events', 'e1', 'start') = 'ok'
+  and not ((select acknowledged from public.arbiter_sync_links where doc_coll = 'events' and doc_id = 'e1') ? 'start'),
+  'use_arbiter writes the Arbiter value, clears the hold and the acknowledgement');
+select pg_temp.check((select actor from public.audit where coll = 'events' and doc_id = 'e1' order by id desc limit 1) = 'coach@example.test',
+  'a coach fix audits under the coach email, not arbiter-sync');
+
+select set_config('request.jwt.claims', '{"email":"nobody@example.test","role":"authenticated"}', true);
+select pg_temp.expect_error($$select public.arbiter_resolve_conflict('games','g1','date','keep_mine')$$, '%Staff only%');
+select set_config('request.jwt.claims', '{"email":"coach@example.test","role":"authenticated"}', true);
+
+-- Flags: the worker replaces the whole set for a running run only.
+do $do$
+declare v_run bigint; v_done bigint; n integer;
+begin
+  insert into public.arbiter_sync_runs (outcome) values ('running') returning id into v_run;
+  n := public.arbiter_publish_flags(v_run,
+    '[{"level":"V","uid":"u-x","reason":"no-exact-match","detail":{"date":"2026-12-12","time":"19:00"}}]'::jsonb,
+    '[{"collection":"games","id":"g1","reason":"duplicate-local","level":"V"}]'::jsonb);
+  perform pg_temp.check(n = 2 and (select count(*) from public.arbiter_sync_flags where run_id = v_run) = 2,
+    'publish stores the review and duplicate flags for the run');
+  n := public.arbiter_publish_flags(v_run, '[]'::jsonb, '[]'::jsonb);
+  perform pg_temp.check((select count(*) from public.arbiter_sync_flags) = 0, 'a later publish replaces the flag set');
+
+  n := public.arbiter_publish_flags(v_run,
+    '[{"level":"V","uid":"u-y","reason":"field-differs"}]'::jsonb, '[]'::jsonb);
+  insert into public.arbiter_sync_runs (outcome) values ('ok') returning id into v_done;
+  perform pg_temp.check((select count(*) from public.arbiter_sync_flags) = 1, 'review flag persists for the coach to read');
+  perform pg_temp.expect_error(format($$select public.arbiter_publish_flags(%s, '[]'::jsonb, '[]'::jsonb)$$, v_done), '%Run is not active%');
+  perform pg_temp.expect_error(format($$select public.arbiter_publish_flags(%s, '[{"level":"V","uid":"u-z","reason":"Bad Reason"}]'::jsonb, '[]'::jsonb)$$, v_run), '%check constraint%');
+end $do$;
+
+-- Publishing prunes runs older than 30 days and accepts a game missing from the feed.
+do $do$
+declare v_old bigint; v_run bigint;
+begin
+  insert into public.arbiter_sync_runs (outcome, started_at) values ('ok', clock_timestamp() - interval '31 days') returning id into v_old;
+  insert into public.arbiter_sync_runs (outcome) values ('running') returning id into v_run;
+  perform public.arbiter_publish_flags(v_run,
+    '[{"level":"V","uid":"u-y","reason":"missing-from-feed","detail":{"date":"2026-12-12","time":"7:00 PM","title":"vs Hawks"}}]'::jsonb, '[]'::jsonb);
+  perform pg_temp.check(not exists(select 1 from public.arbiter_sync_runs where id = v_old)
+    and exists(select 1 from public.arbiter_sync_runs where id = v_run), 'publish prunes runs older than 30 days and keeps the current one');
+  perform pg_temp.check((select reason from public.arbiter_sync_flags) = 'missing-from-feed', 'a game missing from the feed is stored as a review flag');
+end $do$;
+select pg_temp.check(has_table_privilege('service_role', 'public.arbiter_sync_flags', 'SELECT')
+  and not has_table_privilege('service_role', 'public.arbiter_sync_flags', 'INSERT'),
+  'worker reads flags and writes them only through the publish RPC');
+
+set local role authenticated;
+select set_config('request.jwt.claims', '{"email":"coach@example.test","role":"authenticated"}', true);
+select pg_temp.check((select count(*) from public.arbiter_sync_flags) = 1, 'staff coach reads the persisted flags');
+select pg_temp.check((public.arbiter_sync_status() ->> 'enabled')::boolean, 'a coach calls status as the authenticated role');
+select pg_temp.expect_error($$select public.arbiter_publish_flags(1, '[]'::jsonb, '[]'::jsonb)$$, '%permission denied%');
+select pg_temp.expect_error($$select public.arbiter_apply_source('V','u-g1',2,'{"date":"2026-12-05","time":"19:00","cancelled":false}')$$, '%permission denied%');
+select pg_temp.expect_error($$update public.arbiter_sync_runs set outcome = 'ok'$$, '%permission denied%');
+select set_config('request.jwt.claims', '{"email":"nobody@example.test","role":"authenticated"}', true);
+select pg_temp.check((select count(*) from public.arbiter_sync_flags) = 0, 'non-staff reads no flags');
+select pg_temp.expect_error($$select public.arbiter_sync_status()$$, '%Staff only%');
+select pg_temp.check(has_function_privilege('authenticated', 'public.arbiter_sync_status()', 'EXECUTE')
+  and has_function_privilege('authenticated', 'public.arbiter_resolve_conflict(text,text,text,text)', 'EXECUTE')
+  and not has_function_privilege('authenticated', 'public.arbiter_publish_flags(bigint,jsonb,jsonb)', 'EXECUTE')
+  and not has_function_privilege('anon', 'public.arbiter_sync_status()', 'EXECUTE'),
+  'staff RPCs are callable by app roles; the publish RPC is not');
+reset role;
+
+select 'arbiter sync database tests passed (rolling back)' as result;
+rollback;

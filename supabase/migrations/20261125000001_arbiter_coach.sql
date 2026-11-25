@@ -1,0 +1,218 @@
+-- Coach side of Arbiter sync: out-of-sync status, fix-or-fail, and persisted
+-- review and duplicate flags. Local only: not approved for production.
+-- Requires 20261124000003.
+
+alter table public.arbiter_sync_links
+  add column acknowledged jsonb not null default '{}'::jsonb
+    check (jsonb_typeof(acknowledged) = 'object');
+
+create function public.arbiter_link_fields(p_link public.arbiter_sync_links, p_data jsonb)
+returns jsonb
+language plpgsql
+stable
+set search_path = pg_catalog
+as $$
+declare
+  v_field text;
+  v_source jsonb;
+  v_local jsonb;
+  v_local_norm text;
+  v_source_norm text;
+  v_ack jsonb;
+  v_state text;
+  v_out jsonb := '[]'::jsonb;
+begin
+  for v_field in select jsonb_object_keys(p_link.source_snapshot) loop
+    v_source := p_link.source_snapshot -> v_field;
+    v_local := coalesce(p_data -> v_field,
+      case when v_field = 'cancelled' then 'false'::jsonb else '""'::jsonb end);
+    v_local_norm := public.arbiter_comparable(v_field, v_local);
+    v_source_norm := public.arbiter_comparable(v_field, v_source);
+    v_ack := p_link.acknowledged -> v_field;
+    if v_local_norm is not distinct from v_source_norm then
+      v_state := 'ok';
+    elsif v_ack is not null
+          and v_ack ->> 'local' is not distinct from v_local_norm
+          and v_ack ->> 'source' is not distinct from v_source_norm then
+      v_state := 'kept';
+    else
+      v_state := 'out';
+    end if;
+    v_out := v_out || jsonb_build_array(jsonb_build_object(
+      'field', v_field, 'local', v_local, 'source', v_source, 'state', v_state));
+  end loop;
+  return v_out;
+end
+$$;
+
+create function public.arbiter_sync_status()
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = pg_catalog
+as $$
+begin
+  if coalesce(public.my_role(), '') not in ('admin', 'coach') then
+    raise exception 'Staff only';
+  end if;
+  return jsonb_build_object(
+    'enabled', coalesce((select enabled from public.arbiter_sync_settings where singleton), false),
+    'lastOkAt', (select max(finished_at) from public.arbiter_sync_runs where outcome = 'ok'),
+    'links', coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'coll', l.doc_coll, 'id', l.doc_id, 'level', l.source_level,
+        'fields', public.arbiter_link_fields(l, d.data))
+        order by l.doc_coll, l.doc_id)
+      from public.arbiter_sync_links as l
+      join public.docs as d on d.coll = l.doc_coll and d.id = l.doc_id
+      where d.data -> 'deleted' is null or d.data -> 'deleted' in ('false'::jsonb, 'null'::jsonb)
+    ), '[]'::jsonb));
+end
+$$;
+
+-- Fix (use_arbiter) writes the Arbiter value and clears the hold. Fail (keep_mine)
+-- keeps the coach's value and records it against the current Arbiter value, so the
+-- hold stays visible as "kept" until either side changes again. A game date is
+-- not moved from here while a box score (statgames) is keyed by either date.
+create function public.arbiter_resolve_conflict(p_coll text, p_id text, p_field text, p_action text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = pg_catalog
+as $$
+declare
+  v_link public.arbiter_sync_links%rowtype;
+  v_data jsonb;
+  v_source jsonb;
+  v_local jsonb;
+  v_local_norm text;
+  v_source_norm text;
+  v_next jsonb;
+  v_start text;
+  v_end text;
+begin
+  if coalesce(public.my_role(), '') not in ('admin', 'coach') then
+    raise exception 'Staff only';
+  end if;
+  if p_action not in ('use_arbiter', 'keep_mine') then
+    raise exception 'Invalid action';
+  end if;
+
+  select * into v_link from public.arbiter_sync_links
+    where doc_coll = p_coll and doc_id = p_id for update;
+  if not found then
+    raise exception 'Not linked to Arbiter';
+  end if;
+  if not (v_link.source_snapshot ? p_field) then
+    raise exception 'Not an Arbiter field';
+  end if;
+
+  select data into v_data from public.docs
+    where coll = p_coll and id = p_id for update;
+  if not found or jsonb_typeof(v_data) is distinct from 'object'
+     or (v_data ? 'deleted' and v_data -> 'deleted' not in ('false'::jsonb, 'null'::jsonb)) then
+    raise exception 'Linked document missing';
+  end if;
+
+  v_source := v_link.source_snapshot -> p_field;
+  v_local := coalesce(v_data -> p_field,
+    case when p_field = 'cancelled' then 'false'::jsonb else '""'::jsonb end);
+  v_local_norm := public.arbiter_comparable(p_field, v_local);
+  v_source_norm := public.arbiter_comparable(p_field, v_source);
+  if v_local_norm is not distinct from v_source_norm then
+    raise exception 'Already matches Arbiter';
+  end if;
+
+  if p_action = 'keep_mine' then
+    update public.arbiter_sync_links
+      set acknowledged = acknowledged || jsonb_build_object(p_field, jsonb_build_object(
+        'local', v_local_norm, 'source', v_source_norm))
+      where doc_coll = p_coll and doc_id = p_id;
+    return jsonb_build_object('action', p_action, 'field', p_field);
+  end if;
+
+  if p_coll = 'games' and p_field = 'date' and exists (
+       select 1 from public.docs where coll = 'statgames'
+         and id in (v_data ->> 'date', v_source #>> '{}')) then
+    raise exception 'Date changes from Arbiter are applied by hand';
+  end if;
+  v_next := v_data || jsonb_build_object(p_field, v_source);
+  if p_coll = 'events' and p_field in ('start', 'end') then
+    v_start := public.arbiter_parse_time(v_next ->> 'start');
+    v_end := public.arbiter_parse_time(v_next ->> 'end');
+    if v_start is null or v_end is null or v_start = 'TBA' or v_end = 'TBA'
+       or (v_end <> '' and (v_start = '' or v_end <= v_start)) then
+      raise exception 'Arbiter time would leave an invalid event time';
+    end if;
+  end if;
+
+  update public.docs set data = v_next, updated_at = clock_timestamp()
+    where coll = p_coll and id = p_id;
+  update public.arbiter_sync_links set acknowledged = acknowledged - p_field
+    where doc_coll = p_coll and doc_id = p_id;
+  return jsonb_build_object('action', p_action, 'field', p_field);
+end
+$$;
+
+create table public.arbiter_sync_flags (
+  id bigint generated always as identity primary key,
+  run_id bigint not null references public.arbiter_sync_runs (id),
+  kind text not null check (kind in ('review', 'duplicate')),
+  source_level text check (source_level in ('V', 'JV', 'C')),
+  source_uid text check (length(btrim(source_uid)) between 1 and 512),
+  detail jsonb not null default '{}'::jsonb check (jsonb_typeof(detail) = 'object'),
+  doc_coll text check (doc_coll in ('games', 'events')),
+  doc_id text check (length(btrim(doc_id)) between 1 and 512),
+  reason text not null check (reason ~ '^[a-z-]{1,64}$'),
+  check ((kind = 'review' and source_level is not null and source_uid is not null
+          and doc_coll is null and doc_id is null) or
+         (kind = 'duplicate' and doc_coll is not null and doc_id is not null
+          and source_level is null and source_uid is null))
+);
+
+-- Replaces the whole flag set in one transaction. Called only by the worker, only
+-- for the run that is still running, and only when every level succeeded. Runs
+-- older than 30 days are pruned here, where no flag can still refer to them.
+create function public.arbiter_publish_flags(p_run_id bigint, p_review jsonb, p_duplicates jsonb)
+returns integer
+language plpgsql
+security definer
+set search_path = pg_catalog
+as $$
+begin
+  if not exists (select 1 from public.arbiter_sync_runs where id = p_run_id and outcome = 'running') then
+    raise exception 'Run is not active';
+  end if;
+  if jsonb_typeof(p_review) is distinct from 'array' or jsonb_typeof(p_duplicates) is distinct from 'array' then
+    raise exception 'Invalid flags';
+  end if;
+
+  -- "where true": the API roles load safeupdate, which refuses a bare DELETE.
+  delete from public.arbiter_sync_flags where true;
+  insert into public.arbiter_sync_flags (run_id, kind, source_level, source_uid, detail, reason)
+    select p_run_id, 'review', r ->> 'level', r ->> 'uid', coalesce(r -> 'detail', '{}'::jsonb), r ->> 'reason'
+    from jsonb_array_elements(p_review) as r;
+  insert into public.arbiter_sync_flags (run_id, kind, doc_coll, doc_id, reason)
+    select p_run_id, 'duplicate', d ->> 'collection', d ->> 'id', d ->> 'reason'
+    from jsonb_array_elements(p_duplicates) as d;
+  delete from public.arbiter_sync_runs
+    where id <> p_run_id and started_at < clock_timestamp() - interval '30 days';
+  return jsonb_array_length(p_review) + jsonb_array_length(p_duplicates);
+end
+$$;
+
+revoke all on function public.arbiter_link_fields(public.arbiter_sync_links, jsonb) from public, anon, authenticated, service_role;
+revoke all on function public.arbiter_sync_status() from public, anon;
+grant execute on function public.arbiter_sync_status() to authenticated;
+revoke all on function public.arbiter_resolve_conflict(text, text, text, text) from public, anon;
+grant execute on function public.arbiter_resolve_conflict(text, text, text, text) to authenticated;
+revoke all on function public.arbiter_publish_flags(bigint, jsonb, jsonb) from public, anon, authenticated;
+grant execute on function public.arbiter_publish_flags(bigint, jsonb, jsonb) to service_role;
+
+alter table public.arbiter_sync_flags enable row level security;
+revoke all on public.arbiter_sync_flags from public, anon, authenticated, service_role;
+grant select on public.arbiter_sync_flags to authenticated;
+grant select on public.arbiter_sync_flags to service_role;
+create policy arbiter_flags_staff_read on public.arbiter_sync_flags
+  for select to authenticated using (public.my_role() in ('admin', 'coach'));
