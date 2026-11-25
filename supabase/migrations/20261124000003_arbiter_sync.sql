@@ -316,8 +316,12 @@ $$;
 -- of that level, deleted or linked, already occupies the date. Varsity adds a
 -- games document, creating the opponent when no opponent has that exact name.
 -- p_title is used for JV and C events; p_opponent and p_site are used for varsity.
+-- p_by_coach: a coach accepted this game from the review list. The add is then
+-- audited under the coach, and the occupied-day check, which is what sent the
+-- game to review, does not apply.
 create function public.arbiter_add_source(
-  p_level text, p_uid text, p_title text, p_opponent text, p_site text, p_snapshot jsonb
+  p_level text, p_uid text, p_title text, p_opponent text, p_site text, p_snapshot jsonb,
+  p_by_coach boolean default false
 )
 returns jsonb
 language plpgsql
@@ -332,7 +336,9 @@ declare
   v_opp_matches integer;
   v_id text;
 begin
-  perform set_config('app.actor', 'arbiter-sync', true);
+  if not p_by_coach then
+    perform set_config('app.actor', 'arbiter-sync', true);
+  end if;
   select enabled into v_enabled from public.arbiter_sync_settings
     where singleton for share;
   if v_enabled is distinct from true then
@@ -365,12 +371,12 @@ begin
       raise exception 'Invalid Arbiter title';
     end if;
   end if;
-  if exists (select 1 from public.docs
+  if not p_by_coach and (exists (select 1 from public.docs
              where coll = 'games' and p_level = 'V' and data ->> 'date' = v_date)
      or exists (select 1 from public.docs
              where coll = 'events' and data ->> 'date' = v_date
                and (jsonb_typeof(data -> 'teams') is distinct from 'array'
-                    or data -> 'teams' ? p_level)) then
+                    or data -> 'teams' ? p_level))) then
     raise exception 'Local schedule item already occupies this date';
   end if;
 
@@ -410,8 +416,8 @@ revoke all on function public.arbiter_apply_source(text, text, bigint, jsonb) fr
 grant execute on function public.arbiter_apply_source(text, text, bigint, jsonb) to service_role;
 revoke all on function public.arbiter_create_link(text, text, text, text, jsonb, jsonb) from public, anon, authenticated;
 grant execute on function public.arbiter_create_link(text, text, text, text, jsonb, jsonb) to service_role;
-revoke all on function public.arbiter_add_source(text, text, text, text, text, jsonb) from public, anon, authenticated;
-grant execute on function public.arbiter_add_source(text, text, text, text, text, jsonb) to service_role;
+revoke all on function public.arbiter_add_source(text, text, text, text, text, jsonb, boolean) from public, anon, authenticated;
+grant execute on function public.arbiter_add_source(text, text, text, text, text, jsonb, boolean) to service_role;
 
 alter table public.arbiter_sync_settings enable row level security;
 revoke all on public.arbiter_sync_settings from public, anon, authenticated, service_role;

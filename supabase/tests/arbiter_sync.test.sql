@@ -200,8 +200,8 @@ select pg_temp.check(has_function_privilege('service_role', 'public.arbiter_feed
   and not has_function_privilege('anon', 'public.arbiter_feed_url(text)', 'EXECUTE'),
   'feed url RPC is callable only by service_role');
 
-select pg_temp.check(not has_function_privilege('authenticated', 'public.arbiter_add_source(text,text,text,text,text,jsonb)', 'EXECUTE')
-  and has_function_privilege('service_role', 'public.arbiter_add_source(text,text,text,text,text,jsonb)', 'EXECUTE'),
+select pg_temp.check(not has_function_privilege('authenticated', 'public.arbiter_add_source(text,text,text,text,text,jsonb,boolean)', 'EXECUTE')
+  and has_function_privilege('service_role', 'public.arbiter_add_source(text,text,text,text,text,jsonb,boolean)', 'EXECUTE'),
   'add RPC is callable only by service_role');
 
 -- Adding feed events: never cancelled, never onto an occupied day, never a bad name or time.
@@ -346,6 +346,61 @@ select pg_temp.check((select actor from public.audit where coll = 'events' and d
 
 select set_config('request.jwt.claims', '{"email":"nobody@example.test","role":"authenticated"}', true);
 select pg_temp.expect_error($$select public.arbiter_resolve_conflict('games','g1','date','keep_mine')$$, '%Staff only%');
+select set_config('request.jwt.claims', '{"email":"coach@example.test","role":"authenticated"}', true);
+
+-- A coach settles review items: add, ignore, keep.
+do $do$
+declare v_run bigint; r jsonb; d jsonb;
+begin
+  insert into public.arbiter_sync_runs (outcome) values ('running') returning id into v_run;
+  insert into public.docs (coll, id, data) values
+    ('events', 'rv-busy', '{"kind":"practice","who":"all","teams":["JV"],"date":"2027-01-11","start":"15:00","end":"16:00","title":"Practice"}'),
+    ('games', 'rv-gone', '{"date":"2027-01-14","time":"19:00","opp":"mh"}');
+  perform public.arbiter_create_link('V','u-rv-gone','games','rv-gone','{"date":"2027-01-14","time":"19:00","cancelled":false}','{}');
+  perform set_config('app.actor', '', true);  -- each RPC is its own transaction in real use
+  insert into public.arbiter_sync_flags (run_id, kind, source_level, source_uid, reason, detail) values
+    (v_run, 'review', 'JV', 'u-rv-add', 'no-exact-match', '{"date":"2027-01-11","time":"18:00","endTime":"19:30","title":"JV vs Rv Add","opponent":"Rv Add","site":"away","cancelled":false}'),
+    (v_run, 'review', 'V', 'u-rv-addv', 'no-exact-match', '{"date":"2027-01-12","time":"19:00","endTime":"21:00","title":"V vs Rv New","opponent":"Rv New","site":"home","cancelled":false}'),
+    (v_run, 'review', 'C', 'u-rv-ign', 'no-exact-match', '{"date":"2027-01-13","time":"16:00","endTime":"17:30","title":"C Team","opponent":null,"site":"home","cancelled":false}'),
+    (v_run, 'review', 'V', 'u-rv-gone', 'missing-from-feed', '{"date":"2027-01-14","time":"19:00","title":"vs Mountain High","coll":"games","id":"rv-gone"}');
+
+  perform pg_temp.expect_error($$select public.arbiter_resolve_review('JV','u-nope','add')$$, '%Nothing to review%');
+  perform pg_temp.expect_error($$select public.arbiter_resolve_review('JV','u-rv-add','keep')$$, '%Invalid action%');
+  perform pg_temp.expect_error($$select public.arbiter_resolve_review('V','u-rv-gone','add')$$, '%Invalid action%');
+  perform pg_temp.expect_error($$select public.arbiter_resolve_review('C','u-rv-ign','add')$$, '%no opponent%');
+
+  r := public.arbiter_resolve_review('JV','u-rv-add','add');
+  select data into d from public.docs where coll = 'events' and id = r->>'id';
+  perform pg_temp.check(d->>'title' = '@ Rv Add' and d->>'date' = '2027-01-11' and d->>'start' = '18:00' and d->'teams' = '["JV"]'::jsonb
+    and exists(select 1 from public.arbiter_sync_links where source_uid = 'u-rv-add' and doc_id = r->>'id')
+    and not exists(select 1 from public.arbiter_sync_flags where source_uid = 'u-rv-add'),
+    'coach add puts the game on an occupied day, links it and clears the flag');
+  perform pg_temp.check((select actor from public.audit where coll = 'events' and doc_id = r->>'id' order by id desc limit 1) = 'coach@example.test',
+    'coach add audits under the coach email');
+
+  r := public.arbiter_resolve_review('V','u-rv-addv','add');
+  select data into d from public.docs where coll = 'games' and id = r->>'id';
+  perform pg_temp.check(d->>'date' = '2027-01-12' and d->>'site' = 'home'
+    and (select data->>'name' from public.docs where coll = 'opps' and id = d->>'opp') = 'Rv New',
+    'coach add creates the varsity game and its opponent');
+
+  perform public.arbiter_resolve_review('C','u-rv-ign','ignore');
+  perform pg_temp.check(exists(select 1 from public.arbiter_sync_links as l where l.source_uid = 'u-rv-ign'
+      and not exists(select 1 from public.docs as x where x.coll = l.doc_coll and x.id = l.doc_id))
+    and not exists(select 1 from public.arbiter_sync_flags where source_uid = 'u-rv-ign')
+    and not (public.arbiter_sync_status()::text like '%ignored-%'),
+    'ignore leaves a link with no document, clears the flag and stays out of the status');
+
+  perform public.arbiter_resolve_review('V','u-rv-gone','keep');
+  perform pg_temp.check(not exists(select 1 from public.arbiter_sync_links where source_uid = 'u-rv-gone')
+    and exists(select 1 from public.docs where coll = 'games' and id = 'rv-gone')
+    and not exists(select 1 from public.arbiter_sync_flags where source_uid = 'u-rv-gone'),
+    'keep unlinks a game Arbiter dropped and leaves it on the schedule');
+  update public.arbiter_sync_runs set outcome = 'ok', finished_at = clock_timestamp() where id = v_run;
+end $do$;
+
+select set_config('request.jwt.claims', '{"email":"nobody@example.test","role":"authenticated"}', true);
+select pg_temp.expect_error($$select public.arbiter_resolve_review('V','u-rv-gone','keep')$$, '%Staff only%');
 select set_config('request.jwt.claims', '{"email":"coach@example.test","role":"authenticated"}', true);
 
 -- Flags: the worker replaces the whole set for a running run only.

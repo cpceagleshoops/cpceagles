@@ -202,6 +202,89 @@ begin
 end
 $$;
 
+-- A coach settles one "needs review" item. The flag's detail is what the worker
+-- published for it (date, times, opponent, site, and the linked document when
+-- there is one).
+--   add     put the Arbiter game on the schedule, linked, even on an occupied day
+--   ignore  never show or add this Arbiter game again: a link with no document,
+--           the same tombstone a deleted synced game leaves. Adding a matching
+--           game by hand later links it again.
+--   keep    for a game Arbiter no longer lists: keep it and stop following
+--           Arbiter for it (the link is removed)
+create function public.arbiter_resolve_review(p_level text, p_uid text, p_action text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = pg_catalog
+as $$
+declare
+  v_flag public.arbiter_sync_flags%rowtype;
+  v_detail jsonb;
+  v_coll text;
+  v_snapshot jsonb;
+  v_site text;
+  v_opponent text;
+  v_result jsonb := '{}'::jsonb;
+begin
+  if coalesce(public.my_role(), '') not in ('admin', 'coach') then
+    raise exception 'Staff only';
+  end if;
+  select * into v_flag from public.arbiter_sync_flags
+    where kind = 'review' and source_level = p_level and source_uid = p_uid
+    order by id limit 1 for update;
+  if not found then
+    raise exception 'Nothing to review for this game';
+  end if;
+  v_detail := v_flag.detail;
+  v_coll := case when p_level = 'V' then 'games' else 'events' end;
+
+  if p_action = 'keep' then
+    if v_flag.reason <> 'missing-from-feed' then
+      raise exception 'Invalid action';
+    end if;
+    delete from public.arbiter_sync_links where source_level = p_level and source_uid = p_uid;
+  elsif p_action in ('add', 'ignore') then
+    if v_flag.reason not in ('no-exact-match', 'shared-local-match', 'field-differs')
+       or (p_action = 'add' and v_flag.reason <> 'no-exact-match') then
+      raise exception 'Invalid action';
+    end if;
+    v_snapshot := case when p_level = 'V'
+      then jsonb_build_object('date', v_detail -> 'date', 'time', v_detail -> 'time',
+                              'cancelled', coalesce(v_detail -> 'cancelled', 'false'::jsonb))
+      else jsonb_build_object('date', v_detail -> 'date', 'start', v_detail -> 'time',
+                              'end', v_detail -> 'endTime',
+                              'cancelled', coalesce(v_detail -> 'cancelled', 'false'::jsonb)) end;
+    if public.arbiter_valid_snapshot(v_coll, v_snapshot) is distinct from true then
+      raise exception 'This game cannot be settled here. Add or edit it by hand';
+    end if;
+    if p_action = 'add' then
+      v_opponent := btrim(coalesce(v_detail ->> 'opponent', ''));
+      v_site := coalesce(v_detail ->> 'site', 'home');
+      if v_opponent = '' then
+        raise exception 'Arbiter has no opponent for this game yet. Add it by hand';
+      end if;
+      v_result := public.arbiter_add_source(p_level, p_uid,
+        case when v_site = 'away' then '@ ' else 'vs ' end || v_opponent,
+        v_opponent, v_site, v_snapshot, true);
+    else
+      delete from public.arbiter_sync_links as l
+        where l.source_level = p_level and l.source_uid = p_uid
+          and not exists (select 1 from public.docs as d where d.coll = l.doc_coll and d.id = l.doc_id);
+      insert into public.arbiter_sync_links (source_level, source_uid, doc_coll, doc_id, source_snapshot)
+        values (p_level, p_uid, v_coll, 'ignored-' || substr(md5(p_level || ':' || p_uid), 1, 16), v_snapshot);
+    end if;
+  else
+    raise exception 'Invalid action';
+  end if;
+
+  delete from public.arbiter_sync_flags
+    where kind = 'review' and source_level = p_level and source_uid = p_uid;
+  return v_result || jsonb_build_object('action', p_action);
+end
+$$;
+
+revoke all on function public.arbiter_resolve_review(text, text, text) from public, anon;
+grant execute on function public.arbiter_resolve_review(text, text, text) to authenticated;
 revoke all on function public.arbiter_link_fields(public.arbiter_sync_links, jsonb) from public, anon, authenticated, service_role;
 revoke all on function public.arbiter_sync_status() from public, anon;
 grant execute on function public.arbiter_sync_status() to authenticated;

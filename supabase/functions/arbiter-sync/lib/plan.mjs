@@ -128,7 +128,7 @@ function canAdd(item, event, occupiedDays) {
 // is unusable. Varsity reuses the existing opponent whose name matches after
 // normalization (case, spacing, punctuation): an exact name is preferred, then the
 // first match in the opponents' order.
-function addOpponent(level, opponent, opponents) {
+export function addOpponent(level, opponent, opponents) {
   const name = exactName(opponent);
   if (name.length < 1 || name.length > 60 || !/[a-z]/i.test(name)) return null;
   if (level !== "V") return String(opponent).replace(/\s+/g, " ").trim();

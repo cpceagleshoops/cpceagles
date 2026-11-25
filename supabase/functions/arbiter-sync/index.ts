@@ -1,7 +1,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { parseArbiterFeed } from "./lib/parser.mjs";
 import { assertSingleDayEvents, isDeleted, localCandidate, managedFields, opponentFromTitle } from "./lib/mapping.mjs";
-import { planRun } from "./lib/plan.mjs";
+import { addOpponent, planRun } from "./lib/plan.mjs";
 
 const LEVELS = ["V", "JV", "C"];
 const PAGE = 1000;
@@ -179,12 +179,24 @@ async function syncFeeds(state: any, flags: { review: unknown[]; duplicates: unk
   state.missing = plan.missing.slice(0, LIST_LIMIT).map(({ level, uid, reason }) => ({ level, uid, reason }));
   state.duplicates = plan.duplicates.slice(0, LIST_LIMIT);
 
-  // Coaches see review items and games Arbiter no longer lists in one list.
+  // Coaches see review items and games Arbiter no longer lists in one list. The
+  // detail carries what a coach needs to settle the item: the name the game
+  // would be added under (null when Arbiter has no usable opponent), and the
+  // linked document when there is one.
   const feedIndex = new Map(feedEvents.map(e => [JSON.stringify([e.level, e.uid]), e]));
+  const linkIndex = new Map(links.map(l => [JSON.stringify([l.level, l.uid]), l]));
+  const opponentNames = [...opponents.values()];
   flags.review = [
     ...plan.review.map(({ level, uid, reason }) => {
       const event = feedIndex.get(JSON.stringify([level, uid]));
-      const detail = event ? { date: event.date, time: event.time, endTime: event.endTime, title: event.title } : {};
+      const link = linkIndex.get(JSON.stringify([level, uid]));
+      const detail = {
+        ...(event ? {
+          date: event.date, time: event.time, endTime: event.endTime, title: event.title,
+          opponent: addOpponent(level, event.opponent, opponentNames), site: event.site, cancelled: event.cancelled,
+        } : {}),
+        ...(link && !link.gone ? { coll: link.collection, id: link.id } : {}),
+      };
       return { level, uid, reason, detail };
     }),
     ...plan.missing.map(({ level, uid, reason, collection, id }) => {
@@ -192,7 +204,7 @@ async function syncFeeds(state: any, flags: { review: unknown[]; duplicates: unk
       const title = collection === "games"
         ? `${data.site === "away" || (!data.site && !data.home) ? "@" : "vs"} ${opponents.get(String(data.opp ?? "")) ?? ""}`.trim()
         : String(data.title ?? "");
-      return { level, uid, reason, detail: { date: data.date, time: data.time ?? data.start, title } };
+      return { level, uid, reason, detail: { date: data.date, time: data.time ?? data.start, title, coll: collection, id } };
     }),
   ];
   flags.duplicates = plan.duplicates;
