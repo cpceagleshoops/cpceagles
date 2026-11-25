@@ -131,6 +131,8 @@ main{padding:22px clamp(16px,2.6vw,34px) 60px;max-width:1180px;width:100%;min-wi
 .arbwarn>b{display:block;margin-bottom:4px}
 .arbpanel{margin-top:14px}
 .arbpanel.attn{border-color:var(--warn)}
+.schsplit{display:flex;flex-direction:column;gap:14px}.schsplit .arbpanel{margin-top:0}
+@media (min-width:1080px){.schsplit{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);align-items:start}.schsplit .schmain{order:1}.schsplit .schside{order:2;position:sticky;top:16px;max-height:calc(100vh - 32px);overflow:auto}}
 .arbitem{padding:10px 0;border-top:1px solid var(--line)}
 .arbcard{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line);padding:10px 0;color:inherit;font:inherit;cursor:pointer}
 .arbcard:first-of-type{margin-top:10px}.arbcard>span:first-child{display:flex;flex-direction:column;gap:2px;min-width:0}.arbcard:hover b,.arbcard:focus-visible b{color:var(--accent-text)}.arbgo{font-size:20px;line-height:1;opacity:.6}
@@ -1285,13 +1287,12 @@ function arbItems(one){if(!arb||arb.err)return[];
     .map(x=>({k:"dup",key:verKey(x.doc_coll,x.doc_id),c:x.doc_coll,id:x.doc_id,title:arbDocLabel(x.doc_coll,x.doc_id),sub:"Another copy of this item is on the schedule"}));
   return [...held,...review,...dups]}
 const arbCard=i=>`<button type="button" class="arbcard" data-act="arbOpen" data-k="${i.k}" data-key="${esc(i.key)}"><span><b>${esc(i.title)}</b><span class="small muted">${esc(i.sub)}</span></span><span class="arbgo" aria-hidden="true">›</span></button>`;
-/* lv: show one level only ("V", "JV", "C"); anything else shows every level. quiet: render nothing unless there is something to review (Calendar). */
-function arbPanel(lv,quiet){if(!arb||!isCoach())return"";
-  if(arb.err)return quiet?"":`<section class="card arbpanel" aria-label="Arbiter sync"><p class="small muted" style="margin:0">Couldn't check Arbiter sync just now. Refresh to try again.</p></section>`;
-  const L=arbItems(LV_KEYS.includes(lv)?lv:null);if(quiet&&!L.length)return"";
-  const last=arb.status.lastOkAt?`Last checked ${ago(new Date(arb.status.lastOkAt).getTime())}`:"Not checked yet";
-  const head=quiet?`<h2 style="margin:0;font-size:16px">Needs review</h2><span class="chip warn num">${L.length}</span>`:`<h2 style="margin:0;font-size:16px">Arbiter sync</h2><span class="small muted">${last}</span>`;
-  return `<section class="card arbpanel${quiet?" attn":""}" aria-label="${quiet?"Needs review":"Arbiter sync"}"><div class="spread" style="flex-wrap:wrap;gap:8px">${head}</div>${arb.status.enabled?"":`<p class="small muted" style="margin:6px 0 0">Sync is off. An admin turns it on under Staff &amp; changes.</p>`}${L.map(arbCard).join("")||`<p class="small muted" style="margin:8px 0 0">Nothing to review.</p>`}</section>`}
+/* Review panel: rendered only when there is something to settle. lv: one level ("V", "JV", "C"); anything else shows every level. */
+function arbPanel(lv){if(!arb||arb.err||!isCoach())return"";
+  const L=arbItems(LV_KEYS.includes(lv)?lv:null);if(!L.length)return"";
+  return `<section class="card arbpanel attn" aria-label="Needs review"><div class="spread" style="flex-wrap:wrap;gap:8px"><h2 style="margin:0;font-size:16px">Needs review</h2><span class="chip warn num">${L.length}</span></div>${L.map(arbCard).join("")}</section>`}
+/* Game schedule: the list on the left and the review panel on the right, only when there is something to review. */
+const schedSplit=(lv,main)=>{const p=arbPanel(lv);return p?`<div class="schsplit"><div class="schside">${p}</div><div class="schmain">${main}</div></div>`:main};
 /* Side-by-side view of the items in conflict: what is on the schedule, and what Arbiter has. hot: line indexes to highlight. */
 const arbEv=(head,title,lines,cancelled,cls="",hot=[])=>`<div class="arbev ${cls}"><div class="eyebrow">${esc(head)}</div><b>${esc(title)}</b>${lines.map((x,i)=>`<div class="small ${hot.includes(i)?"arbdiff":"muted"}">${esc(x)}</div>`).join("")}${cancelled?CANCELLED_CHIP:""}</div>`;
 const arbWhen=(date,a,b)=>[realDate(date)?longDate(D(date)):"No date set",a&&a!=="TBA"?(fmtTime(a)||String(a))+(b?" – "+(fmtTime(b)||String(b)):""):"Time TBA"];
@@ -1835,15 +1836,15 @@ function lvGameRow(e,isNext){const d=D(e.date);const i=lvGameInfo(e);
   const note=String(e.note||"").trim();const showNote=note&&note.toLowerCase()!==i.exh.toLowerCase();
   return `<div class="li lvx ${isNext?"upnext":""}" style="${evLvStyle(e)}"><div class="date">${mon(d)}<b>${d.getDate()}</b></div><div><button type="button" class="opp linkish" data-act="evOpen" data-id="${esc(e.id)}">${esc(i.name)}</button><div class="small muted">${parts(dow(d),i.site,i.exh)}${e.who==="coaches"&&isCoach()?' · <span class="chip">Coaches only</span>':""}${showNote?`<div class="lvnote">${esc(note)}</div>`:""}</div>${arbBadges("events",e.id)}</div><div class="right">${isNext?`<span class="nextcell"><span class="chip gold">Up next</span>${e.start?`<span class="muted small num">${esc(fmtTime(e.start))}</span>`:""}</span>`:`<span class="muted small num">${e.start?esc(fmtTime(e.start)):"TBA"}</span>`}${isCoach()?`<button class="btn icon edit" data-act="editEvent" data-id="${esc(e.id)}" aria-label="Edit game">${PEN}</button>`:""}</div></div>`}
 function levelSchedule(lv,seg){const nm=lvName(lv);const t=ymd(TODAY);const L=lvGames(lv);const now=L.filter(e=>e.date>=t),past=L.filter(e=>e.date<t).reverse();
-  return `<div class="head"><div><h1>Game schedule</h1><p class="small muted">${plural(L.length,"game")} · results tracked for varsity only</p></div><div class="row">${abtn("addLvGame",`data-lv="${lv}"`,"Add game")}</div></div>${seg}${arbPanel()}
-  <div class="card"><h2 style="margin-bottom:6px">Upcoming</h2><div class="list">${now.map((e,i)=>lvGameRow(e,i===0)).join("")||`<p class="muted">No upcoming ${esc(nm)} games.${isCoach()?" Tap Add game to add one.":""}</p>`}</div></div>
-  ${past.length?`<div class="section">${panel("past-"+lv,`Past games (${past.length})`,"Newest first",`<div class="list">${past.map(e=>lvGameRow(e,false)).join("")}</div>`)}</div>`:""}`}
+  return `<div class="head"><div><h1>Game schedule</h1><p class="small muted">${plural(L.length,"game")} · results tracked for varsity only</p></div><div class="row">${abtn("addLvGame",`data-lv="${lv}"`,"Add game")}</div></div>${seg}
+  ${schedSplit(lv,`<div class="card"><h2 style="margin-bottom:6px">Upcoming</h2><div class="list">${now.map((e,i)=>lvGameRow(e,i===0)).join("")||`<p class="muted">No upcoming ${esc(nm)} games.${isCoach()?" Tap Add game to add one.":""}</p>`}</div></div>
+  ${past.length?`<div class="section">${panel("past-"+lv,`Past games (${past.length})`,"Newest first",`<div class="list">${past.map(e=>lvGameRow(e,false)).join("")}</div>`)}</div>`:""}`)}`}
 function varsitySchedule(seg){
   const rec=record();const now=games().filter(g=>g.d>=TODAY);const past=games().filter(g=>g.d<TODAY).reverse();const ns=needsScore();
   if(isCoach()&&ns.length)openSet.add("past-games");
-  return `<div class="head"><div><h1>Game schedule</h1><p class="small muted">${rec.w}–${rec.l} · League ${rec.lw}–${rec.ll}</p></div><div class="row">${abtn("addGame","","Add game")}<a class="btn sm" href="${NFHS_SCHOOL}" target="_blank" rel="noopener">Watch on NFHS</a></div></div>${seg}${arbPanel()}
-  <div class="card"><h2 style="margin-bottom:6px">Upcoming</h2><div class="list">${now.map(gameRow).join("")||'<p class="muted">No upcoming varsity games.</p>'}</div></div>
-  ${past.length?`<div class="section">${panel("past-games",`Past games (${past.length})`,isCoach()&&ns.length?`<span class="chip warn">${ns.length===1?"1 needs":ns.length+" need"} a final score</span>`:"Newest first",`<div class="list">${past.map(gameRow).join("")}</div>`)}</div>`:""}`;
+  return `<div class="head"><div><h1>Game schedule</h1><p class="small muted">${rec.w}–${rec.l} · League ${rec.lw}–${rec.ll}</p></div><div class="row">${abtn("addGame","","Add game")}<a class="btn sm" href="${NFHS_SCHOOL}" target="_blank" rel="noopener">Watch on NFHS</a></div></div>${seg}
+  ${schedSplit("V",`<div class="card"><h2 style="margin-bottom:6px">Upcoming</h2><div class="list">${now.map(gameRow).join("")||'<p class="muted">No upcoming varsity games.</p>'}</div></div>
+  ${past.length?`<div class="section">${panel("past-games",`Past games (${past.length})`,isCoach()&&ns.length?`<span class="chip warn">${ns.length===1?"1 needs":ns.length+" need"} a final score</span>`:"Newest first",`<div class="list">${past.map(gameRow).join("")}</div>`)}</div>`:""}`)}`;
 }
 /* ================= Calendar feed (.ics): same generator as the Supabase Edge Function "cal" ================= */
 const ICS=(()=>{
@@ -2039,7 +2040,7 @@ function calMiniMonth(){const first=new Date(calAnchor.getFullYear(),calAnchor.g
     return `<button type="button" class="mm-d ${inM(d)?"":"out"} ${s===t?"today":""} ${s===calSel?"sel":""} ${s<t?"past":""}" data-act="calSel" data-d="${s}" aria-pressed="${s===calSel}" aria-label="${esc(longDate(d))}${L.length?", "+plural(L.length,"item"):""}"><span class="n">${d.getDate()}</span><span class="mm-dots">${ks.map(k=>`<i style="background:${lvCol(k)}"></i>`).join("")}</span></button>`};
   const sd=D(calSel);const L=idx[calSel]||[];
   return `<div class="card mm" id="mm"><div class="mm-wd" aria-hidden="true">${["M","T","W","T","F","S","S"].map(w=>`<span>${w}</span>`).join("")}</div><div class="mm-grid ${calSlide?"slide-"+calSlide:""}" role="grid" aria-label="${esc(first.toLocaleDateString("en-US",{month:"long",year:"numeric"}))}">${cells.map(cell).join("")}</div></div>
-  <div class="mm-side"><div class="card mm-agenda" aria-live="polite"><div class="cdh" id="cd-${calSel}"><b>${sd.toLocaleDateString("en-US",{weekday:"long"})}</b><span class="muted">${mon(sd)} ${sd.getDate()}</span>${calSel===t?'<span class="chip gold">Today</span>':""}${isCoach()?`<button class="btn icon edit addday" data-act="addEventOn" data-d="${calSel}" aria-label="Add event on ${esc(longDate(sd))}">${PLUS}</button>`:""}</div><div class="list">${L.map(x=>evRow(x)).join("")||`<p class="muted small cnone">Nothing scheduled</p>`}</div></div>${arbPanel(calLevel,true)}</div>`}
+  <div class="mm-side"><div class="card mm-agenda" aria-live="polite"><div class="cdh" id="cd-${calSel}"><b>${sd.toLocaleDateString("en-US",{weekday:"long"})}</b><span class="muted">${mon(sd)} ${sd.getDate()}</span>${calSel===t?'<span class="chip gold">Today</span>':""}${isCoach()?`<button class="btn icon edit addday" data-act="addEventOn" data-d="${calSel}" aria-label="Add event on ${esc(longDate(sd))}">${PLUS}</button>`:""}</div><div class="list">${L.map(x=>evRow(x)).join("")||`<p class="muted small cnone">Nothing scheduled</p>`}</div></div>${arbPanel(calLevel)}</div>`}
 let calSlide="";
 function calendarView(){
   const label=calAnchor.toLocaleDateString("en-US",{month:"long",year:"numeric"});
