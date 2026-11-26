@@ -341,7 +341,7 @@ begin
   end if;
   select enabled into v_enabled from public.arbiter_sync_settings
     where singleton for share;
-  if v_enabled is distinct from true then
+  if not p_by_coach and v_enabled is distinct from true then
     raise exception 'Arbiter sync is disabled';
   end if;
   if p_level not in ('V', 'JV', 'C') then
@@ -381,6 +381,11 @@ begin
   end if;
 
   v_id := 'arb-' || lower(p_level) || '-' || substr(md5(p_level || ':' || p_uid), 1, 16);
+  -- The id is taken when a coach kept an earlier copy of this game after Arbiter dropped it.
+  if exists (select 1 from public.docs
+             where coll = case when p_level = 'V' then 'games' else 'events' end and id = v_id) then
+    v_id := v_id || '-' || substr(md5(clock_timestamp()::text), 1, 6);
+  end if;
   if p_level = 'V' then
     select count(*), min(id) into v_opp_matches, v_opp_id from public.docs
       where coll = 'opps'
@@ -389,7 +394,9 @@ begin
       v_opp_id := 'arb-o-' || substr(md5(lower(v_opponent)), 1, 16);
       insert into public.docs (coll, id, data) values ('opps', v_opp_id, jsonb_build_object(
         'name', v_opponent, 'city', '', 'status', 'none', 'league', false,
-        'coach', '{}'::jsonb, 'keys', '[]'::jsonb, 'players', '[]'::jsonb, 'last', '[]'::jsonb));
+        'coach', '{}'::jsonb, 'keys', '[]'::jsonb, 'players', '[]'::jsonb, 'last', '[]'::jsonb))
+        -- An opponent this sync created and a coach later renamed keeps its id: reuse it.
+        on conflict (coll, id) do nothing;
     end if;
     insert into public.docs (coll, id, data) values ('games', v_id, jsonb_build_object(
       'date', p_snapshot -> 'date', 'time', p_snapshot -> 'time', 'opp', v_opp_id,

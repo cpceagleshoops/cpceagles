@@ -100,7 +100,7 @@ begin
   if coalesce(public.my_role(), '') not in ('admin', 'coach') then
     raise exception 'Staff only';
   end if;
-  if p_action not in ('use_arbiter', 'keep_mine') then
+  if p_action is null or p_action not in ('use_arbiter', 'keep_mine') then
     raise exception 'Invalid action';
   end if;
 
@@ -267,6 +267,14 @@ begin
        or (p_action = 'add' and v_flag.reason <> 'no-exact-match')
        or (p_action in ('accept', 'reject') and p_doc_id is null) then
       raise exception 'Invalid action';
+    end if;
+    -- Settled since the flags were published (a run was in flight): nothing to do.
+    if exists (select 1 from public.arbiter_sync_links as l
+               join public.docs as d on d.coll = l.doc_coll and d.id = l.doc_id
+               where l.source_level = p_level and l.source_uid = p_uid) then
+      delete from public.arbiter_sync_flags
+        where kind = 'review' and source_level = p_level and source_uid = p_uid;
+      return jsonb_build_object('action', 'settled');
     end if;
     v_snapshot := case when p_level = 'V'
       then jsonb_build_object('date', v_detail -> 'date', 'time', v_detail -> 'time',

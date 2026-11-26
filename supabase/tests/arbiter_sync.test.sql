@@ -472,6 +472,34 @@ begin
   perform pg_temp.check((select doc_id from public.arbiter_sync_links where source_uid = 'u-rv-drop') = r->>'id'
     and (select data->>'start' from public.docs where coll = 'events' and id = r->>'id') = '18:00',
     'a dropped game that returns to review can be added');
+
+  -- A flag republished for a game that is already settled clears without a second write.
+  insert into public.arbiter_sync_flags (run_id, kind, source_level, source_uid, reason, detail) values
+    (v_run, 'review', 'JV', 'u-rv-mv', 'no-exact-match', '{"date":"2027-01-19","time":"17:00","endTime":"18:30","title":"JV vs Rv Move","opponent":"Rv Move","site":"home","cancelled":false}');
+  r := public.arbiter_resolve_review('JV','u-rv-mv','add');
+  perform pg_temp.check(r->>'action' = 'settled' and not exists(select 1 from public.arbiter_sync_flags where source_uid = 'u-rv-mv')
+    and (select count(*) from public.docs where coll = 'events' and data->>'date' = '2027-01-19') = 1,
+    'a flag for an already settled game clears without adding a copy');
+
+  -- A sync-made opponent a coach renamed is reused, not inserted twice.
+  update public.docs set data = data || '{"name":"Rv New HS"}' where coll = 'opps' and id = 'arb-o-' || substr(md5('rv new'), 1, 16);
+  insert into public.arbiter_sync_flags (run_id, kind, source_level, source_uid, reason, detail) values
+    (v_run, 'review', 'V', 'u-rv-ren', 'no-exact-match', '{"date":"2027-01-21","time":"19:00","endTime":"21:00","title":"V vs Rv New","opponent":"Rv New","site":"home","cancelled":false}');
+  r := public.arbiter_resolve_review('V','u-rv-ren','add');
+  perform pg_temp.check((select data->>'opp' from public.docs where coll = 'games' and id = r->>'id') = 'arb-o-' || substr(md5('rv new'), 1, 16)
+    and (select data->>'name' from public.docs where coll = 'opps' and id = 'arb-o-' || substr(md5('rv new'), 1, 16)) = 'Rv New HS',
+    'an add reuses a renamed sync-made opponent');
+
+  -- A kept game whose Arbiter entry returns under the same UID gets a fresh id; a coach add works with sync off.
+  delete from public.arbiter_sync_links where source_uid = 'u-rv-add';
+  update public.arbiter_sync_settings set enabled = false where true;
+  insert into public.arbiter_sync_flags (run_id, kind, source_level, source_uid, reason, detail) values
+    (v_run, 'review', 'JV', 'u-rv-add', 'no-exact-match', '{"date":"2027-01-22","time":"18:00","endTime":"19:30","title":"JV vs Rv Add","opponent":"Rv Add","site":"away","cancelled":false}');
+  r := public.arbiter_resolve_review('JV','u-rv-add','add');
+  update public.arbiter_sync_settings set enabled = true where true;
+  perform pg_temp.check(r->>'id' like 'arb-jv-%-%' and (select count(*) from public.docs where coll = 'events' and data->>'title' = '@ Rv Add') = 2,
+    'a relisted game adds under a fresh id, and a coach add works while sync is off');
+  perform pg_temp.expect_error($$select public.arbiter_resolve_conflict('events','rv-acc',null,null)$$, '%Invalid action%');
   update public.arbiter_sync_runs set outcome = 'ok', finished_at = clock_timestamp() where id = v_run;
 end $do$;
 

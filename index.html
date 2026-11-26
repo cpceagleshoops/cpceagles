@@ -1255,7 +1255,7 @@ async function arbLoad(){
 function arbSoon(){clearTimeout(arbTimer);arbTimer=setTimeout(arbLoad,1500)}
 const arbLink=(c,id)=>arb&&arb.map?arb.map.get(verKey(c,id)):undefined;
 const arbOut=(c,id)=>{const l=arbLink(c,id);return l?l.fields.filter(x=>x.state==="out"):[]};
-const arbCanUse=(c,f)=>f!=="cancelled";
+const arbCanUse=f=>f!=="cancelled";
 const arbShow=(f,v)=>{if(f==="cancelled")return v===true?"cancelled":"not cancelled";if(v===""||v==null)return f==="date"?"no date set":"no time set";if(f==="date")return realDate(v)?longDate(D(v)):String(v);return fmtTime(v)||String(v)};
 function arbDocLabel(c,id){const d=get(c,id);if(!d)return c==="games"?"Varsity game":"Event";
   return c==="games"?`${shortDate(d.date)} · ${vsAt(d)} ${oppName(d.opp)}`:`${shortDate(d.date)} · ${d.title||""}`}
@@ -1265,14 +1265,14 @@ function arbBadges(c,id){const d=get(c,id);let h=d&&d.cancelled===true?CANCELLED
   else if(fs.some(x=>x.state==="kept"))h+=`<span class="chip">Kept</span>`;
   if(arb&&arb.dups&&arb.dups.has(verKey(c,id)))h+=`<span class="chip warn">Duplicate copy</span>`;
   return h?`<div class="arbrow">${h}</div>`:""}
-function arbHeld(c,id,f,sheet){
-  const fill=sheet&&arbCanUse(c,f.field),fix=!sheet&&arbCanUse(c,f.field);
+function arbHeld(c,id,f){
+  const fill=arbCanUse(f.field);
   const note=f.field==="cancelled"?" This app can't mark games cancelled yet, so check Arbiter and keep this as it is.":"";
   const ids=`data-coll="${c}" data-id="${esc(id)}" data-field="${f.field}"`;
-  const use=fill?`<button type="button" class="btn sm" data-act="arbFill" data-f="${f.field}" data-v="${esc(f.source==null?"":String(f.source))}">Use Arbiter's value</button>`:fix?`<button type="button" class="btn sm" data-act="arbFix" ${ids}>Use Arbiter's value</button>`:"";
+  const use=fill?`<button type="button" class="btn sm" data-act="arbFill" data-f="${f.field}" data-v="${esc(f.source==null?"":String(f.source))}">Use Arbiter's value</button>`:"";
   return `<div class="arbitem"><p><b>${esc(ARB_LABEL[f.field])}:</b> Arbiter has ${esc(arbShow(f.field,f.source))}. Yours is ${esc(arbShow(f.field,f.local))}.${esc(note)}</p><div class="row arbact">${use}<button type="button" class="btn sm" data-act="arbKeep" ${ids}>Keep mine</button></div></div>`}
 function arbWarn(c,id){const out=arbOut(c,id);if(!out.length)return"";
-  return `<div class="arbwarn" role="status"><b>Differs from Arbiter</b><p class="small muted" style="margin:0">Saving keeps your values. Arbiter's version stays listed until the two match or you choose Keep mine.</p>${out.map(f=>arbHeld(c,id,f,true)).join("")}</div>`}
+  return `<div class="arbwarn" role="status"><b>Differs from Arbiter</b><p class="small muted" style="margin:0">Saving keeps your values. Arbiter's version stays listed until the two match or you choose Keep mine.</p>${out.map(f=>arbHeld(c,id,f)).join("")}</div>`}
 const arbFlagTitle=x=>{const d=x.detail||{};const tm=v=>fmtTime(v)||String(v);const when=d.time?tm(d.time)+(x.reason==="field-differs"&&d.endTime?" to "+tm(d.endTime):""):"";
   const name=d.opponent?`${d.site==="away"?"@":"vs"} ${d.opponent}`:(d.title||"Arbiter game");
   return [lvName(x.source_level),realDate(d.date)?shortDate(d.date):"",when,name].filter(Boolean).join(" · ")};
@@ -1281,9 +1281,10 @@ function arbItems(one){if(!arb||arb.err)return[];
   const dupLv=x=>{if(x.doc_coll==="games")return one==="V";const d=get("events",x.doc_id);return !!d&&evTeams(d).includes(one)};
   const held=arb.status.links.filter(l=>!one||l.level===one).map(l=>({l,out:l.fields.filter(x=>x.state==="out").sort((a,b)=>ARB_ORDER.indexOf(a.field)-ARB_ORDER.indexOf(b.field))})).filter(x=>x.out.length)
     .map(({l,out})=>({k:"held",key:verKey(l.coll,l.id),c:l.coll,id:l.id,out,fields:l.fields,title:`${lvName(l.level)} · ${arbDocLabel(l.coll,l.id)}`,sub:"Differs from Arbiter: "+out.map(f=>ARB_LABEL[f.field]).join(", ")}));
-  const review=arb.flags.filter(x=>x.kind==="review"&&(!one||x.source_level===one))
+  /* A flag whose schedule item is already gone (deleted since the last run) has nothing left to settle. */
+  const review=arb.flags.filter(x=>x.kind==="review"&&(!one||x.source_level===one)&&!(x.reason==="missing-from-feed"&&!(x.detail&&x.detail.id&&get(x.detail.coll,x.detail.id))))
     .map(x=>({k:"review",key:verKey(x.source_level,x.source_uid),flag:x,title:arbFlagTitle(x),sub:ARB_WHY[x.reason]||"Check this one against Arbiter"}));
-  const dups=arb.flags.filter(x=>x.kind==="duplicate"&&(!one||dupLv(x)))
+  const dups=arb.flags.filter(x=>x.kind==="duplicate"&&get(x.doc_coll,x.doc_id)&&(!one||dupLv(x)))
     .map(x=>({k:"dup",key:verKey(x.doc_coll,x.doc_id),c:x.doc_coll,id:x.doc_id,title:arbDocLabel(x.doc_coll,x.doc_id),sub:"Another copy of this item is on the schedule"}));
   return [...held,...review,...dups]}
 const arbCard=i=>`<button type="button" class="arbcard" data-act="arbOpen" data-k="${i.k}" data-key="${esc(i.key)}"><span><b>${esc(i.title)}</b><span class="small muted">${esc(i.sub)}</span></span><span class="arbgo" aria-hidden="true">›</span></button>`;
@@ -1296,7 +1297,7 @@ function arbBanner(){const n=isCoach()?arbItems(null).length:0;return n?`<a clas
 /* Game schedule: the list on the left and the review panel on the right, only when there is something to review. */
 const schedSplit=(lv,main)=>{const p=arbPanel(lv);return p?`<div class="schsplit"><div class="schside">${p}</div><div class="schmain">${main}</div></div>`:main};
 /* Side-by-side view of the items in conflict: what is on the schedule, and what Arbiter has. hot: line indexes to highlight. */
-/* pick: {v,id} makes the card a choice in the dialog (v "reject" keeps the schedule item, "accept" takes the Arbiter update). */
+/* pick: {v,id} makes the card a choice in the dialog. Schedule cards: "reject" (keep the matched game), "keep" (keep a game Arbiter dropped), "ignore" (leave the schedule alone and drop the update). Arbiter cards: "accept" (update the game), "add" (new game), "delete" (remove a game Arbiter dropped). */
 const arbEv=(head,title,lines,cancelled,cls="",hot=[],pick=null)=>{const on=pick&&arbSel&&arbSel.v===pick.v&&arbSel.id===pick.id;const tag=pick?"button":"div";
   return `<${tag} class="arbev ${cls}${on?" on":""}"${pick?` type="button" data-act="arbPick" data-v="${pick.v}" data-id="${esc(pick.id)}" aria-pressed="${on?"true":"false"}"`:""}><span class="eyebrow">${esc(head)}</span><b>${esc(title)}</b>${lines.map((x,i)=>`<span class="small ${hot.includes(i)?"arbdiff":"muted"}">${esc(x)}</span>`).join("")}${cancelled?CANCELLED_CHIP:""}</${tag}>`};
 const arbWhen=(date,a,b)=>[realDate(date)?longDate(D(date)):"No date set",a&&a!=="TBA"?(fmtTime(a)||String(a))+(b?" – "+(fmtTime(b)||String(b)):""):"Time TBA"];
@@ -1306,7 +1307,7 @@ const arbNorm=v=>String(v||"").normalize("NFKD").replace(/\p{M}/gu,"").toLowerCa
 const arbCmp=(left,right)=>`<div class="arbcmp"><div>${left}</div><div>${right}</div></div>`;
 const SCHED="On the schedule",ARBUP="Arbiter update";
 /* Resolution dialog for one review card. Reloading the sync status re-renders it, and closes it once the item is settled. */
-let arbDlg=null,arbSel=null;
+let arbDlg=null,arbSel=null,arbBusy=false;
 const ARB_PICK="Select the details to keep, or edit the item. Then press Update schedule. Nothing was changed.";
 function arbDlgHTML(i){
   const btn=(act,label,attrs="",cls="")=>`<button type="button" class="btn ${cls}" data-act="${act}" ${attrs}>${esc(label)}</button>`;
@@ -1325,10 +1326,11 @@ function arbDlgHTML(i){
     if(x.reason==="missing-from-feed"){cmp=arbCmp(has?arbDocEv(d.coll,d.id,SCHED,{v:"keep",id:d.id}):"",arbEv("Arbiter","No longer listed",has?["Select to delete the "+what(d.coll)]:[],false,"src",[],has?{v:"delete",id:d.id}:null));
       if(has){body=`<p class="muted">Arbiter no longer lists this game. Select the schedule card to keep it, or the Arbiter card to delete it. Then press Update schedule. Nothing was changed.</p>`;acts.push(upd(),btn("arbEdit","Edit "+what(d.coll),doc(d.coll,d.id)))}}
     else if(x.reason==="linked-document-invalid"){cmp=arbCmp(has?arbDocEv(d.coll,d.id,SCHED):"",d.date?feedEv():"");if(has)acts.push(btn("arbEdit","Edit "+what(d.coll),doc(d.coll,d.id)))}
-    else{const same=[...(lv==="V"?items("games").filter(g=>g.date===d.date).map(g=>["games",g.id]):[]),...items("events").filter(e=>e.date===d.date&&e.kind!=="off"&&evTeams(e).includes(lv)).map(e=>["events",e.id])].slice(0,3);
+    else{const same=[...(lv==="V"?items("games").filter(g=>g.date===d.date).map(g=>["games",g.id]):[]),...items("events").filter(e=>e.date===d.date&&e.kind!=="off"&&evTeams(e).includes(lv)).map(e=>["events",e.id])];
+      const isGame=([c,id])=>c==="games"||(lv!=="V"&&get(c,id).kind==="game");same.sort((a,b)=>isGame(b)-isGame(a)).splice(3);
       /* No game that day: the same opponent's unmatched game within two weeks is probably this game, moved. Show the nearest ones. A second meeting later in the season is outside the window. */
-      const isGame=([c,id])=>c==="games"||get(c,id).kind==="game";const nm=arbNorm(d.opponent),far=o=>Math.abs(D(o.date)-D(d.date));
-      const moved=!nm||!realDate(d.date)||same.some(isGame)?[]:(lv==="V"?items("games").filter(g=>!g.played&&arbNorm(oppName(g.opp))===nm).map(g=>["games",g]):items("events").filter(e=>e.kind==="game"&&evTeams(e).length===1&&evTeams(e)[0]===lv&&arbNorm(String(e.title||"").replace(/^(?:[^:]*:\s*)?(?:vs\.?|@|at)\s*/i,""))===nm).map(e=>["events",e]))
+      const nm=arbNorm(d.opponent),far=o=>Math.abs(D(o.date)-D(d.date));
+      const moved=!nm||!realDate(d.date)||same.some(isGame)?[]:(lv==="V"?games().filter(g=>!g.played&&arbNorm(oppName(g.opp))===nm).map(g=>["games",g]):items("events").filter(e=>e.kind==="game"&&evTeams(e).length===1&&evTeams(e)[0]===lv&&arbNorm(lvGameInfo(e).name.replace(/^(?:(?:vs\.?|at)\s+|@\s*)/i,""))===nm).map(e=>["events",e]))
         .filter(([c,o])=>realDate(o.date)&&o.date!==d.date&&far(o)<=14*864e5+36e5&&!arbLink(c,o.id)).sort((a,b)=>far(a[1])-far(b[1])).slice(0,2).map(([c,o])=>[c,o.id]);
       same.push(...moved);
       /* Games of this level that day which follow no Arbiter game yet can be chosen as they are; with exactly one, the Arbiter update can be chosen for it. */
@@ -1342,16 +1344,19 @@ function arbDlgHTML(i){
       same.forEach(([c,id])=>acts.push(btn("arbEdit","Edit "+arbDocLabel(c,id),doc(c,id))));
       if(can.length)acts.push(btn("arbRv","Drop this update",'data-v="ignore"'))}}
   return `<h2 id="arbd-t">${esc(i.title)}</h2>${cmp}${body}<div class="arbacts">${acts.join("")}</div><div class="row" style="justify-content:flex-end;margin-top:12px"><button type="button" class="btn" data-act="arbClose">Close</button></div>`}
-function arbDlgClose(){const r=$("#cfmroot");if(arbDlg&&r)r.remove();if(arbDlg)document.removeEventListener("keydown",arbDlgKey,true);arbDlg=null;arbSel=null}
+function arbDlgClose(){const r=$("#cfmroot");if(arbDlg&&r&&r.querySelector(".arbdlg"))r.remove();if(arbDlg)document.removeEventListener("keydown",arbDlgKey,true);arbDlg=null;arbSel=null}
 function arbDlgKey(e){if(e.key==="Escape"){e.stopPropagation();arbDlgClose()}}
-function arbDlgRefresh(){if(!arbDlg)return;const i=arbItems(null).find(x=>x.k===arbDlg.k&&x.key===arbDlg.key);const box=$("#cfmroot .arbdlg");if(!i||!box)return arbDlgClose();arbDlg=i;box.innerHTML=arbDlgHTML(i)}
+function arbDlgRefresh(){if(!arbDlg)return;const i=arbItems(null).find(x=>x.k===arbDlg.k&&x.key===arbDlg.key);const box=$("#cfmroot .arbdlg");if(!i||!box)return arbDlgClose();arbDlg=i;box.innerHTML=arbDlgHTML(i);
+  /* The selected card can change meaning or vanish when the data changes under the dialog: clear a selection that is no longer shown. */
+  if(arbSel&&!box.querySelector(".arbev.on")){arbSel=null;box.innerHTML=arbDlgHTML(i)}}
 function arbDlgOpen(k,key){const i=arbItems(null).find(x=>x.k===k&&x.key===key);if(!i)return;arbDlgClose();const old=$("#cfmroot");if(old)old.remove();
   const root=document.createElement("div");root.id="cfmroot";root.innerHTML=`<div class="cfm-back" data-act="arbClose"></div><div class="cfm arbdlg" role="dialog" aria-modal="true" aria-labelledby="arbd-t">${arbDlgHTML(i)}</div>`;
   document.body.appendChild(root);arbDlg=i;document.addEventListener("keydown",arbDlgKey,true);setTimeout(()=>{const b=root.querySelector(".arbacts .btn,.btn");b&&b.focus()},60)}
-async function arbResolve(c,id,field,action){
-  const {error}=await SB.rpc("arbiter_resolve_conflict",{p_coll:c,p_id:id,p_field:field,p_action:action});
+/* Edit sheet: keep the coach's value for one field. */
+async function arbKeepField(c,id,field){
+  const {error}=await SB.rpc("arbiter_resolve_conflict",{p_coll:c,p_id:id,p_field:field,p_action:"keep_mine"});
   if(error)throw new Error(error.message||"Couldn't save. Try again.");
-  toast(action==="keep_mine"?"Kept your value":"Set to Arbiter's value");if(action==="use_arbiter")await sbRefetchDoc(c,id);await arbLoad()}
+  toast("Kept your value");await arbLoad()}
 function sbRefetchSoon(){if(!SB||!user||!sbLoaded||sbFailed||Date.now()-sbLastFetch<60000)return;sbLastFetch=Date.now();sbLoad(true);if(isCoach())sbRecheckRole()}
 /* Coach sessions: re-check the role on refocus. Off the staff list → sign out; promoted/demoted → update the menu. Network errors are ignored. */
 async function sbRecheckRole(){const u0=user;let r;try{const {data,error}=await SB.rpc("my_role");if(error)return;r=Array.isArray(data)?data[0]:data;if(r&&typeof r==="object")r=Object.values(r)[0]}catch(e){return}
@@ -1490,7 +1495,7 @@ const ROUTES={coach:["home","calendar","playbook","scouting","roster","stats","s
 const TABS=["home","calendar","playbook","scouting"];
 const route=()=>location.hash.slice(1)||"home";
 function allowed(r){if(!user)return false;if(r.startsWith("opp-")||r.startsWith("game-"))return true;if(/^schedule\/(v|jv|c)$/.test(r))return true;if(/^calendar\/\d{4}-\d\d-\d\d$/.test(r))return true;if(r.startsWith("player-"))return true;if(r==="admin")return isAdmin();return (ROUTES[user.role]||[]).includes(r)}
-window.addEventListener("popstate",()=>{if(suppressPop>0){suppressPop--;return}if($("#cfmroot")){$("#cfmroot").remove()}if($("#sheetroot").firstChild){if(sheetDirty()){history.pushState({sheet:1},"",location.href);confirmDiscard(()=>closeSheet())}else closeSheet(false,true)}});
+window.addEventListener("popstate",()=>{if(suppressPop>0){suppressPop--;return}if($("#cfmroot")){arbDlgClose();const r=$("#cfmroot");if(r)r.remove()}if($("#sheetroot").firstChild){if(sheetDirty()){history.pushState({sheet:1},"",location.href);confirmDiscard(()=>closeSheet())}else closeSheet(false,true)}});
 window.addEventListener("hashchange",e=>{stopPlayback();ed=null;closeSheet(true);
   /* Opening the Calendar starts on today */
   try{const was=(new URL(e.oldURL||location.href)).hash.slice(1).split("/")[0];if(route()==="calendar"&&was!=="calendar"){calAnchor=new Date(TODAY);calSel=ymd(TODAY)}}catch(err){}
@@ -2040,7 +2045,7 @@ function evRow(x,compact){
     const res=g.played?`<span class="res ${g.res}">${g.res}</span><b class="num">${scoreTxt(g)}</b>`:"";
     const ttl=isExh(g)?esc(vsAt(g)+" "+o.name):gTitle(g,o);const meta=`<div class="evmeta">${lvTags(["V"])}${parts(isExh(g)?"Exhibition"+(g.event?` (${g.event})`:""):null,siteText(g,o),isExh(g)?null:g.lg?"League":"Non-league")}</div>`;const tcell=`<div class="evt num"><b>${tm?esc(tm):"TBA"}</b><span>Game</span></div>`;
     if(isCoach())return `<div class="ev game lvx" style="${lvStyle(["V"])}">${tcell}<div class="evb"><div class="evtitle"><a class="linkish evopen" href="${gameHref(g)}">${ttl}</a></div>${meta}${arbBadges("games",g.id)}</div><div class="evr num">${res}<button class="btn icon edit" data-act="editGame" data-id="${esc(g.id)}" aria-label="Edit game">${PEN}</button></div></div>`;
-    return `<a class="ev game lvx" style="${lvStyle(["V"])}" href="${gameHref(g)}">${tcell}<div class="evb"><div class="evtitle">${ttl}</div>${meta}</div><div class="evr num">${res}${CHEV}</div></a>`}
+    return `<a class="ev game lvx" style="${lvStyle(["V"])}" href="${gameHref(g)}">${tcell}<div class="evb"><div class="evtitle">${ttl}</div>${meta}${arbBadges("games",g.id)}</div><div class="evr num">${res}${CHEV}</div></a>`}
   const e=x.e;const off=e.kind==="off";const coachOnly=e.who==="coaches";const gm=e.kind==="game";
   const time=e.start?`<b>${esc(fmtTime(e.start))}</b>${e.end?`<span>${esc(fmtTime(e.end))}</span>`:""}`:`<b>${off?"Off":"All day"}</b>`;
   return `<div class="ev lvx ${off?"off":""} ${gm?"lvgame":""}" style="${evLvStyle(e)}"><div class="evt num">${time}</div><div class="evb"><div class="evtitle"><button type="button" class="linkish evopen" data-act="evOpen" data-id="${esc(e.id)}">${esc(e.title)}</button></div><div class="evmeta">${lvTags(evTeams(e))}${gm?"":kindDot(e.kind)}${esc(kindLabel(e))}${coachOnly&&isCoach()?'<span class="chip">Coaches only</span>':""}</div>${e.note&&!compact?`<p class="evnote">${esc(e.note)}</p>`:""}${arbBadges("events",e.id)}</div><div class="evr">${off?"":`<button class="btn icon edit" data-act="icsEvent" data-id="${esc(e.id)}" aria-label="Add ${esc(e.title)} to my calendar" title="Add to my calendar">${ADDCAL}</button>`}${isCoach()?`<button class="btn icon edit" data-act="editEvent" data-id="${esc(e.id)}" aria-label="Edit ${esc(e.title)}">${PEN}</button>`:""}</div></div>`}
@@ -3696,18 +3701,20 @@ Object.assign(ACT,{
   async arbRv(d){const x=arbDlg&&arbDlg.flag;if(!x)return;
     const {error}=await SB.rpc("arbiter_resolve_review",{p_level:x.source_level,p_uid:x.source_uid,p_action:d.v,p_doc_id:d.id||null});
     if(error)throw new Error(error.message||"Couldn't save. Try again.");
-    arbDlgClose();toast(d.v==="add"?"Added to the schedule":d.v==="keep"?"Kept on the schedule":"Dropped from review");await arbLoad()},
+    arbDlgClose();toast(d.v==="add"?"Added to the schedule":"Dropped from review");await arbLoad()},
   arbPick(d){if(!arbDlg)return;arbSel={v:d.v,id:d.id};const box=$("#cfmroot .arbdlg");if(box){box.innerHTML=arbDlgHTML(arbDlg);const b=box.querySelector('.arbev.on');b&&b.focus()}},
   /* Update schedule: apply the selected card. A linked item settles every differing field at once; an unmatched update is tied to the chosen game. */
-  async arbApply(){const i=arbDlg,sel=arbSel;if(!i||!sel)return;const v=sel.v,acc=v==="accept";let c,r;
+  async arbApply(d,btn){const i=arbDlg,sel=arbSel;if(!i||!sel||arbBusy)return;const v=sel.v,acc=v==="accept";let c,r;arbBusy=true;
+    try{
     if(i.k==="held"){c=i.c;r=await SB.rpc("arbiter_resolve_conflict",{p_coll:c,p_id:sel.id,p_field:null,p_action:acc?"use_arbiter":"keep_mine"})}
     else{const x=i.flag;c=x.source_level==="V"?"games":"events";
       if(v==="delete"){arbDlgClose();return deleteFlow(c==="games"?"game":"event",sel.id)}
       r=await SB.rpc("arbiter_resolve_review",{p_level:x.source_level,p_uid:x.source_uid,p_action:v,p_doc_id:acc||v==="reject"?sel.id:null})}
+    }finally{arbBusy=false}
     if(r.error)throw new Error(r.error.message||"Couldn't save. Try again.");
-    arbDlgClose();toast(acc?"Schedule updated":v==="add"?"Added to the schedule":v==="keep"?"Kept on the schedule":"Schedule kept as is");if(acc)await sbRefetchDoc(c,sel.id);await arbLoad()},
-  arbFix:d=>arbResolve(d.coll,d.id,d.field,"use_arbiter"),
-  arbKeep:d=>arbResolve(d.coll,d.id,d.field,"keep_mine"),
+    const done=r.data&&r.data.action==="settled";
+    arbDlgClose();toast(done?"Already settled":acc?"Schedule updated":v==="add"?"Added to the schedule":v==="keep"?"Kept on the schedule":"Schedule kept as is");if(acc&&!done)await sbRefetchDoc(c,sel.id);await arbLoad()},
+  arbKeep:d=>arbKeepField(d.coll,d.id,d.field),
   arbFill(d){const el=$("#sf-"+d.f);if(!el)return;const tba=$("#sf-"+d.f+"-tba");
     if(d.f==="date")el.value=d.v;
     else{const v=parseTime(d.v);if(v==="TBA"&&tba)tba.checked=true;else{if(tba)tba.checked=false;el.value=v&&v!=="TBA"?v:""}}
