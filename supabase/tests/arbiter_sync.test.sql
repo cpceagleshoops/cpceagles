@@ -348,7 +348,7 @@ select set_config('request.jwt.claims', '{"email":"nobody@example.test","role":"
 select pg_temp.expect_error($$select public.arbiter_resolve_conflict('games','g1','date','keep_mine')$$, '%Staff only%');
 select set_config('request.jwt.claims', '{"email":"coach@example.test","role":"authenticated"}', true);
 
--- A coach settles review items: add, ignore, keep.
+-- A coach settles review items: add, ignore, keep, accept, reject.
 do $do$
 declare v_run bigint; r jsonb; d jsonb;
 begin
@@ -396,6 +396,61 @@ begin
     and exists(select 1 from public.docs where coll = 'games' and id = 'rv-gone')
     and not exists(select 1 from public.arbiter_sync_flags where source_uid = 'u-rv-gone'),
     'keep unlinks a game Arbiter dropped and leaves it on the schedule');
+
+  -- Accept or reject an Arbiter update against a game already on the schedule.
+  insert into public.docs (coll, id, data) values
+    ('events', 'rv-acc', '{"kind":"game","who":"all","teams":["JV"],"date":"2027-01-15","start":"17:00","end":"18:30","title":"vs Rv Acc"}'),
+    ('events', 'rv-rej', '{"kind":"game","who":"all","teams":["C"],"date":"2027-01-16","start":"15:00","end":"16:30","title":"vs Rv Rej"}'),
+    ('games', 'rv-same', '{"date":"2027-01-17","time":"7:00 PM","opp":"mh"}');
+  insert into public.arbiter_sync_flags (run_id, kind, source_level, source_uid, reason, detail) values
+    (v_run, 'review', 'JV', 'u-rv-acc', 'no-exact-match', '{"date":"2027-01-15","time":"19:00","endTime":"20:30","title":"JV vs Rv Accept","opponent":"Rv Accept","site":"home","cancelled":false}'),
+    (v_run, 'review', 'C', 'u-rv-rej', 'field-differs', '{"date":"2027-01-16","time":"15:00","endTime":"17:00","title":"C vs Rv Rej","opponent":"Rv Rej","site":"home","cancelled":false}'),
+    (v_run, 'review', 'V', 'u-rv-same', 'no-exact-match', '{"date":"2027-01-17","time":"19:00","endTime":"21:00","title":"V vs Mtn High","opponent":"Mtn High","site":"home","cancelled":false}');
+
+  perform pg_temp.expect_error($$select public.arbiter_resolve_review('JV','u-rv-acc','accept')$$, '%Invalid action%');
+  perform pg_temp.expect_error($$select public.arbiter_resolve_review('JV','u-rv-acc','accept','rv-busy')$$, '%Only a game of this level%');
+  perform pg_temp.expect_error($$select public.arbiter_resolve_review('JV','u-rv-acc','accept','rv-rej')$$, '%Only a game of this level%');
+  perform pg_temp.expect_error($$select public.arbiter_resolve_review('JV','u-rv-acc','accept','nope')$$, '%Only a game of this level%');
+  perform pg_temp.expect_error($$select public.arbiter_resolve_review('V','u-rv-same','reject','rv-gone-x')$$, '%Only a game of this level%');
+  perform pg_temp.expect_error($$select public.arbiter_resolve_review('V','u-rv-gone','accept','rv-gone')$$, '%Nothing to review%');
+
+  -- Start and end both move later; neither is valid alone against the old pair.
+  perform public.arbiter_resolve_review('JV','u-rv-acc','accept','rv-acc');
+  select data into d from public.docs where coll = 'events' and id = 'rv-acc';
+  perform pg_temp.check(d->>'start' = '19:00' and d->>'end' = '20:30' and d->>'title' = 'vs Rv Acc'
+    and exists(select 1 from public.arbiter_sync_links where source_uid = 'u-rv-acc' and doc_id = 'rv-acc'
+               and source_snapshot = '{"date":"2027-01-15","start":"19:00","end":"20:30","cancelled":false}'::jsonb)
+    and not exists(select 1 from public.arbiter_sync_flags where source_uid = 'u-rv-acc'),
+    'accept links the schedule game, writes both Arbiter times and keeps its title');
+  perform pg_temp.check((select actor from public.audit where coll = 'events' and doc_id = 'rv-acc' order by id desc limit 1) = 'coach@example.test',
+    'accept audits under the coach email');
+  perform pg_temp.check(pg_temp.field_state('events', 'rv-acc', 'start') = 'ok' and pg_temp.field_state('events', 'rv-acc', 'end') = 'ok',
+    'an accepted game is in sync');
+
+  perform public.arbiter_resolve_review('C','u-rv-rej','reject','rv-rej');
+  select data into d from public.docs where coll = 'events' and id = 'rv-rej';
+  perform pg_temp.check(d->>'end' = '16:30'
+    and exists(select 1 from public.arbiter_sync_links where source_uid = 'u-rv-rej' and doc_id = 'rv-rej')
+    and not exists(select 1 from public.arbiter_sync_flags where source_uid = 'u-rv-rej')
+    and pg_temp.field_state('events', 'rv-rej', 'end') = 'kept' and pg_temp.field_state('events', 'rv-rej', 'start') = 'ok',
+    'reject links the schedule game, leaves it unchanged and shows the difference as kept');
+  -- Arbiter changes the game again: the kept difference is back for review.
+  r := public.arbiter_apply_source('C','u-rv-rej',0,'{"date":"2027-01-16","start":"15:00","end":"17:30","cancelled":false}');
+  perform set_config('app.actor', '', true);
+  perform pg_temp.check(r->'conflicts' ? 'end' and pg_temp.field_state('events', 'rv-rej', 'end') = 'out'
+    and (select data->>'end' from public.docs where coll = 'events' and id = 'rv-rej') = '16:30',
+    'a later Arbiter change to a rejected game comes back for review');
+
+  -- Same time under a different opponent name: nothing to write, just the link.
+  perform public.arbiter_resolve_review('V','u-rv-same','accept','rv-same');
+  perform pg_temp.check((select data->>'time' from public.docs where coll = 'games' and id = 'rv-same') = '7:00 PM'
+    and exists(select 1 from public.arbiter_sync_links where source_uid = 'u-rv-same' and doc_id = 'rv-same')
+    and pg_temp.field_state('games', 'rv-same', 'time') = 'ok',
+    'accept with no differences links the game and changes nothing');
+  insert into public.arbiter_sync_flags (run_id, kind, source_level, source_uid, reason, detail) values
+    (v_run, 'review', 'V', 'u-rv-two', 'no-exact-match', '{"date":"2027-01-17","time":"20:00","endTime":"22:00","title":"V vs Two","opponent":"Two","site":"home","cancelled":false}');
+  perform pg_temp.expect_error($$select public.arbiter_resolve_review('V','u-rv-two','accept','rv-same')$$, '%already follows another%');
+  delete from public.arbiter_sync_flags where source_uid = 'u-rv-two';
   update public.arbiter_sync_runs set outcome = 'ok', finished_at = clock_timestamp() where id = v_run;
 end $do$;
 

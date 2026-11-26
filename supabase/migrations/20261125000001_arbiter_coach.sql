@@ -75,6 +75,8 @@ $$;
 -- keeps the coach's value and records it against the current Arbiter value, so the
 -- hold stays visible as "kept" until either side changes again. A game date is
 -- not moved from here while a box score (statgames) is keyed by either date.
+-- p_field null settles every field that differs in one write, so a start and end
+-- that only make sense together are applied together.
 create function public.arbiter_resolve_conflict(p_coll text, p_id text, p_field text, p_action text)
 returns jsonb
 language plpgsql
@@ -84,11 +86,14 @@ as $$
 declare
   v_link public.arbiter_sync_links%rowtype;
   v_data jsonb;
+  v_field text;
   v_source jsonb;
   v_local jsonb;
   v_local_norm text;
   v_source_norm text;
   v_next jsonb;
+  v_kept jsonb := '{}'::jsonb;
+  v_fixed text[] := '{}';
   v_start text;
   v_end text;
 begin
@@ -104,7 +109,7 @@ begin
   if not found then
     raise exception 'Not linked to Arbiter';
   end if;
-  if not (v_link.source_snapshot ? p_field) then
+  if p_field is not null and not (v_link.source_snapshot ? p_field) then
     raise exception 'Not an Arbiter field';
   end if;
 
@@ -115,30 +120,34 @@ begin
     raise exception 'Linked document missing';
   end if;
 
-  v_source := v_link.source_snapshot -> p_field;
-  v_local := coalesce(v_data -> p_field,
-    case when p_field = 'cancelled' then 'false'::jsonb else '""'::jsonb end);
-  v_local_norm := public.arbiter_comparable(p_field, v_local);
-  v_source_norm := public.arbiter_comparable(p_field, v_source);
-  if v_local_norm is not distinct from v_source_norm then
-    raise exception 'Already matches Arbiter';
-  end if;
+  v_next := v_data;
+  for v_field in select k from jsonb_object_keys(v_link.source_snapshot) as t(k)
+                 where p_field is null or k = p_field loop
+    v_source := v_link.source_snapshot -> v_field;
+    v_local := coalesce(v_data -> v_field,
+      case when v_field = 'cancelled' then 'false'::jsonb else '""'::jsonb end);
+    v_local_norm := public.arbiter_comparable(v_field, v_local);
+    v_source_norm := public.arbiter_comparable(v_field, v_source);
+    if v_local_norm is not distinct from v_source_norm then
+      if p_field is not null then
+        raise exception 'Already matches Arbiter';
+      end if;
+    elsif p_action = 'keep_mine' then
+      v_kept := v_kept || jsonb_build_object(v_field, jsonb_build_object(
+        'local', v_local_norm, 'source', v_source_norm));
+    else
+      if p_coll = 'games' and v_field = 'date' and exists (
+           select 1 from public.docs where coll = 'statgames'
+             and id in (v_data ->> 'date', v_source #>> '{}')) then
+        raise exception 'Date changes from Arbiter are applied by hand';
+      end if;
+      v_next := v_next || jsonb_build_object(v_field, v_source);
+      v_fixed := v_fixed || v_field;
+    end if;
+  end loop;
 
-  if p_action = 'keep_mine' then
-    update public.arbiter_sync_links
-      set acknowledged = acknowledged || jsonb_build_object(p_field, jsonb_build_object(
-        'local', v_local_norm, 'source', v_source_norm))
-      where doc_coll = p_coll and doc_id = p_id;
-    return jsonb_build_object('action', p_action, 'field', p_field);
-  end if;
-
-  if p_coll = 'games' and p_field = 'date' and exists (
-       select 1 from public.docs where coll = 'statgames'
-         and id in (v_data ->> 'date', v_source #>> '{}')) then
-    raise exception 'Date changes from Arbiter are applied by hand';
-  end if;
-  v_next := v_data || jsonb_build_object(p_field, v_source);
-  if p_coll = 'events' and p_field in ('start', 'end') then
+  if p_coll = 'events' and (v_next -> 'start', v_next -> 'end')
+                           is distinct from (v_data -> 'start', v_data -> 'end') then
     v_start := public.arbiter_parse_time(v_next ->> 'start');
     v_end := public.arbiter_parse_time(v_next ->> 'end');
     if v_start is null or v_end is null or v_start = 'TBA' or v_end = 'TBA'
@@ -147,9 +156,11 @@ begin
     end if;
   end if;
 
-  update public.docs set data = v_next, updated_at = clock_timestamp()
-    where coll = p_coll and id = p_id;
-  update public.arbiter_sync_links set acknowledged = acknowledged - p_field
+  if v_next is distinct from v_data then
+    update public.docs set data = v_next, updated_at = clock_timestamp()
+      where coll = p_coll and id = p_id;
+  end if;
+  update public.arbiter_sync_links set acknowledged = (acknowledged || v_kept) - v_fixed
     where doc_coll = p_coll and doc_id = p_id;
   return jsonb_build_object('action', p_action, 'field', p_field);
 end
@@ -205,13 +216,19 @@ $$;
 -- A coach settles one "needs review" item. The flag's detail is what the worker
 -- published for it (date, times, opponent, site, and the linked document when
 -- there is one).
---   add     put the Arbiter game on the schedule, linked, even on an occupied day
+--   accept  the Arbiter game is the schedule game p_doc_id: link them and write
+--           Arbiter's date and times to it
+--   reject  the same link, but the schedule game stays as it is; its differences
+--           show as kept until Arbiter changes again
+--   add     put the Arbiter game on the schedule as a new game, linked, even on
+--           an occupied day
 --   ignore  never show or add this Arbiter game again: a link with no document,
 --           the same tombstone a deleted synced game leaves. Adding a matching
 --           game by hand later links it again.
 --   keep    for a game Arbiter no longer lists: keep it and stop following
 --           Arbiter for it (the link is removed)
-create function public.arbiter_resolve_review(p_level text, p_uid text, p_action text)
+create function public.arbiter_resolve_review(p_level text, p_uid text, p_action text,
+                                              p_doc_id text default null)
 returns jsonb
 language plpgsql
 security definer
@@ -224,6 +241,7 @@ declare
   v_snapshot jsonb;
   v_site text;
   v_opponent text;
+  v_data jsonb;
   v_result jsonb := '{}'::jsonb;
 begin
   if coalesce(public.my_role(), '') not in ('admin', 'coach') then
@@ -243,9 +261,10 @@ begin
       raise exception 'Invalid action';
     end if;
     delete from public.arbiter_sync_links where source_level = p_level and source_uid = p_uid;
-  elsif p_action in ('add', 'ignore') then
+  elsif p_action in ('accept', 'reject', 'add', 'ignore') then
     if v_flag.reason not in ('no-exact-match', 'shared-local-match', 'field-differs')
-       or (p_action = 'add' and v_flag.reason <> 'no-exact-match') then
+       or (p_action = 'add' and v_flag.reason <> 'no-exact-match')
+       or (p_action in ('accept', 'reject') and p_doc_id is null) then
       raise exception 'Invalid action';
     end if;
     v_snapshot := case when p_level = 'V'
@@ -267,11 +286,34 @@ begin
         case when v_site = 'away' then '@ ' else 'vs ' end || v_opponent,
         v_opponent, v_site, v_snapshot, true);
     else
+      if p_action <> 'ignore' then
+        select data into v_data from public.docs
+          where coll = v_coll and id = p_doc_id for update;
+        if not found or jsonb_typeof(v_data) is distinct from 'object'
+           or (v_data ? 'deleted' and v_data -> 'deleted' not in ('false'::jsonb, 'null'::jsonb))
+           or (v_coll = 'events' and (v_data ->> 'kind' is distinct from 'game'
+                                      or jsonb_typeof(v_data -> 'teams') is distinct from 'array'
+                                      or not v_data -> 'teams' ? p_level)) then
+          raise exception 'Only a game of this level can take an Arbiter update';
+        end if;
+        if exists (select 1 from public.arbiter_sync_links
+                   where doc_coll = v_coll and doc_id = p_doc_id) then
+          raise exception 'That game already follows another Arbiter game';
+        end if;
+      end if;
       delete from public.arbiter_sync_links as l
         where l.source_level = p_level and l.source_uid = p_uid
           and not exists (select 1 from public.docs as d where d.coll = l.doc_coll and d.id = l.doc_id);
       insert into public.arbiter_sync_links (source_level, source_uid, doc_coll, doc_id, source_snapshot)
-        values (p_level, p_uid, v_coll, 'ignored-' || substr(md5(p_level || ':' || p_uid), 1, 16), v_snapshot);
+        values (p_level, p_uid, v_coll,
+                case when p_action = 'ignore'
+                  then 'ignored-' || substr(md5(p_level || ':' || p_uid), 1, 16) else p_doc_id end,
+                v_snapshot);
+      if p_action <> 'ignore' then
+        perform public.arbiter_resolve_conflict(v_coll, p_doc_id, null,
+          case when p_action = 'accept' then 'use_arbiter' else 'keep_mine' end);
+        v_result := jsonb_build_object('id', p_doc_id);
+      end if;
     end if;
   else
     raise exception 'Invalid action';
@@ -283,8 +325,8 @@ begin
 end
 $$;
 
-revoke all on function public.arbiter_resolve_review(text, text, text) from public, anon;
-grant execute on function public.arbiter_resolve_review(text, text, text) to authenticated;
+revoke all on function public.arbiter_resolve_review(text, text, text, text) from public, anon;
+grant execute on function public.arbiter_resolve_review(text, text, text, text) to authenticated;
 revoke all on function public.arbiter_link_fields(public.arbiter_sync_links, jsonb) from public, anon, authenticated, service_role;
 revoke all on function public.arbiter_sync_status() from public, anon;
 grant execute on function public.arbiter_sync_status() to authenticated;
