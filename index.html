@@ -1326,10 +1326,10 @@ function arbDlgHTML(i){
       if(has)acts.push(btn("arbRv","Keep on the schedule",'data-v="keep"',"gold"),btn("arbEdit","Edit "+what(d.coll),doc(d.coll,d.id)),btn("arbDelete","Delete "+what(d.coll),doc(d.coll,d.id),"del"))}
     else if(x.reason==="linked-document-invalid"){cmp=arbCmp(has?arbDocEv(d.coll,d.id,SCHED):"",d.date?feedEv():"");if(has)acts.push(btn("arbEdit","Edit "+what(d.coll),doc(d.coll,d.id)))}
     else{const same=[...(lv==="V"?items("games").filter(g=>g.date===d.date).map(g=>["games",g.id]):[]),...items("events").filter(e=>e.date===d.date&&e.kind!=="off"&&evTeams(e).includes(lv)).map(e=>["events",e.id])].slice(0,3);
-      /* No game that day: the same opponent's unmatched game on another date is probably this game, moved. Show the nearest ones. */
+      /* No game that day: the same opponent's unmatched game within two weeks is probably this game, moved. Show the nearest ones. A second meeting later in the season is outside the window. */
       const isGame=([c,id])=>c==="games"||get(c,id).kind==="game";const nm=arbNorm(d.opponent),far=o=>Math.abs(D(o.date)-D(d.date));
       const moved=!nm||!realDate(d.date)||same.some(isGame)?[]:(lv==="V"?items("games").filter(g=>!g.played&&arbNorm(oppName(g.opp))===nm).map(g=>["games",g]):items("events").filter(e=>e.kind==="game"&&evTeams(e).length===1&&evTeams(e)[0]===lv&&arbNorm(String(e.title||"").replace(/^(?:[^:]*:\s*)?(?:vs\.?|@|at)\s*/i,""))===nm).map(e=>["events",e]))
-        .filter(([c,o])=>realDate(o.date)&&o.date!==d.date&&!arbLink(c,o.id)).sort((a,b)=>far(a[1])-far(b[1])).slice(0,2).map(([c,o])=>[c,o.id]);
+        .filter(([c,o])=>realDate(o.date)&&o.date!==d.date&&far(o)<=14*864e5+36e5&&!arbLink(c,o.id)).sort((a,b)=>far(a[1])-far(b[1])).slice(0,2).map(([c,o])=>[c,o.id]);
       same.push(...moved);
       /* Games of this level that day which follow no Arbiter game yet can be chosen as they are; with exactly one, the Arbiter update can be chosen for it. */
       const can=same.filter(y=>isGame(y)&&!arbLink(y[0],y[1]));const isCan=id=>can.some(y=>y[1]===id);
