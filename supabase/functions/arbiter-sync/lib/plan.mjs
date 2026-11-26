@@ -11,9 +11,11 @@ const sameSnapshot = (a, b) => {
 // Plans every write for one run without touching the database. The merge itself
 // happens in the database (arbiter_apply_source); this only decides which links
 // need it. Feed events from failed levels must be excluded by the caller.
-//   links      every link row. `gone` marks a link whose document a coach deleted:
-//              the game is not brought back and not reported. `local` is null when
-//              the document's managed fields are unusable.
+//   links      every link row. `gone` marks a link with no document. A game a coach
+//              deleted is not brought back and not reported. A game a coach dropped
+//              from review (id "ignored-…") comes back for review, never as an add,
+//              once Arbiter changes it. `local` is null when the document's managed
+//              fields are unusable.
 //   occupied   every local document's level and date, so an add never lands on an
 //              occupied day.
 //   firstRun   true until one run has finished ok. Nothing is added on the first run.
@@ -33,11 +35,15 @@ export function planRun({
   const linkedSources = new Set();
   const linkedDocuments = new Set();
   const goneSources = new Set();
+  const changedDrops = new Set();
   const updates = [], missing = [], review = [];
   for (const link of links) {
     const sourceKey = keyOf(link.level, link.uid);
     if (link.gone) {
-      goneSources.add(sourceKey);
+      const event = feedByKey.get(sourceKey);
+      if (String(link.id).startsWith("ignored-") && event &&
+          !sameSnapshot(feedSnapshot(event), link.sourceSnapshot)) changedDrops.add(sourceKey);
+      else goneSources.add(sourceKey);
       continue;
     }
     linkedSources.add(sourceKey);
@@ -93,7 +99,7 @@ export function planRun({
     const key = keyOf(item.level, item.uid);
     if (goneSources.has(key)) continue;
     const event = feedByKey.get(key);
-    const opponent = !firstRun && !heldKeys.has(key) && canAdd(item, event, occupiedDays)
+    const opponent = !firstRun && !heldKeys.has(key) && !changedDrops.has(key) && canAdd(item, event, occupiedDays)
       ? addOpponent(item.level, event.opponent, opponents) : null;
     if (opponent !== null) {
       adds.push({

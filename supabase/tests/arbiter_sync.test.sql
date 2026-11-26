@@ -451,6 +451,27 @@ begin
     (v_run, 'review', 'V', 'u-rv-two', 'no-exact-match', '{"date":"2027-01-17","time":"20:00","endTime":"22:00","title":"V vs Two","opponent":"Two","site":"home","cancelled":false}');
   perform pg_temp.expect_error($$select public.arbiter_resolve_review('V','u-rv-two','accept','rv-same')$$, '%already follows another%');
   delete from public.arbiter_sync_flags where source_uid = 'u-rv-two';
+
+  -- Arbiter moved the game to another date: accept moves the schedule game.
+  insert into public.docs (coll, id, data) values
+    ('events', 'rv-mv', '{"kind":"game","who":"all","teams":["JV"],"date":"2027-01-18","start":"17:00","end":"18:30","title":"vs Rv Move"}');
+  insert into public.arbiter_sync_flags (run_id, kind, source_level, source_uid, reason, detail) values
+    (v_run, 'review', 'JV', 'u-rv-mv', 'no-exact-match', '{"date":"2027-01-19","time":"17:00","endTime":"18:30","title":"JV vs Rv Move","opponent":"Rv Move","site":"home","cancelled":false}');
+  perform public.arbiter_resolve_review('JV','u-rv-mv','accept','rv-mv');
+  perform pg_temp.check((select data->>'date' from public.docs where coll = 'events' and id = 'rv-mv') = '2027-01-19'
+    and pg_temp.field_state('events', 'rv-mv', 'date') = 'ok',
+    'accept moves a schedule game to the Arbiter date');
+
+  -- A dropped game that Arbiter changed is back in review and can then be added.
+  insert into public.arbiter_sync_flags (run_id, kind, source_level, source_uid, reason, detail) values
+    (v_run, 'review', 'JV', 'u-rv-drop', 'no-exact-match', '{"date":"2027-01-20","time":"17:00","endTime":"18:30","title":"JV vs Rv Drop","opponent":"Rv Drop","site":"home","cancelled":false}');
+  perform public.arbiter_resolve_review('JV','u-rv-drop','ignore');
+  insert into public.arbiter_sync_flags (run_id, kind, source_level, source_uid, reason, detail) values
+    (v_run, 'review', 'JV', 'u-rv-drop', 'no-exact-match', '{"date":"2027-01-20","time":"18:00","endTime":"19:30","title":"JV vs Rv Drop","opponent":"Rv Drop","site":"home","cancelled":false}');
+  r := public.arbiter_resolve_review('JV','u-rv-drop','add');
+  perform pg_temp.check((select doc_id from public.arbiter_sync_links where source_uid = 'u-rv-drop') = r->>'id'
+    and (select data->>'start' from public.docs where coll = 'events' and id = r->>'id') = '18:00',
+    'a dropped game that returns to review can be added');
   update public.arbiter_sync_runs set outcome = 'ok', finished_at = clock_timestamp() where id = v_run;
 end $do$;
 

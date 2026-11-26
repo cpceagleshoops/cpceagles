@@ -222,9 +222,10 @@ $$;
 --           show as kept until Arbiter changes again
 --   add     put the Arbiter game on the schedule as a new game, linked, even on
 --           an occupied day
---   ignore  never show or add this Arbiter game again: a link with no document,
---           the same tombstone a deleted synced game leaves. Adding a matching
---           game by hand later links it again.
+--   ignore  drop this Arbiter game from review: a link with no document, like
+--           the tombstone a deleted synced game leaves. It is not added or shown
+--           again unless Arbiter changes it; adding a matching game by hand
+--           later links it.
 --   keep    for a game Arbiter no longer lists: keep it and stop following
 --           Arbiter for it (the link is removed)
 create function public.arbiter_resolve_review(p_level text, p_uid text, p_action text,
@@ -276,6 +277,10 @@ begin
     if public.arbiter_valid_snapshot(v_coll, v_snapshot) is distinct from true then
       raise exception 'This game cannot be settled here. Add or edit it by hand';
     end if;
+    -- A link with no document (a dropped or deleted game) gives way to the new choice.
+    delete from public.arbiter_sync_links as l
+      where l.source_level = p_level and l.source_uid = p_uid
+        and not exists (select 1 from public.docs as d where d.coll = l.doc_coll and d.id = l.doc_id);
     if p_action = 'add' then
       v_opponent := btrim(coalesce(v_detail ->> 'opponent', ''));
       v_site := coalesce(v_detail ->> 'site', 'home');
@@ -301,9 +306,6 @@ begin
           raise exception 'That game already follows another Arbiter game';
         end if;
       end if;
-      delete from public.arbiter_sync_links as l
-        where l.source_level = p_level and l.source_uid = p_uid
-          and not exists (select 1 from public.docs as d where d.coll = l.doc_coll and d.id = l.doc_id);
       insert into public.arbiter_sync_links (source_level, source_uid, doc_coll, doc_id, source_snapshot)
         values (p_level, p_uid, v_coll,
                 case when p_action = 'ignore'

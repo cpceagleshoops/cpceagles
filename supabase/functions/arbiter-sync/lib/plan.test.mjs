@@ -410,3 +410,20 @@ test('reviews a feed event with no opponent yet: never linked, never added', () 
     assert.deepEqual(plan.review.map(item => [item.uid, item.reason]), [['u-tbd', 'no-exact-match'], ['u-tbd-c', 'no-exact-match']]);
   }
 });
+
+test('a game dropped from review returns for review, not as an add, when Arbiter changes it', () => {
+  const base = {
+    localDocuments: [], occupied: [], opponents: [], completedLevels: ['JV'], firstRun: false, held: [], today: '2026-11-01',
+  };
+  const drop = snapshot => [{ level: 'JV', uid: 'E-9', collection: 'events', id: 'ignored-abc', revision: 0, gone: true,
+    sourceSnapshot: snapshot, local: null }];
+  const same = { date: '2026-12-03', start: '19:00', end: '21:00', cancelled: false };
+  const quiet = planRun({ ...base, feedEvents: [feed('JV', 'E-9')], links: drop(same) });
+  assert.deepEqual([quiet.adds, quiet.review], [[], []]);
+  const changed = planRun({ ...base, feedEvents: [feed('JV', 'E-9', { time: '18:00' })], links: drop(same) });
+  assert.deepEqual(changed.adds, []);
+  assert.deepEqual(changed.review, [{ level: 'JV', uid: 'E-9', reason: 'no-exact-match' }]);
+  const deleted = planRun({ ...base, feedEvents: [feed('JV', 'E-9', { time: '18:00' })],
+    links: [{ ...drop(same)[0], id: 'e9' }] });
+  assert.deepEqual([deleted.adds, deleted.review], [[], []]);
+});
