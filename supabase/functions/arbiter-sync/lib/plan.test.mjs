@@ -313,7 +313,7 @@ test('adds an unmatched varsity game with its site when no local document occupi
     feedEvents: [feed('V', 'G-8', { opponent: 'Lions', title: 'CPC @ Lions', site: 'away' })],
     links: [],
     localDocuments: [],
-    opponents: [],
+    opponents: ['Lions'],
     occupied: [],
     completedLevels: ['V'],
   });
@@ -343,11 +343,49 @@ test('varsity reuses an existing opponent whose name differs only in case, spaci
     links: [], localDocuments: [], opponents, occupied: [], completedLevels: ['V'],
   });
   assert.deepEqual(plan('Lions', ['lions ']).adds.map(add => add.opponent), ['lions ']);
-  assert.deepEqual(plan('Lions', []).adds.map(add => add.opponent), ['Lions']);
   assert.deepEqual(plan('Lake Travis', ['Lake-Travis']).adds.map(add => add.opponent), ['Lake-Travis']);
   assert.deepEqual(plan('Lake Travis', ['Lake-Travis', 'Lake Travis']).adds.map(add => add.opponent), ['Lake Travis']);
   assert.deepEqual(plan('Lions', ['lions', 'Lions']).adds.map(add => add.opponent), ['lions']);
   assert.deepEqual(plan('Lake Travis', ['Lake-Travis', 'Lake_Travis']).adds.map(add => add.opponent), ['Lake-Travis']);
+});
+
+test('a varsity game against an opponent the schedule does not have goes to review, never an automatic add', () => {
+  const plan = (level, opponent, opponents) => planRun({
+    feedEvents: [feed(level, 'G-30', { opponent, title: `CPC @ ${opponent}` })],
+    links: [], localDocuments: [], opponents, occupied: [], completedLevels: [level],
+  });
+  const unknown = plan('V', 'Issaquah High School', ['Blaine', 'Eastlake']);
+  assert.deepEqual([unknown.adds, unknown.review], [[], [{ level: 'V', uid: 'G-30', reason: 'no-exact-match' }]]);
+  assert.deepEqual(plan('V', 'Lions', []).adds, []);
+  // "High School" at the end is the same team, added under the schedule's own name.
+  assert.deepEqual(plan('V', 'Issaquah High School', ['Blaine', 'Issaquah']).adds.map(add => add.opponent), ['Issaquah']);
+  assert.deepEqual(plan('V', 'Issaquah', ['Issaquah High School']).adds.map(add => add.opponent), ['Issaquah High School']);
+  // JV and C games carry only a title, so there is no opponent list to check.
+  assert.deepEqual(plan('JV', 'Issaquah High School', []).adds.map(add => add.title), ['vs Issaquah High School']);
+});
+
+test('first run matches a schedule game to Arbiter\'s "High School" name', () => {
+  const plan = planRun({
+    feedEvents: [feed('V', 'G-31', { opponent: 'La Conner High School' })],
+    links: [], opponents: ['La Conner'], occupied: [{ level: 'V', date: '2026-12-03' }], completedLevels: ['V'], firstRun: true,
+    localDocuments: [{ collection: 'games', id: 'g31', level: 'V', date: '2026-12-03', time: '7:00 PM', opponent: 'La Conner', cancelled: false }],
+  });
+  assert.deepEqual([plan.creates.map(c => c.id), plan.review], [['g31'], []]);
+});
+
+test('an unreadable Arbiter event goes to review and its linked game is left alone', () => {
+  const link = (uid, id, extra = {}) => ({ level: 'V', uid, collection: 'games', id, revision: 1, gone: false,
+    sourceSnapshot: { date: '2026-12-03', time: '19:00', cancelled: false }, local: { date: '2026-12-03', time: '19:00', cancelled: false }, ...extra });
+  const plan = planRun({
+    feedEvents: [feed('V', 'G-40')],
+    unreadable: [{ level: 'V', uid: 'G-41' }, { level: 'V', uid: 'G-42' }, { level: 'V', uid: 'G-43' }, { level: 'JV', uid: 'E-44' }],
+    links: [link('G-40', 'g40'), link('G-41', 'g41'), link('G-43', 'ignored-abc', { gone: true, local: null })],
+    localDocuments: [], opponents: ['Blaine'], occupied: [], completedLevels: ['V'], today: '2026-11-30',
+  });
+  // G-41 is linked and unreadable: reviewed, not missing, not updated. G-42 is new and unreadable: reviewed, not added.
+  // G-43 was dropped by a coach: stays settled. E-44 belongs to a level that failed: not reported.
+  assert.deepEqual(plan.review, [{ level: 'V', uid: 'G-41', reason: 'unreadable' }, { level: 'V', uid: 'G-42', reason: 'unreadable' }]);
+  assert.deepEqual([plan.missing, plan.updates, plan.adds, plan.creates], [[], [], [], []]);
 });
 
 test('first run links one of several identical local games and flags the others as duplicates', () => {

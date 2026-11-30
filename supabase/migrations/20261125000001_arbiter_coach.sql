@@ -229,7 +229,9 @@ $$;
 --   keep    for a game Arbiter no longer lists: keep it and stop following
 --           Arbiter for it (the link is removed)
 create function public.arbiter_resolve_review(p_level text, p_uid text, p_action text,
-                                              p_doc_id text default null)
+                                              p_doc_id text default null,
+                                              p_opp_id text default null,
+                                              p_exhibition boolean default false)
 returns jsonb
 language plpgsql
 security definer
@@ -297,7 +299,8 @@ begin
       end if;
       v_result := public.arbiter_add_source(p_level, p_uid,
         case when v_site = 'away' then '@ ' else 'vs ' end || v_opponent,
-        v_opponent, v_site, v_snapshot, true);
+        v_opponent, v_site, v_snapshot, true,
+        case when p_level = 'V' then p_opp_id end, p_level = 'V' and coalesce(p_exhibition, false));
     else
       if p_action <> 'ignore' then
         select data into v_data from public.docs
@@ -335,8 +338,8 @@ begin
 end
 $$;
 
-revoke all on function public.arbiter_resolve_review(text, text, text, text) from public, anon;
-grant execute on function public.arbiter_resolve_review(text, text, text, text) to authenticated;
+revoke all on function public.arbiter_resolve_review(text, text, text, text, text, boolean) from public, anon;
+grant execute on function public.arbiter_resolve_review(text, text, text, text, text, boolean) to authenticated;
 revoke all on function public.arbiter_link_fields(public.arbiter_sync_links, jsonb) from public, anon, authenticated, service_role;
 revoke all on function public.arbiter_sync_status() from public, anon;
 grant execute on function public.arbiter_sync_status() to authenticated;

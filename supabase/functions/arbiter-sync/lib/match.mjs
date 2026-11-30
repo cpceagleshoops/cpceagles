@@ -16,8 +16,12 @@ export function comparable(key, value) {
 const LEVELS = ["V", "JV", "C"];
 const MATCH_FIELDS = ["date", "time", "opponent"];
 
+// Case, spacing, punctuation and accents never tell two opponents apart, and
+// neither does a trailing "High School": Arbiter writes "Issaquah High School"
+// where the schedule says "Issaquah".
 export function normalizeOpponent(name) {
-  return name.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+  const flat = text => text.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+  return flat(name.replace(/\bhigh\W*school\W*$/i, "")) || flat(name);
 }
 
 const isLevel = level => LEVELS.includes(level);

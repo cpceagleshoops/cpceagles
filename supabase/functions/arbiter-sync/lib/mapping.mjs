@@ -67,9 +67,3 @@ export function localCandidate(collection, id, data, opponentName) {
   if (!snapshot) return null;
   return { collection, id, level, ...matchFields(level, snapshot, opponentName ?? "") };
 }
-
-export function assertSingleDayEvents(events) {
-  for (const event of events) {
-    if (event.endDate !== event.date) throw new Error("Multi-day event in feed");
-  }
-}

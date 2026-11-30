@@ -22,15 +22,22 @@ const sameSnapshot = (a, b) => {
 //   held       level and UID of items already in review. They stay there until a
 //              coach makes the schedule match; only items new to the feed are added.
 //   today      Los Angeles date. Past games missing from the feed are not reported.
+//   unreadable feed events the parser could not read ({ level, uid }). They go to
+//              review. One that is linked is still in the feed, so it is never
+//              reported missing, and its game is left as it is.
 export function planRun({
   feedEvents, links, localDocuments, occupied, opponents, completedLevels,
-  firstRun, held, today,
+  firstRun, held, today, unreadable = [],
 }) {
   const completed = new Set(completedLevels);
   const feedByKey = new Map();
   for (const event of feedEvents) {
     if (completed.has(event.level)) feedByKey.set(keyOf(event.level, event.uid), event);
   }
+
+  const unreadableKeys = new Set(unreadable.filter(item => completed.has(item.level))
+    .map(item => keyOf(item.level, item.uid)));
+  const settledUnreadable = new Set();
 
   const linkedSources = new Set();
   const linkedDocuments = new Set();
@@ -40,6 +47,8 @@ export function planRun({
   for (const link of links) {
     const sourceKey = keyOf(link.level, link.uid);
     if (link.gone) {
+      // A game a coach deleted or dropped stays settled while Arbiter's entry is unreadable.
+      settledUnreadable.add(sourceKey);
       const event = feedByKey.get(sourceKey);
       if (String(link.id).startsWith("ignored-") && event &&
           !sameSnapshot(feedSnapshot(event), link.sourceSnapshot)) changedDrops.add(sourceKey);
@@ -52,7 +61,7 @@ export function planRun({
       review.push({ level: link.level, uid: link.uid, reason: "linked-document-invalid" });
       continue;
     }
-    if (!completed.has(link.level)) continue;
+    if (!completed.has(link.level) || unreadableKeys.has(sourceKey)) continue;
     const event = feedByKey.get(sourceKey);
     if (!event) {
       if (link.local.date >= (today ?? "")) {
@@ -67,6 +76,12 @@ export function planRun({
     if (!sameSnapshot(sourceSnapshot, link.sourceSnapshot)) {
       updates.push({ level: link.level, uid: link.uid, revision: link.revision, sourceSnapshot });
     }
+  }
+
+  for (const key of unreadableKeys) {
+    if (settledUnreadable.has(key)) continue;
+    const [level, uid] = JSON.parse(key);
+    review.push({ level, uid, reason: "unreadable" });
   }
 
   const unlinked = [...feedByKey.values()].filter(event => !linkedSources.has(keyOf(event.level, event.uid)));
@@ -99,7 +114,8 @@ export function planRun({
     const key = keyOf(item.level, item.uid);
     if (goneSources.has(key)) continue;
     const event = feedByKey.get(key);
-    const opponent = !firstRun && !heldKeys.has(key) && !changedDrops.has(key) && canAdd(item, event, occupiedDays)
+    const opponent = !firstRun && !heldKeys.has(key) && !changedDrops.has(key) && canAdd(item, event, occupiedDays) &&
+      knownOpponent(item.level, event.opponent, opponents)
       ? addOpponent(item.level, event.opponent, opponents) : null;
     if (opponent !== null) {
       adds.push({
@@ -128,6 +144,15 @@ export function planRun({
 function canAdd(item, event, occupiedDays) {
   return item.reason === "no-exact-match" && item.candidates.length === 0 && !event.cancelled &&
     !occupiedDays.has(keyOf(item.level, event.date));
+}
+
+// A varsity game is added on its own only against an opponent the schedule already
+// has (after normalization). A new name might be a new team or another spelling of
+// an existing one, so a coach decides. JV and C games carry only a title.
+export function knownOpponent(level, opponent, opponents) {
+  if (level !== "V") return true;
+  const name = normalizeOpponent(String(opponent ?? ""));
+  return name !== "" && opponents.some(other => normalizeOpponent(other) === name);
 }
 
 // Returns the opponent name to add under, or null, meaning review, when the name

@@ -1,7 +1,9 @@
 // Fixes from the pull request review: a stale sheet can never overwrite someone else's change, cancelled games
 // are not the next game and never need a score, calendar exports mark them cancelled, and the worker accepts
 // only its own secret.
-import { open, login, go, sql, doc, sync, reset, feedPath, toasts, checker, WORK, WORKER, SERVICE_ROLE_KEY } from './lib.mjs';
+// Also: one unreadable Arbiter event goes to review while its level still syncs, another sport is left out,
+// and a varsity game against an opponent the schedule does not have goes to review.
+import { open, login, go, sql, doc, sync, reset, feedPath, feedEdit, flagList, toasts, hasCard, openDlg, dlg, closeDlg, checker, WORK, WORKER, SERVICE_ROLE_KEY } from './lib.mjs';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -110,6 +112,86 @@ await step('cancelled games', async () => {
 });
 check('no page errors', C.errors.length === 0 && N.errors.length === 0 && D.errors.length === 0, [...C.errors, ...N.errors, ...D.errors].join(' | ').slice(0, 300));
 await D.browser.close();
+
+// ---------------- unreadable events and other sports ----------------
+const addEvent = (file, uid, summary, start, end, extra = '', sport = 'Boys Basketball - HS') => {
+  const f = feedPath(file);
+  writeFileSync(f, readFileSync(f, 'utf8').replace('END:VCALENDAR', `BEGIN:VEVENT\nUID:${uid}\nSUMMARY:${summary}\nDTSTART:${start}\nDTEND:${end}\n${extra}DESCRIPTION:Sport: ${sport}\\nTeam: Cedar Park Christian School\\nLevel: x\nEND:VEVENT\nEND:VCALENDAR`));
+};
+const lastRun = () => JSON.parse(sql('select summary from arbiter_sync_runs order by id desc limit 1'));
+reset();
+const U = await open();
+await login(U.page, 'coach');
+await step('unreadable events', async () => {
+  const page = U.page;
+  const jv = feedPath('jv.ics');
+  // The linked JV game turns TENTATIVE, a new game has a summary that cannot be read, a girls' game appears,
+  // and one ordinary game changes its end time.
+  writeFileSync(jv, readFileSync(jv, 'utf8').replace('UID:E-1\n', 'UID:E-1\nSTATUS:TENTATIVE\n'));
+  addEvent('jv.ics', 'E-9', 'JV Boys Basketball - HS vs One @ Two', '20261222T023000Z', '20261222T040000Z');
+  addEvent('jv.ics', 'E-8', 'JV Girls Basketball - HS vs Bears', '20261223T023000Z', '20261223T040000Z', '', 'Girls Basketball - HS');
+  feedEdit('jv.ics', 'E-3', 'DTEND', '20261217T041500Z');
+  const before = doc('events', 'e1');
+  const r = sync(); const run = lastRun(); const flags = flagList();
+  const e3 = doc('events', sql(`select doc_id from arbiter_sync_links where source_uid='E-3'`));
+  check('one unreadable game does not fail its level: the run is ok and the other JV game still updates',
+    r.status === 'ok' && run.levels.JV === 'ok' && e3.end === '20:15', `${JSON.stringify(run.levels)} E-3 end=${e3.end}`);
+  check('both unreadable games are in review, and the linked one is not reported missing or changed',
+    /JV:E-1:unreadable/.test(flags) && /JV:E-9:unreadable/.test(flags) && !/E-1:missing/.test(flags) && JSON.stringify(doc('events', 'e1')) === JSON.stringify(before) && run.counts.unreadable === 2, flags);
+  check('a game of another sport is left out: not added, not in review',
+    run.counts.skipped === 1 && !/E-8/.test(flags) && sql(`select count(*) from arbiter_sync_links where source_uid in ('E-8','E-9')`) === '0'
+    && sql(`select count(*) from docs where coll='events' and data->>'date' in ('2026-12-21','2026-12-22')`) === '0', JSON.stringify(run.counts));
+  await go(page, 'schedule/jv'); await page.waitForTimeout(2600);
+  const linked = await hasCard(page, 'E-1') && (await openDlg(page, 'E-1'), await dlg(page)); await closeDlg(page);
+  const fresh = await hasCard(page, 'E-9') && (await openDlg(page, 'E-9'), await dlg(page)); await closeDlg(page);
+  check('the coach sees a card for each, with the schedule game and Edit for the linked one and no Update button',
+    linked && /can't read/.test(linked.text) && /Lions/.test(linked.text) && linked.acts.some(a => /^Edit/.test(a)) && linked.updateOff === null
+    && fresh && /One @ Two/.test(fresh.text) && fresh.updateOff === null && fresh.picks.length === 0,
+    JSON.stringify({ linked: linked && linked.text.slice(0, 200), fresh: fresh && fresh.text.slice(0, 160) }));
+  // Arbiter fixes the first game: its card goes away and nothing else happens to it.
+  writeFileSync(jv, readFileSync(jv, 'utf8').replace('UID:E-1\nSTATUS:TENTATIVE\n', 'UID:E-1\n'));
+  sync();
+  check('once Arbiter fixes the game its review item clears', !/E-1/.test(flagList()) && /JV:E-9:unreadable/.test(flagList()) && JSON.stringify(doc('events', 'e1')) === JSON.stringify(before), flagList());
+});
+
+// ---------------- varsity opponents ----------------
+await step('varsity opponents', async () => {
+  const page = U.page;
+  const opps = () => sql(`select string_agg(data->>'name', ',' order by data->>'name') from docs where coll='opps'`);
+  const names = opps();
+  addEvent('v.ics', 'G-5', 'Varsity Boys Basketball - HS vs Blaine High School', '20261223T030000Z', '20261223T050000Z');
+  addEvent('v.ics', 'G-6', 'Varsity Boys Basketball - HS @ Issaquah High School', '20261229T030000Z', '20261229T050000Z');
+  const r = sync();
+  const g5 = doc('games', sql(`select doc_id from arbiter_sync_links where source_uid='G-5'`) || 'none');
+  check('"Blaine High School" is added against the existing opponent Blaine', r.status === 'ok' && g5 && g5.opp === 'bl' && g5.date === '2026-12-22' && opps() === names, `game=${JSON.stringify(g5)} opponents=${opps()}`);
+  check('a game against an opponent the schedule does not have goes to review: no game, no new opponent',
+    /V:G-6:no-exact-match/.test(flagList()) && sql(`select count(*) from arbiter_sync_links where source_uid='G-6'`) === '0' && sql(`select count(*) from docs where coll='games' and data->>'date'='2026-12-28'`) === '0' && opps() === names, flagList());
+  await go(page, 'schedule/v'); await page.waitForTimeout(2600);
+  await openDlg(page, 'G-6');
+  const options = await page.evaluate(() => [...document.querySelectorAll('#arbopp option')].map(o => o.textContent));
+  check('the dialog asks which opponent: new under Arbiter\'s name, or one the schedule already has',
+    options[0] === 'New opponent: Issaquah High School' && options.includes('Blaine') && options.includes('Lions') && await page.locator('#arbexh').count() === 1, JSON.stringify(options));
+  await page.selectOption('#arbopp', 'li'); await page.check('#arbexh');
+  await page.click('.arbdlg button.arbev[data-v="add"]');
+  const kept = await page.evaluate(() => [document.querySelector('#arbopp').value, document.querySelector('#arbexh').checked]);
+  await page.click('.arbdlg [data-act="arbApply"]'); await page.waitForTimeout(2000);
+  const g6 = doc('games', sql(`select doc_id from arbiter_sync_links where source_uid='G-6'`) || 'none');
+  check('the coach picks an existing opponent and Exhibition; the game is added that way and no opponent is created',
+    kept[0] === 'li' && kept[1] === true && g6 && g6.opp === 'li' && g6.type === 'exh' && g6.site === 'away' && g6.date === '2026-12-28' && opps() === names && (await toasts(page)).includes('Added to the schedule'),
+    `kept=${JSON.stringify(kept)} game=${JSON.stringify(g6)} opponents=${opps()}`);
+  const row = await page.evaluate(() => { const b = [...document.querySelectorAll('[data-act="editGame"]')].map(x => x.closest('.li').innerText.replace(/\s+/g, ' ')).find(t => /Dec\s*28/i.test(t)); return b || ''; });
+  check('the new game shows on the schedule as an exhibition against that opponent', /Lions/.test(row) && /Exhibition/.test(row), row);
+  // The same choice left at "New opponent" creates the opponent under Arbiter's name.
+  addEvent('v.ics', 'G-7', 'Varsity Boys Basketball - HS vs Sehome High School', '20261231T030000Z', '20261231T050000Z');
+  sync(); await page.waitForTimeout(2600);
+  await openDlg(page, 'G-7'); await page.click('.arbdlg button.arbev[data-v="add"]'); await page.click('.arbdlg [data-act="arbApply"]'); await page.waitForTimeout(2000);
+  const g7 = doc('games', sql(`select doc_id from arbiter_sync_links where source_uid='G-7'`) || 'none');
+  check('left at "New opponent", the game is added with a new opponent and is not an exhibition',
+    g7 && g7.type === undefined && sql(`select data->>'name' from docs where coll='opps' and id='${g7 && g7.opp}'`) === 'Sehome High School', JSON.stringify(g7));
+  check('a following run changes nothing and brings nothing back', sync().status === 'ok' && !/G-[567]/.test(flagList()) && sql(`select count(*) from docs where coll='games' and data->>'date' in ('2026-12-22','2026-12-28','2026-12-30')`) === '3', flagList());
+});
+check('no page errors in the review session', U.errors.length === 0, U.errors.join(' | ').slice(0, 300));
+await U.browser.close();
 
 // ---------------- worker credential ----------------
 await step('worker credential', async () => {

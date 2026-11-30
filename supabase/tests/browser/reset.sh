@@ -10,6 +10,7 @@ delete from docs where true;
 insert into public.docs (coll, id, data) values
   ('opps','bl','{"name":"Blaine"}'),
   ('opps','li','{"name":"Lions"}'),
+  ('opps','me','{"name":"Meridian"}'),
   ('games','g1','{"date":"2026-12-03","time":"7:00 PM","opp":"bl","site":"home","home":true,"lg":false}'),
   ('games','g9','{"opp":"li","date":"2026-12-20","time":"6:00 PM","site":"home","home":true,"lg":false}'),
   ('events','e1','{"kind":"game","who":"all","teams":["JV"],"title":"JV: CPC @ Lions","date":"2026-12-05","start":"18:30","end":"20:00"}'),

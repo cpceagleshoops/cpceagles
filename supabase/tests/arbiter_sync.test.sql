@@ -200,8 +200,8 @@ select pg_temp.check(has_function_privilege('service_role', 'public.arbiter_feed
   and not has_function_privilege('anon', 'public.arbiter_feed_url(text)', 'EXECUTE'),
   'feed url RPC is callable only by service_role');
 
-select pg_temp.check(not has_function_privilege('authenticated', 'public.arbiter_add_source(text,text,text,text,text,jsonb,boolean)', 'EXECUTE')
-  and has_function_privilege('service_role', 'public.arbiter_add_source(text,text,text,text,text,jsonb,boolean)', 'EXECUTE'),
+select pg_temp.check(not has_function_privilege('authenticated', 'public.arbiter_add_source(text,text,text,text,text,jsonb,boolean,text,boolean)', 'EXECUTE')
+  and has_function_privilege('service_role', 'public.arbiter_add_source(text,text,text,text,text,jsonb,boolean,text,boolean)', 'EXECUTE'),
   'add RPC is callable only by service_role');
 
 -- Adding feed events: never cancelled, never onto an occupied day, never a bad name or time.
@@ -489,6 +489,30 @@ begin
   perform pg_temp.check((select data->>'opp' from public.docs where coll = 'games' and id = r->>'id') = 'arb-o-' || substr(md5('rv new'), 1, 16)
     and (select data->>'name' from public.docs where coll = 'opps' and id = 'arb-o-' || substr(md5('rv new'), 1, 16)) = 'Rv New HS',
     'an add reuses a renamed sync-made opponent');
+
+  -- A coach adding from review picks the existing opponent and marks an exhibition: no second opponent is made.
+  insert into public.arbiter_sync_flags (run_id, kind, source_level, source_uid, reason, detail) values
+    (v_run, 'review', 'V', 'u-rv-pick', 'no-exact-match', '{"date":"2027-01-23","time":"19:00","endTime":"21:00","title":"V vs Mountain High School","opponent":"Mountain Regional","site":"away","cancelled":false,"newOpponent":true}'),
+    (v_run, 'review', 'V', 'u-rv-bad', 'no-exact-match', '{"date":"2027-01-24","time":"19:00","endTime":"21:00","title":"V vs Nobody","opponent":"Nobody Prep","site":"home","cancelled":false,"newOpponent":true}'),
+    (v_run, 'review', 'V', 'u-rv-odd', 'unreadable', '{"title":"Varsity Boys Basketball - HS vs One @ Two","date":"2027-01-25","time":"19:00"}');
+  insert into public.docs (coll, id, data) values ('opps', 'rv-mr', '{"name":"Mtn Regional"}');
+  r := public.arbiter_resolve_review('V','u-rv-pick','add', null, 'rv-mr', true);
+  select data into d from public.docs where coll = 'games' and id = r->>'id';
+  perform pg_temp.check(d->>'opp' = 'rv-mr' and d->>'type' = 'exh' and d->>'site' = 'away' and d->'lg' = 'false'::jsonb
+    and not exists(select 1 from public.docs where coll = 'opps' and data->>'name' = 'Mountain Regional'),
+    'coach add against a picked opponent uses it, marks the exhibition and creates no opponent');
+  perform pg_temp.expect_error($$select public.arbiter_resolve_review('V','u-rv-bad','add', null, 'no-such-opp', false)$$, '%no longer on the schedule%');
+  perform pg_temp.check(exists(select 1 from public.arbiter_sync_flags where source_uid = 'u-rv-bad')
+    and not exists(select 1 from public.docs where coll = 'opps' and data->>'name' = 'Nobody Prep'),
+    'a refused add leaves the review item and adds nothing');
+  r := public.arbiter_resolve_review('V','u-rv-bad','add');
+  perform pg_temp.check((select data->>'type' from public.docs where coll = 'games' and id = r->>'id') is null
+    and exists(select 1 from public.docs where coll = 'opps' and data->>'name' = 'Nobody Prep'),
+    'coach add with no pick creates the new opponent, not an exhibition');
+  perform pg_temp.expect_error($$select public.arbiter_add_source('V','u-rv-svc','','Mountain High','home','{"date":"2027-01-26","time":"19:00","cancelled":false}', false, 'rv-mr', false)$$, '%no longer on the schedule%');
+  perform pg_temp.expect_error($$select public.arbiter_resolve_review('V','u-rv-odd','add')$$, '%Invalid action%');
+  perform pg_temp.expect_error($$select public.arbiter_resolve_review('V','u-rv-odd','ignore')$$, '%Invalid action%');
+  delete from public.arbiter_sync_flags where source_uid = 'u-rv-odd';
 
   -- A kept game whose Arbiter entry returns under the same UID gets a fresh id; a coach add works with sync off.
   delete from public.arbiter_sync_links where source_uid = 'u-rv-add';

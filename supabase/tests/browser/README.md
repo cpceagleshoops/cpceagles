@@ -34,7 +34,7 @@ and `DB_CONTAINER`.
 | `dialog.mjs` | The review dialog: add on an open day, drop and return, a moved game and the two-week window, update or keep on the same day, linked games that differ, a game Arbiter dropped | 25 |
 | `merge.mjs` | Quick saves to one item, the varsity row with its badge, every menu page, the Home banner | 6 |
 | `nodb.mjs` | The page when the sync tables and functions do not exist yet (simulated) | 9 |
-| `review.mjs` | A sheet opened before someone else's change cannot overwrite it and reopens refreshed; cancelled games in Next game, the final-score check and the calendar export; the worker's own secret | 17 |
+| `review.mjs` | A sheet opened before someone else's change cannot overwrite it and reopens refreshed; cancelled games in Next game, the final-score check and the calendar export; one unreadable Arbiter event and a game of another sport; varsity games against an opponent the schedule does not have; the worker's own secret | 30 |
 
 Each suite resets the database to the fixture baseline (`reset.sh`) before it starts and exits non-zero
 on a failure. Everything the scripts generate goes in `.work/`, which is not committed.

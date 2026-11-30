@@ -1,7 +1,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { parseArbiterFeed } from "./lib/parser.mjs";
-import { assertSingleDayEvents, isDeleted, localCandidate, managedFields, opponentFromTitle } from "./lib/mapping.mjs";
-import { addOpponent, planRun } from "./lib/plan.mjs";
+import { isDeleted, localCandidate, managedFields, opponentFromTitle } from "./lib/mapping.mjs";
+import { addOpponent, knownOpponent, planRun } from "./lib/plan.mjs";
 
 const LEVELS = ["V", "JV", "C"];
 const PAGE = 1000;
@@ -68,15 +68,22 @@ async function fetchLevel(level: string) {
     return { ok: false as const, code: timedOut ? "feed_timeout" : "feed_unreachable" };
   }
   if (new TextEncoder().encode(text).length > FEED_MAX_BYTES) return { ok: false as const, code: "feed_too_large" };
-  let events;
+  let parsed;
   try {
-    events = parseArbiterFeed(text, level);
-    assertSingleDayEvents(events);
+    parsed = parseArbiterFeed(text, level);
   } catch {
     return { ok: false as const, code: "feed_invalid" };
   }
-  if (events.length === 0) return { ok: false as const, code: "feed_empty" };
-  return { ok: true as const, events };
+  // One event the sync cannot use goes to review on its own; the rest of the level
+  // still syncs. A game that runs past midnight is one of those.
+  const events = parsed.events.filter((e: any) => e.endDate === e.date);
+  const unreadable = [
+    ...parsed.unreadable,
+    ...parsed.events.filter((e: any) => e.endDate !== e.date)
+      .map((e: any) => ({ uid: e.uid, level, title: e.title, date: e.date, time: e.time, reason: "multi-day" })),
+  ];
+  if (events.length + unreadable.length === 0) return { ok: false as const, code: "feed_empty" };
+  return { ok: true as const, events, unreadable, skipped: parsed.skipped.length };
 }
 
 const RPC_CODES: [string, string][] = [
@@ -100,6 +107,7 @@ const tally = (counts: Tally, code: string) => {
 
 async function syncFeeds(state: any, flags: { review: unknown[]; duplicates: unknown[] }): Promise<string | null> {
   const feedEvents: any[] = [];
+  const unreadable: any[] = [];
   const completedLevels: string[] = [];
   let firstFailure: string | null = null;
   for (const level of LEVELS) {
@@ -107,6 +115,8 @@ async function syncFeeds(state: any, flags: { review: unknown[]; duplicates: unk
     if (result.ok) {
       completedLevels.push(level);
       feedEvents.push(...result.events);
+      unreadable.push(...result.unreadable);
+      state.counts.skipped += result.skipped;
       state.levels[level] = "ok";
     } else {
       state.levels[level] = result.code;
@@ -173,7 +183,7 @@ async function syncFeeds(state: any, flags: { review: unknown[]; duplicates: unk
   try {
     plan = planRun({
       feedEvents, links, localDocuments, occupied, opponents: [...opponents.values()], completedLevels,
-      firstRun: !okRuns, held, today,
+      firstRun: !okRuns, held, today, unreadable,
     });
   } catch {
     throw new CodedError("plan_invalid");
@@ -181,6 +191,7 @@ async function syncFeeds(state: any, flags: { review: unknown[]; duplicates: unk
   state.counts.missing = plan.missing.length;
   state.counts.review = plan.review.length;
   state.counts.duplicates = plan.duplicates.length;
+  state.counts.unreadable = unreadable.length;
   state.review = plan.review.slice(0, LIST_LIMIT);
   state.missing = plan.missing.slice(0, LIST_LIMIT).map(({ level, uid, reason }) => ({ level, uid, reason }));
   state.duplicates = plan.duplicates.slice(0, LIST_LIMIT);
@@ -191,16 +202,21 @@ async function syncFeeds(state: any, flags: { review: unknown[]; duplicates: unk
   // linked document when there is one.
   const feedIndex = new Map(feedEvents.map(e => [JSON.stringify([e.level, e.uid]), e]));
   const linkIndex = new Map(links.map(l => [JSON.stringify([l.level, l.uid]), l]));
+  const unreadableIndex = new Map(unreadable.map(e => [JSON.stringify([e.level, e.uid]), e]));
   const opponentNames = [...opponents.values()];
   flags.review = [
     ...plan.review.map(({ level, uid, reason }) => {
       const event = feedIndex.get(JSON.stringify([level, uid]));
       const link = linkIndex.get(JSON.stringify([level, uid]));
+      const odd = reason === "unreadable" ? unreadableIndex.get(JSON.stringify([level, uid])) : null;
       const detail = {
         ...(event ? {
           date: event.date, time: event.time, endTime: event.endTime, title: event.title,
           opponent: addOpponent(level, event.opponent, opponentNames), site: event.site, cancelled: event.cancelled,
+          // A varsity opponent the schedule does not have: the coach picks an existing one or adds it as new.
+          ...(knownOpponent(level, event.opponent, opponentNames) ? {} : { newOpponent: true }),
         } : {}),
+        ...(odd ? { title: odd.title, ...(odd.date ? { date: odd.date, time: odd.time } : {}) } : {}),
         ...(link && !link.gone ? { coll: link.collection, id: link.id } : {}),
       };
       return { level, uid, reason, detail };
@@ -300,7 +316,7 @@ async function runSync() {
 
   const state = {
     levels: {} as Record<string, string>,
-    counts: { updated: 0, conflicted: 0, created: 0, missing: 0, review: 0, duplicates: 0 },
+    counts: { updated: 0, conflicted: 0, created: 0, missing: 0, review: 0, duplicates: 0, unreadable: 0, skipped: 0 },
     errors: {} as Tally,
     review: [] as unknown[],
     missing: [] as unknown[],

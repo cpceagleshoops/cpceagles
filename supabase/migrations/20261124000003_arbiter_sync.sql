@@ -326,7 +326,10 @@ $$;
 -- game to review, does not apply.
 create function public.arbiter_add_source(
   p_level text, p_uid text, p_title text, p_opponent text, p_site text, p_snapshot jsonb,
-  p_by_coach boolean default false
+  p_by_coach boolean default false,
+  -- A coach adding from review may name the existing opponent the game is against
+  -- (so another spelling does not become a second opponent) and mark an exhibition.
+  p_opp_id text default null, p_exhibition boolean default false
 )
 returns jsonb
 language plpgsql
@@ -392,9 +395,18 @@ begin
     v_id := v_id || '-' || substr(md5(clock_timestamp()::text), 1, 6);
   end if;
   if p_level = 'V' then
-    select count(*), min(id) into v_opp_matches, v_opp_id from public.docs
-      where coll = 'opps'
-        and lower(regexp_replace(btrim(data ->> 'name'), '\s+', ' ', 'g')) = lower(v_opponent);
+    if p_opp_id is not null then
+      if not p_by_coach or not exists (select 1 from public.docs where coll = 'opps' and id = p_opp_id
+           and not (data ? 'deleted' and data -> 'deleted' not in ('false'::jsonb, 'null'::jsonb))) then
+        raise exception 'That opponent is no longer on the schedule. Pick another';
+      end if;
+      v_opp_matches := 1;
+      v_opp_id := p_opp_id;
+    else
+      select count(*), min(id) into v_opp_matches, v_opp_id from public.docs
+        where coll = 'opps'
+          and lower(regexp_replace(btrim(data ->> 'name'), '\s+', ' ', 'g')) = lower(v_opponent);
+    end if;
     if v_opp_matches = 0 then
       v_opp_id := 'arb-o-' || substr(md5(lower(v_opponent)), 1, 16);
       insert into public.docs (coll, id, data) values ('opps', v_opp_id, jsonb_build_object(
@@ -405,7 +417,8 @@ begin
     end if;
     insert into public.docs (coll, id, data) values ('games', v_id, jsonb_build_object(
       'date', p_snapshot -> 'date', 'time', p_snapshot -> 'time', 'opp', v_opp_id,
-      'site', p_site, 'home', (p_site = 'home'), 'lg', false));
+      'site', p_site, 'home', (p_site = 'home'), 'lg', false)
+      || case when p_exhibition then '{"type":"exh"}'::jsonb else '{}'::jsonb end);
     insert into public.arbiter_sync_links (source_level, source_uid, doc_coll, doc_id, source_snapshot)
       values (p_level, p_uid, 'games', v_id, p_snapshot);
   else
@@ -428,8 +441,8 @@ revoke all on function public.arbiter_apply_source(text, text, bigint, jsonb) fr
 grant execute on function public.arbiter_apply_source(text, text, bigint, jsonb) to service_role;
 revoke all on function public.arbiter_create_link(text, text, text, text, jsonb, jsonb) from public, anon, authenticated;
 grant execute on function public.arbiter_create_link(text, text, text, text, jsonb, jsonb) to service_role;
-revoke all on function public.arbiter_add_source(text, text, text, text, text, jsonb, boolean) from public, anon, authenticated;
-grant execute on function public.arbiter_add_source(text, text, text, text, text, jsonb, boolean) to service_role;
+revoke all on function public.arbiter_add_source(text, text, text, text, text, jsonb, boolean, text, boolean) from public, anon, authenticated;
+grant execute on function public.arbiter_add_source(text, text, text, text, text, jsonb, boolean, text, boolean) to service_role;
 
 alter table public.arbiter_sync_settings enable row level security;
 revoke all on public.arbiter_sync_settings from public, anon, authenticated, service_role;

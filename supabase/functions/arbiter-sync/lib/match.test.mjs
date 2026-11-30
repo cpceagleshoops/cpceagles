@@ -23,6 +23,10 @@ test("links an exact date, time and normalized-opponent match with the source sn
 test("normalizes opponent case, accents and punctuation but not abbreviations", () => {
   assert.equal(normalizeOpponent("École Saint-Jean"), normalizeOpponent("ecole saint jean"));
   assert.notEqual(normalizeOpponent("University Prep"), normalizeOpponent("UPrep"));
+  assert.equal(normalizeOpponent("Issaquah High School"), normalizeOpponent("issaquah"));
+  assert.equal(normalizeOpponent("La Conner High-School."), normalizeOpponent("La Conner"));
+  assert.notEqual(normalizeOpponent("Issaquah Middle School"), normalizeOpponent("Issaquah"));
+  assert.notEqual(normalizeOpponent("High School"), "");
   const result = plan([event("u1", { opponent: "University Prep" })], [doc({ opponent: "UPrep" })]);
   assert.deepEqual(result.links, []);
   assert.equal(result.review[0].reason, "no-exact-match");
