@@ -829,6 +829,14 @@ body.on-tracker .toast{top:auto;bottom:calc(84px + var(--safe-b));transform:tran
 .gshead+.gsbody{margin-top:12px}
 /* short phones (320x568, 375x667): the court gives way so the play controls and caption end above the tab bar */
 @media (max-width:820px) and (max-height:700px){.stage .courtbox .court{max-height:max(120px,calc(100dvh - 460px - var(--safe-b)))}}
+.oslast{margin:2px 0 0}.osrec{margin:0 0 6px}
+.oslist{display:flex;flex-direction:column}
+.osrow{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 10px;align-items:center;padding:7px 0;border-top:1px solid var(--line)}.osrow:first-child{border-top:0}
+.osd{font-size:12.5px;color:var(--muted);white-space:nowrap}.oso{min-width:0;overflow-wrap:anywhere}.osr{display:flex;align-items:center;gap:6px;white-space:nowrap}.osr .res{min-width:0}
+.ossrc{margin-left:4px}.osmore{margin-top:8px;min-height:44px}
+@media (max-width:380px){.osrow{grid-template-columns:minmax(0,1fr) auto}.osd{grid-column:1/-1}}
+.gsearly{margin-top:10px;border-top:1px solid var(--line);padding-top:8px}.gsearly summary{display:flex;align-items:center;gap:6px;min-height:44px;cursor:pointer;list-style:none;font-weight:700;color:var(--muted)}.gsearly summary::-webkit-details-marker{display:none}.gsearly[open] summary svg{transform:rotate(90deg)}
+.gsearly .gsoppn{grid-template-columns:minmax(0,1fr) auto}.gsearly .gsoppn>.small{grid-column:1}.gsearly .gsoppn .btn{grid-column:2;grid-row:1/3}
 </style>
 </head>
 <body>
@@ -1498,7 +1506,7 @@ const IC={
 const LABEL={home:"Home",tracker:"Game Tracker",schedule:"Game schedule",calendar:"Calendar",roster:"Roster",stats:"Stats",scouting:"Scouting",league:"Standings",playbook:"Playbook",glossary:"Basketball glossary",admin:"Staff & changes",more:"More"};
 const ico=k=>`<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[k]}</svg>`;
 const MARK=(w=36)=>`<img src="logo.png" width="${w}" height="${w}" alt="" aria-hidden="true" style="display:block;flex:none;object-fit:contain">`;
-const openSet=new Set(["keys","players-know","play-roles","play-notes","game-scout"]);
+const openSet=new Set(["keys","players-know","play-roles","play-notes","game-scout","their-sched"]);
 function panel(id,title,summary,body,cls=""){return `<details class="panel ${cls}" data-panel="${id}" ${openSet.has(id)?"open":""}><summary>${CHEV}<h2>${title}</h2><span class="sum">${summary||""}</span></summary><div class="pbody">${body}</div></details>`}
 const ebtn=(act,attrs="",label="Edit")=>isCoach()?`<button class="btn sm edit" data-act="${act}" ${attrs}>${PEN}${label}</button>`:"";
 /* Header overflow menu: secondary actions go behind "…" when a header would have 3+ buttons */
@@ -1816,7 +1824,6 @@ function homeView0(){
   const rec=record();const ws=winStreak();
   const chips=`<div class="row">${ws?`<span class="chip ${ws[0]==="W"?"good":"bad"} num">Varsity ${ws} streak</span>`:""}<span class="chip gold num">Varsity ${rec.w}–${rec.l}</span><span class="chip num">League ${rec.lw}–${rec.ll}</span></div>`;
   if(isCoach()){
-        const feed=items("notes").sort((a,b)=>b.ts-a.ts).slice(0,4);
     const ns=needsScore();
     return `<div class="head"><div><div class="eyebrow">${longDate(TODAY)}</div><h1>Welcome back, Coach</h1></div>${chips}</div>${ns.length?`<a class="banner" href="#schedule" style="text-decoration:none"><span class="chip warn">Action needed</span><span style="flex:1">${ns.length===1?"1 past game needs":ns.length+" past games need"} a final score.</span><b style="color:var(--gold-2)">Enter scores →</b></a>`:""}${talkCard()}${todayCard()}
     ${nextGames()}
@@ -2259,7 +2266,6 @@ function oppCard({o,next}){{const st=o.status==="ready"?'<span class="chip good"
 function oppView(id){
   const o=get("opps",id);if(!o)return notFound("Opponent not found","That team isn't in Scouting.","#scouting","Scouting");
   const coach=isCoach();const next=nextFor(id);const stand=get("stand",id);const c=o.coach||{};
-  const notes=items("notes").filter(n=>n.opp===id&&(coach||n.vis==="team")).sort((a,b)=>b.ts-a.ts);
   const clips=items("clips").filter(x=>x.opp===id);const keys=o.keys||[];const opl=o.players||[];
   const T=(...b)=>coach?`<div class="ptools">${b.join("")}</div>`:"";
   const keysBody=T(ebtn("editKeys",`data-id="${esc(id)}"`,"Edit keys"))+(keys.length?`<ol>${keys.map(k=>`<li>${esc(k)}</li>`).join("")}</ol>`:`<p class="muted" style="margin:0">No keys yet.</p>`);
@@ -2268,24 +2274,52 @@ function oppView(id){
   const playersBody=T(abtn("addOppPlayer",`data-id="${esc(id)}"`,"Add player"))+(opl.length?`<div class="grid g2">${opl.map((pl,i)=>`<div class="oplayer"><div class="spread"><div class="top">${pl.no!=null&&String(pl.no).trim()!==""?`<span class="jersey">#${esc(pl.no)}</span>`:`<span class="jersey" aria-hidden="true">–</span>`}<div><div class="pname">${esc(pl.name)}</div><div class="pline">${parts(pl.pos,pl.yr,pl.ht)}</div></div></div>${ebtn("editOppPlayer",`data-id="${esc(id)}" data-idx="${i}"`)}</div>
     <div class="statline"><span><b class="num">${fmt1(pl.ppg)}</b>PPG</span><span><b class="num">${fmt1(pl.rpg)}</b>RPG</span><span><b class="num">${fmt1(pl.apg)}</b>APG</span></div>${(pl.tend||[]).length?`<ul class="tend">${pl.tend.map(t=>`<li>${esc(t)}</li>`).join("")}</ul>`:""}${pl.info?`<p class="small muted" style="margin:6px 0 0">${esc(pl.info)}</p>`:""}</div>`).join("")}</div>`:'<p class="muted" style="margin:0">No players scouted yet.</p>');
   const filmBody=T(abtn("addClip",`data-opp="${esc(id)}"`,"Add clip"))+(clips.length?clips.map(cl=>`<div class="clip"><span class="playic" aria-hidden="true"><svg width="11" height="11" viewBox="0 0 12 12"><path d="M3 1.5v9l7-4.5z" fill="currentColor"/></svg></span><div><b>${esc(cl.label)}</b></div>${cl.url&&/^https?:\/\//i.test(cl.url)?`<a class="ts num" href="${esc(cl.url)}" target="_blank" rel="noopener">${cl.t?esc(cl.t):"Open clip"}</a>`:`<span class="ts-wrap">${cl.t?`<span class="ts num">${esc(cl.t)}</span>`:""}<a class="small" href="${esc(NFHS_SCHOOL)}" target="_blank" rel="noopener">Open NFHS Network</a></span>`}${coach?`<button class="btn icon edit" data-act="editClip" data-id="${esc(cl.id)}" aria-label="Edit clip">${PEN}</button>`:"<span></span>"}</div>`).join(""):'<p class="muted" style="margin:0">No clips yet.</p>');
-  const notesBody=T(abtn("addNote",`data-opp="${esc(id)}"`,"Add note"))+(notes.length?notes.map(n=>noteHtml(n,"editNote")).join(""):'<p class="muted" style="margin:0">No notes yet.</p>');
   const pm=(o.last||[]).map((l,i)=>({...l,i,res:+l.us>+l.them?"W":"L"})).filter(l=>inPast2(l.date)).sort((a,b)=>b.date.localeCompare(a.date));
   const pmW=pm.filter(l=>l.res==="W").length;
   const meetRow=l=>`<div class="meet"><div class="spread"><span class="row" style="gap:8px"><span class="chip ${l.res==="W"?"good":"bad"}">${esc(l.res)}</span><b class="num">${N(l.us)}–${N(l.them)}</b><span class="small muted">${mon(D(l.date))} ${D(l.date).getDate()}, ${D(l.date).getFullYear()}${l.site?" · "+SITE_L[l.site]:""}</span></span><span class="row">${l.src?`<span class="chip good verified">${esc(l.src)}</span>`:""}${coach?`<button class="btn icon edit" data-act="editMeet" data-id="${esc(id)}" data-idx="${l.i}" aria-label="Edit meeting">${PEN}</button>`:""}</span></div>${l.note?`<p class="small muted" style="margin:4px 0 0">${esc(l.note)}</p>`:""}</div>`;
   const lmet=lastMet(o);const lastBody=T(abtn("addMeet",`data-id="${esc(id)}"`,"Add meeting"))+(lmet?`<p class="small lastmet"><span class="chip ${lmet.res==="W"?"good":"bad"} num">Last met: ${lmet.res} ${lmet.us}–${lmet.them}</span> <span class="muted">${esc(lmet.when)}</span></p>`:"")+(pm.length?pastSeasons().map(ps=>{const rows=pm.filter(l=>seasonOf(l.date)===ps.label);if(!rows.length)return"";const w=rows.filter(l=>l.res==="W").length;return `<div class="meetseason"><div class="tplgroup">${esc(ps.label)} · <span class="num">${w}–${rows.length-w}</span></div>${rows.map(meetRow).join("")}</div>`}).join(""):'<p class="muted" style="margin:0">No meetings in the last two seasons.</p>');
   const mine=games().filter(g=>g.opp===id);const mrec=mine.filter(g=>g.played&&!isExh(g));
   const seasonBody=T(abtn("addGame",`data-opp="${esc(id)}"`,"Add game vs "+esc(o.name)))+(mine.length?mine.map(g=>`<div class="spread" style="padding:7px 0;border-top:1px solid var(--line)"><span>${dow(g.d)}, ${mon(g.d)} ${g.d.getDate()} · ${vsAt(g)} ${esc(o.name)}${siteOf(g)==="neutral"?" (neutral)":""}${g.venue?" · "+esc(g.venue):""}${g.lg&&!isExh(g)?" · League":""}${isExh(g)?" "+EXH_CHIP+(g.event?" "+esc(g.event):""):""}</span><span class="num row" style="white-space:nowrap;gap:6px">${g.played?`<span class="res ${g.res}">${g.res}</span><b>${scoreTxt(g)}</b>`:g.d<TODAY?(isExh(g)?'<span class="muted small">No score</span>':'<span class="chip warn">Needs final score</span>'):esc(fmtTime(g.time)||"Time TBA")}${coach?`<button class="btn icon edit" data-act="editGame" data-id="${esc(g.id)}" aria-label="Edit game on ${esc(mon(g.d)+" "+g.d.getDate())}">${PEN}</button>`:""}</span></div>`).join(""):'<p class="muted" style="margin:0">No games against them this season.</p>');
-  return `<a class="backlink" href="#scouting">‹ Scouting</a><div class="head"><div><div class="eyebrow">${o.league?"League":"Non-league"}${o.city?" · "+esc(o.city):""}${stand?` · ${N(stand.lw)}–${N(stand.ll)}`:""}</div><h1>${esc(o.name)}</h1><p class="small muted nextline">${next?`Next: ${longDate(next.d)}${next.time?" · "+esc(fmtTime(next.time)):""}, ${({home:"home",away:"away",neutral:"neutral site"})[siteOf(next)]}${coach?`<button class="btn icon edit" data-act="editGame" data-id="${esc(next.id)}" aria-label="Edit next game">${PEN}</button>`:""}`:"No games scheduled"}</p></div><div class="row">${(()=>{const pr=`<button class="btn sm" data-act="printReport" data-id="${esc(id)}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6M6 18H4v-6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v6h-2"/><rect x="6" y="14" width="12" height="7"/></svg>Print report</button>`;return isCoach()?ebtn("editOpp",`data-id="${esc(id)}"`,"Edit team")+hmenu([pr,`<button class="btn sm del" data-act="del" data-k="opp" data-id="${esc(id)}">${TRASH}Delete team</button>`]):pr})()}</div></div>
+  return `<a class="backlink" href="#scouting">‹ Scouting</a><div class="head"><div><div class="eyebrow">${o.league?"League":"Non-league"}${o.city?" · "+esc(o.city):""}${stand?` · ${N(stand.lw)}–${N(stand.ll)}`:""}</div><h1>${esc(o.name)}</h1>${(()=>{const l=osLast(o);return l?`<p class="small muted oslast">${esc(l)}</p>`:""})()}<p class="small muted nextline">${next?`Next: ${longDate(next.d)}${next.time?" · "+esc(fmtTime(next.time)):""}, ${({home:"home",away:"away",neutral:"neutral site"})[siteOf(next)]}${coach?`<button class="btn icon edit" data-act="editGame" data-id="${esc(next.id)}" aria-label="Edit next game">${PEN}</button>`:""}`:"No games scheduled"}</p></div><div class="row">${(()=>{const pr=`<button class="btn sm" data-act="printReport" data-id="${esc(id)}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6M6 18H4v-6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v6h-2"/><rect x="6" y="14" width="12" height="7"/></svg>Print report</button>`;return isCoach()?ebtn("editOpp",`data-id="${esc(id)}"`,"Edit team")+hmenu([pr,`<button class="btn sm del" data-act="del" data-k="opp" data-id="${esc(id)}">${TRASH}Delete team</button>`]):pr})()}</div></div>
   ${panel("this-season","This season",mine.length?plural(mine.length,"game")+(mrec.length?` · ${mrec.filter(g=>g.res==="W").length}–${mrec.filter(g=>g.res==="L").length}`:""):"No games",seasonBody)}
+  ${oppSchedPanel(o)}
   ${panel("keys","Keys to the game",keys.length?plural(keys.length,"key"):"",keysBody,"keys")}
   ${panel("players-know","Players to know",opl.length?plural(opl.length,"player"):"",playersBody)}
   ${panel("their-coach","Their coach & schemes","Offense, defense, press, sets",coachBody)}
   ${panel("film","Film",plural(clips.length,"clip"),filmBody)}
-  ${(()=>{const sh=notes.filter(n=>n.vis==="team").length;return coach?panel("opp-notes",`<span class="pc-only">Scouting notes</span><span class="pp-only">Notes from your coaches</span>`,`<span class="pc-only">${plural(notes.length,"note")}</span><span class="pp-only">${plural(sh,"note")}</span>`,notesBody,sh?"":"coachonly"):panel("opp-notes","Notes from your coaches",plural(notes.length,"note"),notesBody)})()}
   ${gsOppPanel(id)}
   ${panel("past-meetings","Past meetings",pm.length?`${plural(pm.length,"game")} · ${pmW}–${pm.length-pmW}`:lmet?"Last met "+esc(lmet.when):"Last two seasons",lastBody)}`;
 }
 
+/* ===== Their schedule: the scouted team's own season (data.sched on the opp doc; "us" = the scouted team) ===== */
+const oppSchedOpen=new Set();
+const osRows=o=>(Array.isArray(o.sched)?o.sched:[]).filter(g=>g&&realDate(g.date)).map(g=>({...g,played:g.us!=null&&g.them!=null&&g.us!==""&&g.them!=="",d:D(g.date)})).sort((a,b)=>a.date.localeCompare(b.date)||String(a.time||"").localeCompare(String(b.time||"")));
+const osRes=g=>g.played?(+g.us>+g.them?"W":+g.us<+g.them?"L":"T"):"";
+function osRecord(L){const r={w:0,l:0,ew:0,el:0};L.filter(g=>g.played).forEach(g=>{const x=osRes(g);if(x==="T")return;if(g.exh)x==="W"?r.ew++:r.el++;else x==="W"?r.w++:r.l++});return r}
+const osRecTxt=r=>r.w+r.l+r.ew+r.el?`${r.w}–${r.l}${r.ew+r.el?` · Exh ${r.ew}–${r.el}`:""}`:"";
+const osSrc=u=>/^https:\/\/[^\s"'<>]+$/i.test(String(u||""))?u:"";
+function osRow(o,g){const vs=g.site==="away"?"@":"vs";const res=osRes(g);const src=osSrc(g.src);
+  return `<div class="osrow"><span class="osd num">${esc(dow(g.d))}, ${esc(mon(g.d))} ${g.d.getDate()}</span><span class="oso">${vs} ${esc(g.opp)}${g.site==="neutral"?' <span class="muted small">(neutral)</span>':""}${g.exh?" "+EXH_CHIP:""}${src?` <a class="small ossrc" href="${esc(src)}" target="_blank" rel="noopener noreferrer">Source</a>`:""}</span><span class="osr num">${g.played?`<span class="res ${res==="W"?"W":"L"}">${res}</span><b>${N(g.us)}–${N(g.them)}</b>`:`<span class="muted small">${esc(fmtTime(g.time)||"TBA")}</span>`}${isCoach()?`<button type="button" class="btn icon edit" data-act="osEdit" data-id="${esc(o.id)}" data-g="${esc(g.id)}" aria-label="Edit game on ${esc(mon(g.d)+" "+g.d.getDate())}">${PEN}</button>`:""}</span></div>`}
+function oppSchedPanel(o){const L=osRows(o);if(!L.length&&!isCoach())return"";const t=ymd(TODAY);const rec=osRecTxt(osRecord(L));
+  const past=L.filter(g=>g.played||g.date<t),up=L.filter(g=>!g.played&&g.date>=t);const all=oppSchedOpen.has(o.id);
+  const shown=all?L:[...past.slice(-3),...up.slice(0,2)];const more=L.length-shown.length;
+  const body=(isCoach()?`<div class="ptools">${abtn("osAdd",`data-id="${esc(o.id)}"`,"Add game")}</div>`:"")+(L.length?`${rec?`<p class="osrec"><b class="num">${esc(rec)}</b> <span class="muted small">${esc(o.name)} this season</span></p>`:""}<div class="oslist">${shown.map(g=>osRow(o,g)).join("")}</div>${more>0||all?`<button type="button" class="linkbtn osmore" data-act="osAll" data-id="${esc(o.id)}" aria-expanded="${all}">${all?"Show less":`Show full schedule (${L.length})`}</button>`:""}`:'<p class="muted" style="margin:0">No games added yet.</p>');
+  return panel("their-sched","Their schedule",L.length?(rec||plural(L.length,"game")):"2026–27",body)}
+function osLast(o){const L=osRows(o).filter(g=>g.played);const g=L[L.length-1];return g?`Last: ${osRes(g)} ${N(g.us)}–${N(g.them)} ${g.site==="away"?"@":"vs"} ${g.opp}`:""}
+function osClean(x,o){const site=["home","away","neutral"].includes(x.site)?x.site:(x.home===false?"away":"home");const num=v=>v===""||v==null?null:(Number.isInteger(+v)&&+v>=0&&+v<=200?+v:NaN);
+  const us=num(x.us),them=num(x.them);if(Number.isNaN(us)||Number.isNaN(them))throw new Error("Scores must be whole numbers from 0 to 200");if((us==null)!==(them==null))throw new Error("Enter both scores, or leave both blank");
+  const nm=String(x.opp||"").replace(/\s+/g," ").trim().slice(0,60);if(!nm)throw new Error("Opponent is required");if(!realDate(x.date))throw new Error("Pick a real date");
+  const tm=x.time==="TBA"?"TBA":(parseTime(String(x.time||""))||"");const src=String(x.src||"").trim();if(src&&!osSrc(src))throw new Error("Source link must start with https://");
+  const g={id:x.id||uid("s"),date:x.date,time:tm,opp:nm,site,us,them,exh:!!x.exh};if(src)g.src=src.slice(0,300);if(x.manual)g.manual=true;return g}
+function osSheet(oid,gid){const o=get("opps",oid);if(!o||!isCoach())return;const L=Array.isArray(o.sched)?o.sched:[];const g=gid?L.find(x=>x.id===gid):null;
+  openSheet({title:g?"Edit their game":"Add their game",intro:`A game on ${o.name}'s own schedule. Scores are from ${o.name}'s side.`,
+    fields:[{key:"date",label:"Date",type:"date",req:true,half:true},{key:"time",label:"Time",type:"time",tba:"Time TBA",half:true},{key:"opp",label:"Their opponent",req:true,max:60},
+      {key:"site",label:"Where",type:"seg",options:[["home","Home"],["away","Away"],["neutral","Neutral"]],req:true},
+      {key:"us",label:o.name.slice(0,30)+" score",type:"number",int:true,half:true},{key:"them",label:"Opponent score",type:"number",int:true,half:true},
+      {key:"exh",label:"Exhibition",type:"check"},{key:"src",label:"Source link",type:"url",max:300,hint:"Optional, https:// only"}],
+    value:g?{...g,time:g.time||""}:{site:"home",time:""},saved:g?"Game saved":"Game added",
+    onSave:async v=>{const ng=osClean({...v,id:g?g.id:null,manual:true},o);const cur=get("opps",oid);const arr=(Array.isArray(cur.sched)?cur.sched:[]).filter(x=>x.id!==ng.id);arr.push(ng);await saveDoc("opps",oid,{...cur,sched:arr})},
+    del:g?["osched",oid,gid]:null})}
 function reportHTML(id,forPlayers){
   const o=get("opps",id);const c=o.coach||{};const next=nextFor(id);const isC=isCoach()&&!forPlayers;
   const notes=items("notes").filter(n=>n.opp===id&&(isC||n.vis==="team")).sort((a,b)=>b.ts-a.ts);const clips=items("clips").filter(x=>x.opp===id);
@@ -2295,7 +2329,7 @@ function reportHTML(id,forPlayers){
   ${(o.players||[]).length?`<h2>Players to know</h2><table><tr><th>#</th><th>Player</th><th>PPG</th><th>RPG</th><th>APG</th><th>Tendencies</th></tr>${o.players.map(p=>`<tr><td>${esc(p.no)}</td><td><b>${esc(p.name)}</b><br><span class="m">${esc([p.pos,p.yr,p.ht].filter(Boolean).join(" · "))}</span></td><td>${esc(p.ppg??"–")}</td><td>${esc(p.rpg??"–")}</td><td>${esc(p.apg??"–")}</td><td>${(p.tend||[]).map(esc).join("<br>")}${p.info?`<br><i>${esc(p.info)}</i>`:""}</td></tr>`).join("")}</table>`:""}
   ${c.offense||c.defense||c.press||c.sets||c.name?`<h2>Their coach &amp; schemes</h2><table>${[["Coach",[c.name,c.tenure,c.record].filter(Boolean).join(" · ")],["Offense",c.offense],["Defense",c.defense],["Press",c.press],["Sets",c.sets]].filter(r=>r[1]).map(r=>`<tr><th style="width:90px">${r[0]}</th><td>${esc(r[1])}</td></tr>`).join("")}</table>`:""}
   ${clips.length?`<h2>Film</h2><table>${clips.map(x=>`<tr><td style="width:90px"><b>${esc(x.t)}</b></td><td>${esc(x.label)}</td></tr>`).join("")}</table>`:""}
-  ${notes.length?`<h2>${isC?"Scouting notes":"Notes from your coaches"}</h2>${notes.map(n=>`<p>${esc(n.text)}</p>`).join("")}`:""}
+  ${isC&&notes.length?`<h2>Earlier notes</h2>${notes.map(n=>`<p>${esc(n.text)}</p>`).join("")}`:""}
   <script>window.onload=function(){setTimeout(function(){window.print()},300)}<\/script></body></html>`;
 }
 
@@ -3124,12 +3158,16 @@ let gsNameAsked=false;
 async function gsAskName(){gsNameAsked=true;try{const em=gsMe();const {data}=await SB.from("staff").select("name").eq("email",em);const nm=data&&data[0]&&String(data[0].name||"").trim();if(nm&&user&&em!==String(CONFIG.supabase.coachEmail).toLowerCase()&&!/shared coach/i.test(nm)){user={...user,name:nm.slice(0,40)};requestRender()}}catch(e){}}
 /* Opponent page: past sessions (never exhibitions) */
 const gsTopFouls=E=>Object.entries(gsFoulsOf(E)).sort((a,b)=>b[1].length-a[1].length||gsNum(a[0],b[0])).slice(0,3).map(([n,l])=>`#${n} ×${l.length}`).join(", ");
-function gsOppPanel(oid){if(!isCoach())return"";const L=gsAll().filter(s=>s.oppId===oid&&!s.exh).sort((a,b)=>String(b.date).localeCompare(String(a.date)));if(!L.length)return"";
+/* notes from the retired "Scouting notes" panel: kept, read-only, deletable by their author or an admin */
+function gsEarlier(oid){const N=items("notes").filter(n=>n&&n.opp===oid&&String(n.text||"").trim()).sort((a,b)=>(b.ts||0)-(a.ts||0));if(!N.length)return"";
+  const mine=n=>isAdmin()||!n.author||n.author===((user&&user.cid)||"coach");
+  return `<details class="gsearly"><summary>${CHEV}Earlier notes (${N.length})</summary>${N.map(n=>`<div class="gsoppn"><span>${esc(n.text)}</span><span class="small muted">${esc(n.ts?new Date(n.ts).toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"}):"")}${n.vis==="team"?" · was shared with players":""}</span>${mine(n)?`<button type="button" class="btn icon del" data-act="del" data-k="note" data-id="${esc(n.id)}" aria-label="Delete this note">${TRASH}</button>`:""}</div>`).join("")}</details>`}
+function gsOppPanel(oid){if(!isCoach())return"";const L=gsAll().filter(s=>s.oppId===oid&&!s.exh).sort((a,b)=>String(b.date).localeCompare(String(a.date)));const early=gsEarlier(oid);if(!L.length&&!early)return"";
   let nn=0;const body=L.map(s=>{const E=gsEnts(s.id);const notes=E.filter(gsIsNote).sort((a,b)=>(b.ts||0)-(a.ts||0));nn+=notes.length;const tv=gsTovStats(E);
     const tf=gsTopFouls(E);const tu=E.filter(e=>e.sec==="to"&&e.team==="us").length,tp=E.filter(e=>e.sec==="to"&&e.team==="opp").length;
     const sum=[tf?"Fouls "+tf:"",tu||tp?`Timeouts: Eagles ${tu} · Opp ${tp}`:"",tv.us||tv.opp?`Turnovers: Eagles ${tv.us} / Opp ${tv.opp} · Points off: Eagles ${tv.ptsUs} / Opp ${tv.ptsOpp}`:""].filter(Boolean).join(" · ");
     return `<div class="gsopp"><div class="gsopph"><b>${esc(mon(D(s.date))+" "+D(s.date).getDate()+", "+D(s.date).getFullYear())}</b> ${gsLvChip(s.level)}${sum?`<span class="small muted">${esc(sum)}</span>`:""}</div>${notes.map(e=>`<div class="gsoppn"><span>${esc(gsTextOf(e))}</span><span class="small muted">${esc(e.byName||"Coach")}</span></div>`).join("")||'<p class="muted small" style="margin:4px 0 0">No notes from this game.</p>'}</div>`}).join("");
-  return panel("game-scout",'Game Tracker <span class="chip">Coaches only</span>',plural(L.length,"game")+(nn?" · "+plural(nn,"note"):""),body,"coachonly")}
+  return panel("game-scout",'Game Tracker <span class="chip">Coaches only</span>',(L.length?plural(L.length,"game")+(nn?" · "+plural(nn,"note"):""):"Earlier notes"),body+early,"coachonly")}
 function gsKeypadHTML(){return `<div class="gskp"><div class="gskd num" id="gskd" aria-live="polite">#</div><div class="gskeys">${["1","2","3","4","5","6","7","8","9","bk","0","ok"].map(k=>k==="bk"?`<button type="button" class="gskey" data-act="gsKey" data-k="bk" aria-label="Delete digit">⌫</button>`:k==="ok"?`<button type="button" class="gskey ok" data-act="gsKey" data-k="ok" id="gskok" disabled>Add</button>`:`<button type="button" class="gskey num" data-act="gsKey" data-k="${k}">${k}</button>`).join("")}</div></div>`}
 let gsKp="";
 const gsNormNo=n=>{n=String(n??"").trim();return /^0+$/.test(n)?n:n.replace(/^0+/,"")};
@@ -3233,6 +3271,8 @@ const ACT={...GS_ACT,
   tipOk(d,el){const seen=LS.get("cpc_tips_seen")||{};seen[d.v]=true;LS.set("cpc_tips_seen",seen);const t=el.closest(".tip");if(t)t.remove()},
   sheetDelete(){if(!sheetCfg||!sheetCfg.del)return;const [k,id,idx]=sheetCfg.del;deleteFlow(k,id,idx)},
   del(d){deleteFlow(d.k,d.id,d.idx)},
+  osAdd(d){osSheet(d.id,null)},osEdit(d){osSheet(d.id,d.g)},
+  osAll(d){oppSchedOpen.has(d.id)?oppSchedOpen.delete(d.id):oppSchedOpen.add(d.id);render();const b=$(`[data-act="osAll"][data-id="${d.id}"]`);b&&b.focus()},
   /* players */
   addPlayer(d){playerSheet(null,d&&d.lv)},editPlayer(d){playerSheet(P(d.id))},
   rosterTab(d){rosterTab=["V","JV","C","staff"].includes(d.v)?d.v:"V";LS.set("cpc_roster_tab",rosterTab);render()},
@@ -3268,7 +3308,7 @@ const ACT={...GS_ACT,
   editKeys(d){const o=get("opps",d.id);openSheet({title:"Keys to the game",intro:"One key per line. Players see these on game day.",fields:[{key:"keys",label:"Keys",type:"list"}],value:{keys:o.keys||[]},saved:"Keys saved",onSave:v=>saveDoc("opps",o.id,{...o,keys:v.keys})})},
   addOppPlayer(d){oppPlayerSheet(d.id,null)},editOppPlayer(d){oppPlayerSheet(d.id,+d.idx)},
   /* notes, clips */
-  addNote(d){noteSheet({opp:d.opp},true)},editNote(d){noteSheet(get("notes",d.id),false)},
+
   addClip(d){clipSheet({opp:d.opp},true)},editClip(d){clipSheet(get("clips",d.id),false)},
   addCall(){glossSheet("calls",null)},editCall(d){glossSheet("calls",get("calls",d.id))},
   addTerm(){glossSheet("terms",null)},editTerm(d){glossSheet("terms",get("terms",d.id))},
@@ -3408,8 +3448,6 @@ function oppPlayerSheet(oid,idx){
       const arr=[...(o.players||[])];if(pl)arr[idx]=v;else arr.push(v);return saveDoc("opps",oid,{...o,players:arr})},
     del:pl?["oppPlayer",oid,idx]:null});
 }
-function noteSheet(n,isNew){openSheet({title:isNew?"Add scouting note":"Edit note",fields:[{key:"text",label:"Note",type:"textarea",req:true},{key:"vis",label:"Who can see it",type:"select",options:[["coach","Coaches only"],["team","Coaches and players"]],req:true}],value:{...n,author:isNew?lastAuthor():authorOf(n.author)},saved:isNew?"Note posted":"Note saved",
-  onSave:v=>{rememberAuthor(v.author);return saveDoc("notes",isNew?uid("n"):n.id,{...n,...v,author:v.author||n.author||user.cid,ts:isNew?Date.now():n.ts,edited:!isNew})},del:isNew?null:["note",n.id]})}
 function clipSheet(c,isNew){openSheet({title:isNew?"Add film clip":"Edit clip",fields:[{key:"label",label:"What happens",req:true},{key:"t",label:"Timestamp",hint:"Optional. Like 4:35 or 1:05:30"},{key:"url",label:"Game or clip link",type:"url",hint:"Optional"}],value:{...c,author:isNew?lastAuthor():authorOf(c.author)},saved:isNew?"Clip added":"Clip saved",
   onSave:v=>{const bad=(k,m)=>{const el=$("#sf-"+k);el&&el.focus();throw new Error(m)};
     if(v.t&&!/^\d{1,2}(:\d{2}){1,2}$/.test(v.t))bad("t","Timestamp should look like 4:35 or 1:05:30");
@@ -3467,6 +3505,8 @@ function deleteFlow(kind,id,idx){
     cfg={title:`Delete ${vsAt(g)} ${o.name}?`,body:`${longDate(g.d)} will be removed from the schedule.`,impacts:[g.played&&`The final score (${scoreTxt(g)}) is deleted and our record changes`,imp&&"Its imported box score is deleted"].filter(Boolean),button:"Delete game",done:"Game deleted",
       run:async()=>{if(imp)await removeDoc("statgames",bk);await removeDoc("games",id)},after:()=>{if(location.hash.startsWith("#game-"))location.hash="schedule"}}}
   else if(kind==="play"){const p=get("plays",id);if(!p)return;cfg={title:`Delete ${p.name}?`,body:"It's removed from the playbook for every coach and player."+(isBasic(p)?" It's a Basic play from the built-in library; an admin can bring it back later from the change log.":"")+(isHidden(p)?"":" To keep it but take it away from players, turn off Visible to players instead."),impacts:[plural(p.phases.length,"step")+" of diagram work",p.notes&&"Its roles, notes and reads"].filter(Boolean),button:"Delete play",done:p.name+" deleted",run:()=>removeDoc("plays",id),after:()=>{ed=null;curPlay=null}}}
+  else if(kind==="osched"){const o=get("opps",id);const g=o&&(o.sched||[]).find(x=>x.id===idx);if(!g)return;cfg={title:"Delete this game?",body:`${esc(o.name)} ${g.site==="away"?"@":"vs"} ${esc(g.opp)}, ${esc(longDate(D(g.date)))}, is removed from their schedule.`,button:"Delete game",done:"Game deleted",
+    run:async()=>{const cur=get("opps",id);await saveDoc("opps",id,{...cur,sched:(cur.sched||[]).filter(x=>x.id!==idx)})}}}
   else if(kind==="oppPlayer"){const o=get("opps",id);const pl=o&&o.players[+idx];if(!pl)return;cfg={title:`Remove ${pl.no!=null&&String(pl.no).trim()!==""?"#"+pl.no+" ":""}${pl.name}?`,body:`From ${esc(o.name)}'s players to know, with his tendencies and notes.`,button:"Remove player",done:"Player removed",run:()=>{const arr=[...o.players];arr.splice(+idx,1);return saveDoc("opps",id,{...o,players:arr})}}}
   else if(kind==="meet"){const o=get("opps",id);const m=o&&(o.last||[])[+idx];if(!m)return;cfg={title:"Delete this meeting?",body:`${esc(longDate(D(m.date)))}, ${D(m.date).getFullYear()}: ${esc(m.res)} ${N(m.us)}–${N(m.them)} will be removed from past meetings.`,button:"Delete meeting",done:"Meeting deleted",run:()=>{const a=[...o.last];a.splice(+idx,1);return saveDoc("opps",id,{...o,last:a})}}}
   else cfg=({note:()=>simple("notes","note",x=>"“"+esc(excerpt(x.text))+"”"),clip:()=>simple("clips","clip",x=>esc(x.label)+" · "+esc(x.t)),post:()=>simple("posts","post",x=>"“"+esc(excerpt(x.text))+"” will disappear from every player's feed."),
@@ -3744,7 +3784,16 @@ if("serviceWorker" in navigator){navigator.serviceWorker.getRegistrations().then
 
 /* Helper for Claude to add plays for the coaches (signed in as Coach):
    CPC.addPlay({name,side:"offense"|"defense",cat,court,roles,notes,phases,hidden?}); defense phases may carry opp:{1:[x,y],..} and ballAt:"1".."5" */
-window.CPC={async addPlay(o){if(!user||!isCoach())throw new Error("Sign in as a coach first");if(!o||!String(o.name||"").trim()||!o.cat||!Array.isArray(o.phases)||o.phases.length<2)throw new Error("A play needs a name, a category and at least 2 steps");
+window.CPC={
+  /* load an opponent's own schedule: games=[{date,time,opp,site|home,us,them,exh,src}] (us = the scouted team).
+     merge (default): match by date + opponent, update, add new; rows a coach edited by hand are kept unless {force:true}. merge:false replaces the list (manual rows kept unless force). */
+  async setOppSched(name,list,opt){if(!user||!isCoach())throw new Error("Sign in as a coach first");opt={merge:true,force:false,...(opt||{})};
+    const o=oppDup(name)||get("opps",name);if(!o)throw new Error("No opponent named "+name);if(!Array.isArray(list))throw new Error("Pass a list of games");
+    const key=g=>g.date+"|"+String(g.opp||"").trim().toLowerCase();const cur=(Array.isArray(o.sched)?o.sched:[]).slice();const r={added:0,updated:0,kept:0,removed:0,total:0};
+    let out=opt.merge?cur:cur.filter(x=>x.manual&&!opt.force);if(!opt.merge)r.removed=cur.length-out.length;
+    for(const raw of list){const g=osClean({...raw,id:null,manual:false},o);const i=out.findIndex(x=>key(x)===key(g));
+      if(i<0){out.push(g);r.added++}else if(out[i].manual&&!opt.force)r.kept++;else{out[i]={...g,id:out[i].id};r.updated++}}
+    r.total=out.length;await saveDoc("opps",o.id,{...o,sched:out});return r},async addPlay(o){if(!user||!isCoach())throw new Error("Sign in as a coach first");if(!o||!String(o.name||"").trim()||!o.cat||!Array.isArray(o.phases)||o.phases.length<2)throw new Error("A play needs a name, a category and at least 2 steps");
   const dup=plays().find(p=>p.name.trim().toLowerCase()===String(o.name).trim().toLowerCase());if(dup)throw new Error("A play named "+dup.name+" already exists");
   if(o.side!=null&&!SIDE_L[o.side])throw new Error('side must be "offense" or "defense"');
   const id=uid("pl");await saveDoc("plays",id,{name:String(o.name).trim().slice(0,80),side:o.side||(o.cat==="Defense"?"defense":"offense"),cat:o.cat,court:o.court==="full"?"full":"half",roles:o.roles||{},notes:String(o.notes||"").slice(0,3000),phases:cleanPhases(o.phases),author:user.cid,ts:Date.now(),...(o.hidden||o.draft?{draft:true}:{})});render();return id},
