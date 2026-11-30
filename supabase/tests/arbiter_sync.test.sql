@@ -60,6 +60,31 @@ select pg_temp.expect_error($$select public.arbiter_create_link('V','u-g1','game
 select pg_temp.expect_error($$select public.arbiter_create_link('JV','u-e2','events','e2','{"date":"2026-12-04","start":"20:00","end":"21:00","cancelled":false}','{}')$$, '%Document does not match%');
 select pg_temp.expect_error($$select public.arbiter_create_link('V','u-g2','games','g2','{"date":"2026-12-10","time":"19:00","cancelled":false}','{}')$$, '%Linked document missing or invalid%');
 
+-- A link may fill what the schedule left blank (TBA/blank tip-off, blank end), never overwrite a value.
+insert into public.docs (coll, id, data) values
+  ('games', 'gf-tba', '{"date":"2026-12-12","time":"TBA","opp":"mh"}'),
+  ('events', 'ef-end', '{"kind":"game","who":"all","teams":["JV"],"date":"2026-12-12","start":"17:30","end":""}'),
+  ('events', 'ef-set', '{"kind":"game","who":"all","teams":["JV"],"date":"2026-12-13","start":"17:30","end":"19:00"}');
+select pg_temp.expect_error($$select public.arbiter_create_link('JV','u-ef-set','events','ef-set','{"date":"2026-12-13","start":"17:30","end":"19:30","cancelled":false}','{"end":"19:30"}')$$, '%Invalid Arbiter link changes%');
+select pg_temp.expect_error($$select public.arbiter_create_link('V','u-gf-x','games','gf-tba','{"date":"2026-12-12","time":"19:00","cancelled":false}','{"end":"20:00"}')$$, '%Invalid Arbiter link changes%');
+do $do$
+declare r jsonb;
+begin
+  r := public.arbiter_create_link('V','u-gf-tba','games','gf-tba','{"date":"2026-12-12","time":"19:00","cancelled":false}','{"time":"19:00"}');
+  perform pg_temp.check(r->>'changed' = 'true' and (select data->>'time' from public.docs where id = 'gf-tba') = '19:00', 'link fills a TBA tip-off');
+  r := public.arbiter_create_link('JV','u-ef-end','events','ef-end','{"date":"2026-12-12","start":"17:30","end":"19:00","cancelled":false}','{"end":"19:00"}');
+  perform pg_temp.check((select data->>'end' from public.docs where id = 'ef-end') = '19:00', 'link fills a blank end time');
+end $do$;
+
+-- Aliases: Arbiter's spelling is remembered on the opponent, once, never its own name.
+insert into public.docs (coll, id, data) values ('opps', 'al-1', '{"name":"Eastside Prep"}');
+select public.arbiter_learn_alias('al-1', 'Eastside Preparatory School');
+select public.arbiter_learn_alias('al-1', 'eastside preparatory school');
+select public.arbiter_learn_alias('al-1', 'Eastside Prep');
+select public.arbiter_learn_alias('nope', 'X');
+select pg_temp.check((select data->'arbiterNames' from public.docs where id = 'al-1') = '["Eastside Preparatory School"]'::jsonb, 'alias saved once, case-insensitive, not the own name');
+select pg_temp.check(not has_function_privilege('authenticated', 'public.arbiter_learn_alias(text,text)', 'EXECUTE'), 'alias RPC is internal');
+
 -- g1 has no cancelled key: a missing flag means not cancelled, so nothing changes.
 do $do$
 declare r jsonb;
@@ -447,6 +472,14 @@ begin
     and exists(select 1 from public.arbiter_sync_links where source_uid = 'u-rv-same' and doc_id = 'rv-same')
     and pg_temp.field_state('games', 'rv-same', 'time') = 'ok',
     'accept with no differences links the game and changes nothing');
+  -- Linking under Arbiter's spelling teaches the opponent that spelling.
+  insert into public.docs (coll, id, data) values ('opps', 'al-mh', '{"name":"Mountain High"}'),
+    ('games', 'rv-al', '{"date":"2027-01-18","time":"19:00","opp":"al-mh"}');
+  insert into public.arbiter_sync_flags (run_id, kind, source_level, source_uid, reason, detail) values
+    (v_run, 'review', 'V', 'u-rv-al', 'no-exact-match', '{"date":"2027-01-18","time":"19:00","endTime":"21:00","title":"V vs MHS","opponent":"Mountain High Sch.","feedOpponent":"Mountain High Sch.","site":"home","cancelled":false}');
+  perform public.arbiter_resolve_review('V','u-rv-al','accept','rv-al');
+  perform pg_temp.check((select data->'arbiterNames' from public.docs where id = 'al-mh') = '["Mountain High Sch."]'::jsonb,
+    'accepting a match saves Arbiter''s name as an alias on the opponent');
   insert into public.arbiter_sync_flags (run_id, kind, source_level, source_uid, reason, detail) values
     (v_run, 'review', 'V', 'u-rv-two', 'no-exact-match', '{"date":"2027-01-17","time":"20:00","endTime":"22:00","title":"V vs Two","opponent":"Two","site":"home","cancelled":false}');
   perform pg_temp.expect_error($$select public.arbiter_resolve_review('V','u-rv-two','accept','rv-same')$$, '%already follows another%');

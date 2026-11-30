@@ -1,12 +1,12 @@
 const US = /^(cpc|cedar park( christian)?|eagles)$/i;
 
-// Mirrors lvGameInfo in the app: "vs Blaine", "@ Blaine", "CPC @ Blaine" and
-// "Blaine @ CPC" all name Blaine, with or without a level prefix.
+// Mirrors lvGameInfo in the app: "vs Blaine", "@ Blaine", "CPC @ Blaine",
+// "Blaine @ CPC" and "CPC vs Blaine" all name Blaine, with or without a level prefix.
 export function opponentFromTitle(title) {
   const text = String(title ?? "").replace(/^(JV|C-?Team|C)\b\s*:?\s*/i, "").trim();
   const leading = text.match(/^(?:@\s*|(?:vs\.?|at)\s+)(.+)$/i);
   if (leading) return leading[1].trim();
-  const at = text.match(/^(.+?)\s+@\s+(.+)$/);
+  const at = text.match(/^(.+?)\s+@\s+(.+)$/) || text.match(/^(.+?)\s+(?:vs\.?|v\.)\s+(.+)$/i);
   if (!at) return "";
   const left = at[1].trim();
   const right = at[2].trim();

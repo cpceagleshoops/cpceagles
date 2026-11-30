@@ -17,11 +17,39 @@ const LEVELS = ["V", "JV", "C"];
 const MATCH_FIELDS = ["date", "time", "opponent"];
 
 // Case, spacing, punctuation and accents never tell two opponents apart, and
-// neither does a trailing "High School": Arbiter writes "Issaquah High School"
-// where the schedule says "Issaquah".
+// neither do the words Arbiter adds around a school's name: a leading "The",
+// a trailing "School", "Academy", "High School" or "HS", a " - Bothell" or
+// " - C-Team" suffix, or "Preparatory" for "Prep". Known short names and the
+// aliases coaches confirmed in review (opps data.arbiterNames, see
+// setOpponentAliases) map Arbiter's name onto the schedule's name.
+// Short forms Arbiter or our schedule use for the same school (keys and values are normalized).
+const BUILT_IN_ALIASES = new Map([["universityprep", "uprep"], ["cedarparkchristianlynnwood", "cpclynnwood"],
+  ["eprep", "eastsideprep"], ["ejefferson", "eastjefferson"], ["heritage", "heritagechristian"]]);
+let confirmedAliases = new Map();
+const flat = text => text.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+function baseName(name) {
+  let s = String(name ?? "").normalize("NFKD").replace(/\p{M}/gu, "").replace(/\s+/g, " ").trim();
+  s = s.replace(/\s+[-\u2013\u2014]\s+\S.*$/, "");
+  s = s.replace(/^the\s+/i, "").replace(/\bpreparatory\b/gi, "Prep");
+  for (;;) {
+    const t = s.replace(/[\s.,-]*\b(?:high[\s-]*school|school|academy|hs)[\s.,]*$/i, "");
+    if (t === s || !t.trim()) break;
+    s = t;
+  }
+  const key = flat(s) || flat(String(name ?? ""));
+  return BUILT_IN_ALIASES.get(key) ?? key;
+}
 export function normalizeOpponent(name) {
-  const flat = text => text.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
-  return flat(name.replace(/\bhigh\W*school\W*$/i, "")) || flat(name);
+  const key = baseName(name);
+  return confirmedAliases.get(key) ?? key;
+}
+// aliases: [[arbiterName, scheduleName], ...] from the opponents' arbiterNames.
+export function setOpponentAliases(aliases) {
+  confirmedAliases = new Map();
+  for (const [from, to] of aliases ?? []) {
+    const a = baseName(from), b = baseName(to);
+    if (a && b && a !== b) confirmedAliases.set(a, b);
+  }
 }
 
 const isLevel = level => LEVELS.includes(level);
@@ -34,6 +62,9 @@ function requireMatchFields(object, label) {
   }
 }
 
+// Fields the schedule left empty (an event with no end time): filled from Arbiter
+// when the link is made, never a reason for review.
+const FILLABLE = ["end"];
 function changesOutsideMatch(local, fields) {
   const changes = {};
   for (const [key, value] of Object.entries(fields)) {
@@ -93,9 +124,16 @@ export function planFirstRun({ events, localDocuments, completedLevels }) {
     const time = comparable("time", event.fields.time);
     const opponent = normalizeOpponent(event.fields.opponent);
     // An event with no opponent yet never matches: it stays in review.
-    const exact = sameDay.filter(doc => opponent !== "" && comparable("time", doc.time) === time &&
-      normalizeOpponent(doc.opponent) === opponent).sort(byDocumentKey);
-    return { event, sameDay, exact };
+    const sameOpponent = sameDay.filter(doc => opponent !== "" && normalizeOpponent(doc.opponent) === opponent);
+    let exact = sameOpponent.filter(doc => comparable("time", doc.time) === time).sort(byDocumentKey);
+    // The schedule has the game but no tip-off yet (TBA or blank): the one same-day
+    // game against this opponent is the match, and Arbiter's time fills it in.
+    let timeFill = false;
+    if (exact.length === 0 && sameOpponent.length === 1 && /^(TBA|)$/.test(String(comparable("time", sameOpponent[0].time) ?? "").trim())) {
+      exact = sameOpponent;
+      timeFill = true;
+    }
+    return { event, sameDay, exact, timeFill };
   });
 
   const claims = new Map();
@@ -107,7 +145,7 @@ export function planFirstRun({ events, localDocuments, completedLevels }) {
   }
 
   const links = [], review = [];
-  for (const { event, sameDay, exact } of plans) {
+  for (const { event, sameDay, exact, timeFill } of plans) {
     const reason = reviewReason({ exact, claims });
     if (reason) {
       const candidates = sameDay.map(doc => ({ collection: doc.collection, id: doc.id }));
@@ -115,9 +153,13 @@ export function planFirstRun({ events, localDocuments, completedLevels }) {
       continue;
     }
     const doc = exact[0];
+    const changes = changesOutsideMatch(doc, event.fields);
+    const fills = Object.keys(changes).filter(key => FILLABLE.includes(key) && String(doc[key] ?? "").trim() === "");
+    // Varsity games keep tip-off in "time", JV/C events in "start".
+    if (timeFill) { const key = doc.collection === "games" ? "time" : "start"; changes[key] = event.fields.time; fills.push(key); }
     links.push({
       level: event.level, uid: event.uid, collection: doc.collection, id: doc.id,
-      sourceSnapshot: { ...event.fields }, changes: changesOutsideMatch(doc, event.fields),
+      sourceSnapshot: { ...event.fields }, changes, fills,
     });
   }
   return { links, review };

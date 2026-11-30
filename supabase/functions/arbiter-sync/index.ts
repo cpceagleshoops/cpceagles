@@ -134,9 +134,16 @@ async function syncFeeds(state: any, flags: { review: unknown[]; duplicates: unk
 
   const opponents = new Map<string, string>();
   const docByKey = new Map<string, any>();
+  // Arbiter spellings coaches confirmed in review, kept on the opponent (data.arbiterNames).
+  const aliases: [string, string][] = [];
   for (const doc of docs) {
     docByKey.set(JSON.stringify([doc.coll, doc.id]), doc);
-    if (doc.coll === "opps" && typeof doc.data?.name === "string") opponents.set(doc.id, doc.data.name);
+    if (doc.coll === "opps" && typeof doc.data?.name === "string") {
+      opponents.set(doc.id, doc.data.name);
+      if (Array.isArray(doc.data.arbiterNames)) {
+        for (const name of doc.data.arbiterNames) if (typeof name === "string") aliases.push([name, doc.data.name]);
+      }
+    }
   }
   const localDocuments = docs.flatMap(doc => {
     if (doc.coll === "games") {
@@ -183,7 +190,7 @@ async function syncFeeds(state: any, flags: { review: unknown[]; duplicates: unk
   try {
     plan = planRun({
       feedEvents, links, localDocuments, occupied, opponents: [...opponents.values()], completedLevels,
-      firstRun: !okRuns, held, today, unreadable,
+      firstRun: !okRuns, held, today, aliases, unreadable,
     });
   } catch {
     throw new CodedError("plan_invalid");
@@ -213,6 +220,8 @@ async function syncFeeds(state: any, flags: { review: unknown[]; duplicates: unk
         ...(event ? {
           date: event.date, time: event.time, endTime: event.endTime, title: event.title,
           opponent: addOpponent(level, event.opponent, opponentNames), site: event.site, cancelled: event.cancelled,
+          // Arbiter's own spelling: saved on the opponent as an alias when a coach links or adds this game.
+          feedOpponent: event.opponent,
           // A varsity opponent the schedule does not have: the coach picks an existing one or adds it as new.
           ...(knownOpponent(level, event.opponent, opponentNames) ? {} : { newOpponent: true }),
         } : {}),

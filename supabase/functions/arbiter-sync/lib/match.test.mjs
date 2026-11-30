@@ -15,21 +15,58 @@ const plan = (events, localDocuments, completedLevels = ["V", "JV", "C"]) =>
 
 test("links an exact date, time and normalized-opponent match with the source snapshot", () => {
   assert.deepEqual(plan([event("u1")], [doc()]), {
-    links: [{ level: "V", uid: "u1", collection: "games", id: "g1", sourceSnapshot: fields(), changes: {} }],
+    links: [{ level: "V", uid: "u1", collection: "games", id: "g1", sourceSnapshot: fields(), changes: {}, fills: [] }],
     review: [],
   });
 });
 
-test("normalizes opponent case, accents and punctuation but not abbreviations", () => {
+test("normalizes opponent case, accents, punctuation and Arbiter's school words", () => {
   assert.equal(normalizeOpponent("École Saint-Jean"), normalizeOpponent("ecole saint jean"));
-  assert.notEqual(normalizeOpponent("University Prep"), normalizeOpponent("UPrep"));
+  assert.notEqual(normalizeOpponent("Northwest"), normalizeOpponent("Northshore"));
   assert.equal(normalizeOpponent("Issaquah High School"), normalizeOpponent("issaquah"));
   assert.equal(normalizeOpponent("La Conner High-School."), normalizeOpponent("La Conner"));
   assert.notEqual(normalizeOpponent("Issaquah Middle School"), normalizeOpponent("Issaquah"));
   assert.notEqual(normalizeOpponent("High School"), "");
-  const result = plan([event("u1", { opponent: "University Prep" })], [doc({ opponent: "UPrep" })]);
+  const result = plan([event("u1", { opponent: "Mountain Vista" })], [doc({ opponent: "Mountain View" })]);
   assert.deepEqual(result.links, []);
   assert.equal(result.review[0].reason, "no-exact-match");
+});
+
+test("real-feed names: The, School, Academy, HS, dash suffixes, Preparatory and known short forms", () => {
+  const same = [["The Northwest School", "Northwest"], ["Eastside Preparatory School", "Eastside Prep"], ["The Bear Creek School", "Bear Creek"],
+    ["Overlake School", "Overlake"], ["Cascade Christian School", "Cascade Christian"], ["Granite Falls HS", "Granite Falls"],
+    ["Heritage Christian Academy - Bothell", "Heritage Christian"], ["East Jefferson - C-Team", "East Jefferson"],
+    ["University Prep", "UPrep"], ["Cedar Park Christian Lynnwood", "CPC Lynnwood"], ["Eastside Preparatory School", "E. Prep"],
+    ["King's High School", "Kings"], ["Heritage Christian Academy - Bothell", "Heritage"]];
+  for (const [a, b] of same) assert.equal(normalizeOpponent(a), normalizeOpponent(b), `${a} = ${b}`);
+  assert.notEqual(normalizeOpponent("Bear Creek"), normalizeOpponent("Bear Valley"));
+  assert.notEqual(normalizeOpponent("School"), "");
+});
+
+test("aliases confirmed by coaches map Arbiter's name onto ours", async () => {
+  const { setOpponentAliases } = await import("./match.mjs");
+  setOpponentAliases([["Shoreline Christian School", "SCS"]]);
+  assert.equal(normalizeOpponent("Shoreline Christian School"), normalizeOpponent("SCS"));
+  setOpponentAliases([]);
+  assert.notEqual(normalizeOpponent("Shoreline Christian School"), normalizeOpponent("SCS"));
+});
+
+test("a TBA or blank tip-off on the one same-day game is filled from Arbiter, not reviewed", () => {
+  const tba = plan([event("u1")], [doc({ time: "TBA" })]);
+  assert.equal(tba.links.length, 1);
+  assert.deepEqual(tba.links[0].changes, { time: "19:00" });
+  assert.deepEqual(tba.links[0].fills, ["time"]);
+  const ev = plan([event("u2", { end: "20:30" }, "JV")], [doc({ collection: "events", id: "e1", level: "JV", time: "", end: "" })]);
+  assert.deepEqual(ev.links[0].changes, { start: "19:00", end: "20:30" });
+  // two same-day games against the opponent: never guessed
+  const two = plan([event("u3")], [doc({ time: "TBA" }), doc({ id: "g2", time: "TBA" })]);
+  assert.equal(two.links.length, 0);
+});
+
+test("an empty end time is filled from Arbiter, not a reason for review", () => {
+  const r = plan([event("u1", { end: "20:30" }, "JV")], [doc({ collection: "events", id: "e1", level: "JV", time: "19:00", end: "" })]);
+  assert.equal(r.links.length, 1);
+  assert.deepEqual(r.links[0].fills, ["end"]);
 });
 
 test("compares times in the same representation as reconciliation", () => {

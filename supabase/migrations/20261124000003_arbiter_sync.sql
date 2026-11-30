@@ -281,7 +281,12 @@ begin
   if public.arbiter_valid_snapshot(p_doc_coll, p_snapshot) is distinct from true then
     raise exception 'Invalid Arbiter projection';
   end if;
-  if jsonb_typeof(p_changes) is distinct from 'object' or p_changes - 'cancelled' <> '{}'::jsonb then
+  -- Besides cancelled, a link may only fill what the schedule left empty: an
+  -- event's blank end, or a TBA/blank tip-off (games "time", events "start").
+  if jsonb_typeof(p_changes) is distinct from 'object'
+     or p_changes - 'cancelled' - 'end' - 'time' - 'start' <> '{}'::jsonb
+     or (p_doc_coll = 'games' and (p_changes ? 'end' or p_changes ? 'start'))
+     or (p_doc_coll = 'events' and p_changes ? 'time') then
     raise exception 'Invalid Arbiter link changes';
   end if;
 
@@ -292,6 +297,12 @@ begin
     raise exception 'Linked document missing or invalid';
   end if;
 
+  for v_field in select k from jsonb_object_keys(p_changes - 'cancelled') as t(k) loop
+    if jsonb_typeof(p_changes -> v_field) is distinct from 'string'
+       or btrim(coalesce(v_data ->> v_field, '')) !~* '^(tba|tbd|)$' then
+      raise exception 'Invalid Arbiter link changes';
+    end if;
+  end loop;
   v_new_data := v_data || p_changes;
   for v_field in select jsonb_object_keys(p_snapshot) loop
     v_local := public.arbiter_comparable(v_field, public.arbiter_managed_value(v_new_data, v_field));

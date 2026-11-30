@@ -1,4 +1,4 @@
-import { comparable, normalizeOpponent, planFirstRun } from "./match.mjs";
+import { comparable, normalizeOpponent, planFirstRun, setOpponentAliases } from "./match.mjs";
 import { feedSnapshot, matchFields } from "./mapping.mjs";
 
 const keyOf = (...parts) => JSON.stringify(parts);
@@ -27,8 +27,10 @@ const sameSnapshot = (a, b) => {
 //              reported missing, and its game is left as it is.
 export function planRun({
   feedEvents, links, localDocuments, occupied, opponents, completedLevels,
-  firstRun, held, today, unreadable = [],
+  firstRun, held, today, unreadable = [], aliases = [],
 }) {
+  // aliases: [[arbiterName, scheduleName]] coaches confirmed in review; every name comparison below uses them.
+  setOpponentAliases(aliases);
   const completed = new Set(completedLevels);
   const feedByKey = new Map();
   for (const event of feedEvents) {
@@ -97,7 +99,7 @@ export function planRun({
   const creates = [];
   const adds = [];
   for (const link of matched.links) {
-    const extra = Object.keys(link.changes).filter(key => key !== "cancelled");
+    const extra = Object.keys(link.changes).filter(key => key !== "cancelled" && !(link.fills ?? []).includes(key));
     if (extra.length) {
       review.push({ level: link.level, uid: link.uid, reason: "field-differs" });
       continue;

@@ -228,6 +228,37 @@ $$;
 --           later links it.
 --   keep    for a game Arbiter no longer lists: keep it and stop following
 --           Arbiter for it (the link is removed)
+-- Remembers Arbiter's spelling of an opponent (data.arbiterNames on the opps doc)
+-- once a coach has linked or added a game under it, so the next run matches it.
+-- Case-insensitive; the opponent's own name and repeats are skipped.
+create function public.arbiter_learn_alias(p_opp_id text, p_name text)
+returns void
+language plpgsql
+security definer
+set search_path = pg_catalog
+as $$
+declare
+  v_data jsonb;
+  v_name text := regexp_replace(btrim(coalesce(p_name, '')), '\s+', ' ', 'g');
+  v_names jsonb;
+begin
+  if p_opp_id is null or v_name = '' or length(v_name) > 80 then
+    return;
+  end if;
+  select data into v_data from public.docs where coll = 'opps' and id = p_opp_id for update;
+  if not found or jsonb_typeof(v_data) is distinct from 'object' or lower(v_data ->> 'name') = lower(v_name) then
+    return;
+  end if;
+  v_names := case when jsonb_typeof(v_data -> 'arbiterNames') = 'array' then v_data -> 'arbiterNames' else '[]'::jsonb end;
+  if exists (select 1 from jsonb_array_elements_text(v_names) as t(n) where lower(n) = lower(v_name)) then
+    return;
+  end if;
+  update public.docs set data = jsonb_set(v_data, '{arbiterNames}', v_names || to_jsonb(v_name)),
+                         updated_at = clock_timestamp()
+    where coll = 'opps' and id = p_opp_id;
+end
+$$;
+
 create function public.arbiter_resolve_review(p_level text, p_uid text, p_action text,
                                               p_doc_id text default null,
                                               p_opp_id text default null,
@@ -297,6 +328,9 @@ begin
       if v_opponent = '' then
         raise exception 'Arbiter has no opponent for this game yet. Add it by hand';
       end if;
+      if p_level = 'V' and p_opp_id is not null then
+        perform public.arbiter_learn_alias(p_opp_id, coalesce(v_detail ->> 'feedOpponent', v_opponent));
+      end if;
       v_result := public.arbiter_add_source(p_level, p_uid,
         case when v_site = 'away' then '@ ' else 'vs ' end || v_opponent,
         v_opponent, v_site, v_snapshot, true,
@@ -325,6 +359,10 @@ begin
       if p_action <> 'ignore' then
         perform public.arbiter_resolve_conflict(v_coll, p_doc_id, null,
           case when p_action = 'accept' then 'use_arbiter' else 'keep_mine' end);
+        -- The coach said this Arbiter game is our game: learn Arbiter's name for the opponent.
+        if p_level = 'V' then
+          perform public.arbiter_learn_alias(v_data ->> 'opp', v_detail ->> 'feedOpponent');
+        end if;
         v_result := jsonb_build_object('id', p_doc_id);
       end if;
     end if;
@@ -341,6 +379,7 @@ $$;
 revoke all on function public.arbiter_resolve_review(text, text, text, text, text, boolean) from public, anon;
 grant execute on function public.arbiter_resolve_review(text, text, text, text, text, boolean) to authenticated;
 revoke all on function public.arbiter_link_fields(public.arbiter_sync_links, jsonb) from public, anon, authenticated, service_role;
+revoke all on function public.arbiter_learn_alias(text, text) from public, anon, authenticated;
 revoke all on function public.arbiter_sync_status() from public, anon;
 grant execute on function public.arbiter_sync_status() to authenticated;
 revoke all on function public.arbiter_resolve_conflict(text, text, text, text) from public, anon;
