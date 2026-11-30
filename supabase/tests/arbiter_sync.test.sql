@@ -526,6 +526,8 @@ begin
   perform pg_temp.check((select count(*) from public.arbiter_sync_flags) = 1, 'review flag persists for the coach to read');
   perform pg_temp.expect_error(format($$select public.arbiter_publish_flags(%s, '[]'::jsonb, '[]'::jsonb)$$, v_done), '%Run is not active%');
   perform pg_temp.expect_error(format($$select public.arbiter_publish_flags(%s, '[{"level":"V","uid":"u-z","reason":"Bad Reason"}]'::jsonb, '[]'::jsonb)$$, v_run), '%check constraint%');
+  -- Only one run may be recorded as running; finish this one before the next block starts its own.
+  update public.arbiter_sync_runs set outcome = 'failed', error_code = 'abandoned', finished_at = clock_timestamp() where id = v_run;
 end $do$;
 
 -- Publishing prunes runs older than 30 days and accepts a game missing from the feed.
@@ -543,6 +545,8 @@ end $do$;
 select pg_temp.check(has_table_privilege('service_role', 'public.arbiter_sync_flags', 'SELECT')
   and not has_table_privilege('service_role', 'public.arbiter_sync_flags', 'INSERT'),
   'worker reads flags and writes them only through the publish RPC');
+select pg_temp.expect_error($$insert into public.arbiter_sync_runs (outcome) values ('running'), ('running')$$,
+  '%arbiter_sync_runs_one_running%');
 
 set local role authenticated;
 select set_config('request.jwt.claims', '{"email":"coach@example.test","role":"authenticated"}', true);

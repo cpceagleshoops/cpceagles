@@ -1,5 +1,5 @@
 -- Coach side of Arbiter sync: out-of-sync status, fix-or-fail, and persisted
--- review and duplicate flags. Local only: not approved for production.
+-- review and duplicate flags.
 -- Requires 20261124000003.
 
 alter table public.arbiter_sync_links

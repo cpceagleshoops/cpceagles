@@ -1,5 +1,12 @@
 -- Baseline reproducing the production schema as read on 2026-11-24.
--- Already applied on production; never run this file against production.
+-- Production already has everything in this file, so it must never run there.
+-- It is here so a local stack (`supabase db reset`) starts from the same schema.
+--
+-- If production migrations are applied with the Supabase CLI (`supabase db push`),
+-- first record this one as already applied, so the CLI skips it:
+--   supabase migration repair --status applied 20261124000001
+-- Check with `supabase migration list` that it shows on both sides before pushing.
+-- If the later migrations are applied by hand with psql, simply leave this file out.
 
 create table public.docs (
   id text not null,

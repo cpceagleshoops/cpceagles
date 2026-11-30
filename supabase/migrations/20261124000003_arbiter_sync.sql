@@ -1,4 +1,4 @@
--- Arbiter one-way sync database layer. Local only: not approved for production.
+-- Arbiter one-way sync database layer.
 -- Requires 20261124000002 (app.actor audit attribution). The worker writes only
 -- through the service-role RPCs below, never directly to the link table.
 
@@ -143,6 +143,11 @@ create table public.arbiter_sync_runs (
   error_code text check (error_code is null or error_code ~ '^[a-z_]{1,64}$'),
   summary jsonb not null default '{}'::jsonb check (jsonb_typeof(summary) = 'object')
 );
+
+-- At most one run at a time: two workers starting together cannot both record a
+-- running row. The second insert fails and that worker answers "busy".
+create unique index arbiter_sync_runs_one_running
+  on public.arbiter_sync_runs (outcome) where outcome = 'running';
 
 create function public.arbiter_apply_source(
   p_level text, p_uid text, p_revision bigint, p_snapshot jsonb

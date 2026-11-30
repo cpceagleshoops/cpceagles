@@ -18,6 +18,7 @@ case "$API_URL" in http://127.0.0.1:*|http://localhost:*) ;; *) echo "Refusing t
 cat > "$W/env.sh" <<ENV
 export SUPABASE_URL="$API_URL"
 export SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY"
+export ARBITER_SYNC_TOKEN="local-browser-tests-worker-token-0000"
 export PUBLISHABLE_KEY="${PUBLISHABLE_KEY:-$ANON_KEY}"
 export DOCKER="$DOCKER"
 export DB_CONTAINER="$DB_CONTAINER"

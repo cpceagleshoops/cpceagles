@@ -1,5 +1,5 @@
 -- Feed URLs live only in Vault. Only the worker's service role can read them, and
--- only through this function. Local only: not approved for production.
+-- only through this function.
 -- Secret names: arbiter_feed_v, arbiter_feed_jv, arbiter_feed_c (created via SQL by the owner).
 
 create function public.arbiter_feed_url(p_level text)

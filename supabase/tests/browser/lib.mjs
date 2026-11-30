@@ -9,7 +9,7 @@ export const HERE = dirname(fileURLToPath(import.meta.url));
 export const WORK = join(HERE, '.work');
 const env = Object.fromEntries(readFileSync(join(WORK, 'env.sh'), 'utf8').split('\n')
   .map(l => l.match(/^export (\w+)="(.*)"$/)).filter(Boolean).map(m => [m[1], m[2]]));
-export const API_URL = env.SUPABASE_URL, PUBLISHABLE_KEY = env.PUBLISHABLE_KEY;
+export const API_URL = env.SUPABASE_URL, PUBLISHABLE_KEY = env.PUBLISHABLE_KEY, SERVICE_ROLE_KEY = env.SUPABASE_SERVICE_ROLE_KEY;
 // localhost and 127.0.0.1 put the page in device-only mode, so the tests use a mapped host name.
 export const URL = 'http://cpc.test:8090/index.html';
 export const PASS = 'local-test-pass-123', TEAM_PASS = 'local-team-pass-123';

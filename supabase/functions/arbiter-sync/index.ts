@@ -12,6 +12,11 @@ const LIST_LIMIT = 200;
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+// The scheduler's own shared secret (function secret ARBITER_SYNC_TOKEN, the same
+// value as the Vault secret arbiter_worker_token). The service role key is never
+// accepted as a caller credential, so it does not have to be stored for the cron job.
+const WORKER_TOKEN = Deno.env.get("ARBITER_SYNC_TOKEN") ?? "";
+const WORKER_TOKEN_MIN = 32;
 const supabase = createClient(SUPABASE_URL, SERVICE_KEY, {
   auth: { persistSession: false, autoRefreshToken: false },
 });
@@ -28,8 +33,9 @@ const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 
 function authorized(req: Request) {
+  if (WORKER_TOKEN.length < WORKER_TOKEN_MIN) return false;
   const encoder = new TextEncoder();
-  const expected = encoder.encode(`Bearer ${SERVICE_KEY}`);
+  const expected = encoder.encode(`Bearer ${WORKER_TOKEN}`);
   const given = encoder.encode(req.headers.get("authorization") ?? "");
   if (given.length !== expected.length) return false;
   let difference = 0;
@@ -288,6 +294,8 @@ async function runSync() {
 
   const { data: run, error: runError } = await supabase
     .from("arbiter_sync_runs").insert({ outcome: "running" }).select("id").single();
+  // Another worker recorded its running row between the check above and this insert.
+  if (runError?.code === "23505") return { status: "busy" };
   if (runError || !run) throw new CodedError("runs_unavailable");
 
   const state = {
