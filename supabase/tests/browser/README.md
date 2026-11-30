@@ -1,0 +1,42 @@
+# Arbiter sync browser tests
+
+Browser tests of the Arbiter calendar sync: the review panel and dialog, edit warnings, badges, saving,
+permissions and the admin switch. They drive a headless Chromium against a **local** Supabase stack and
+fixture calendar feeds. They never touch production and never use the real feed links.
+
+The tests **delete every row** in `docs` and the sync tables of the local database, and point the local
+feed secrets at the fixture feeds. Do not run them against a database you want to keep.
+
+## Needs
+
+Docker, the Supabase CLI, Deno, Node 20+, python3, openssl and curl.
+
+## Run
+
+```sh
+supabase start                      # in the repo root; applies supabase/migrations
+cd supabase/tests/browser
+npm install && npx playwright install chromium
+./setup.sh                          # test accounts, certificates, local page copy, feed server, worker
+./run.sh                            # or one suite: node dialog.mjs
+```
+
+`setup.sh` builds a copy of `index.html` pointed at the local stack and serves it on port 8090; the repo
+file is never edited. Run it again after changing `index.html`. It also starts the fixture feed server
+(8443) and the sync worker (8000). Tool locations can be overridden with `SUPABASE_CLI`, `DOCKER`, `DENO`
+and `DB_CONTAINER`.
+
+## Suites
+
+| File | Covers | Checks |
+|---|---|---|
+| `flows.mjs` | Edit warning, Kept and its reopening, varsity date moves and the box-score guard, permissions, saves and undo, cancelled games, player view, games Arbiter drops, admin switch | 40 |
+| `dialog.mjs` | The review dialog: add on an open day, drop and return, a moved game and the two-week window, update or keep on the same day, linked games that differ, a game Arbiter dropped | 25 |
+| `merge.mjs` | Quick saves to one item, the varsity row with its badge, every menu page, the Home banner | 6 |
+| `nodb.mjs` | The page when the sync tables and functions do not exist yet (simulated) | 9 |
+
+Each suite resets the database to the fixture baseline (`reset.sh`) before it starts and exits non-zero
+on a failure. Everything the scripts generate goes in `.work/`, which is not committed.
+
+The database suite (`../arbiter_sync.test.sql`) and the Node tests
+(`../../functions/arbiter-sync/lib/*.test.mjs`) are separate and need none of this.

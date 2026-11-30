@@ -1,0 +1,7 @@
+{
+  "name": "arbiter-sync-browser-tests",
+  "private": true,
+  "type": "module",
+  "description": "Browser tests of the Arbiter calendar sync against a local Supabase stack and fixture feeds",
+  "dependencies": { "playwright": "1.49.1" }
+}
