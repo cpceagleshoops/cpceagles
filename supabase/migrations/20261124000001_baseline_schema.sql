@@ -1,4 +1,4 @@
--- Baseline reproducing the production schema as read on 2026-11-24.
+-- Baseline reproducing the production schema as read on 2026-11-24 (Game Tracker RLS added 2026-11-30 to match live).
 -- Production already has everything in this file, so it must never run there.
 -- It is here so a local stack (`supabase db reset`) starts from the same schema.
 --
@@ -164,8 +164,23 @@ create policy "team can read" on public.docs for select to authenticated
       and not (coll = 'notes' and coalesce(data->>'vis', '') = 'coach')
       and not (coll = 'plays' and coalesce(data->>'draft', '') = 'true')
       and not (coll = 'events' and coalesce(data->>'who', '') = 'coaches')
+      and coll not like 'gscout%'
     )
   );
+
+-- Game Tracker (live since 2026-11-25): players never read coll LIKE 'gscout%' (above);
+-- a tracker entry (gscout_e) is written, changed or deleted only by its author
+-- (data.by = my_email()) or an admin. Restrictive, so they narrow the coach policies.
+-- Policy names as recorded in the project notebook; check live with
+--   select polname, polcmd, polpermissive from pg_policy where polrelid = 'public.docs'::regclass;
+create policy "gscout_e own insert" on public.docs as restrictive for insert to authenticated
+  with check (coll <> 'gscout_e' or lower(coalesce(data->>'by', '')) = public.my_email());
+
+create policy "gscout_e own update" on public.docs as restrictive for update to authenticated
+  using (coll <> 'gscout_e' or lower(coalesce(data->>'by', '')) = public.my_email() or public.is_admin());
+
+create policy "gscout_e own delete" on public.docs as restrictive for delete to authenticated
+  using (coll <> 'gscout_e' or lower(coalesce(data->>'by', '')) = public.my_email() or public.is_admin());
 
 create policy "admin reads log" on public.audit for select to authenticated
   using (public.is_admin());
