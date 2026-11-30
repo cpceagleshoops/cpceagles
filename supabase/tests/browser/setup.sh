@@ -49,7 +49,7 @@ if [ ! -f "$W/cert.pem" ] || ! openssl x509 -checkend 86400 -noout -in "$W/cert.
   openssl req -x509 -new -key "$W/ca.key" -days 60 -subj "/CN=arbiter browser tests local CA" -out "$W/ca.pem" 2>/dev/null
   openssl genrsa -out "$W/key.pem" 2048 2>/dev/null
   openssl req -new -key "$W/key.pem" -subj "/CN=127.0.0.1" -out "$W/leaf.csr" 2>/dev/null
-  openssl x509 -req -in "$W/leaf.csr" -CA "$W/ca.pem" -CAkey "$W/ca.key" -CAcreateserial -out "$W/cert.pem" -days 60 -extfile "$W/ext.cnf" 2>/dev/null
+  openssl x509 -req -in "$W/leaf.csr" -CA "$W/ca.pem" -CAkey "$W/ca.key" -CAcreateserial -CAserial "$W/ca.srl" -out "$W/cert.pem" -days 60 -extfile "$W/ext.cnf" 2>/dev/null
 fi
 
 # A copy of the page pointed at the local stack. The repo file is never edited.
