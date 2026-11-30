@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { parseArbiterFeed } from './parser.mjs';
 
 const identity = 'Sport: Boys Basketball - HS\\nTeam: Cedar Park Christian School';
@@ -174,4 +175,44 @@ test('still validates cancelled events and rejects duplicate cancelled statuses'
   })), 'V'), /Sport/);
   assert.throws(() => parseArbiterFeed(calendar(event({ STATUS: 'CANCELLED' }))
     .replace('STATUS:CANCELLED', 'STATUS:CANCELLED\r\nSTATUS:CANCELLED'), 'V'), /duplicate STATUS/);
+});
+
+// The three feeds exactly as Arbiter served them (see fixtures/README.md).
+const live = level => readFileSync(new URL(`./fixtures/arbiter-2026-11-30-${level.toLowerCase()}.ics`, import.meta.url), 'utf8');
+
+test('parses the real Arbiter feeds', () => {
+  const feeds = Object.fromEntries(['V', 'JV', 'C'].map(level => [level, parseArbiterFeed(live(level), level)]));
+  assert.deepEqual(Object.fromEntries(Object.entries(feeds).map(([level, events]) => [level, events.length])), { V: 21, JV: 20, C: 17 });
+  const all = Object.values(feeds).flat();
+  assert.equal(new Set(all.map(e => e.uid)).size, all.length, 'no game appears in two feeds');
+  for (const e of all) {
+    assert.match(e.uid, /^G-\d+$/);
+    assert.match(e.date, /^202[67]-(11|12|01|02)-\d\d$/);
+    assert.match(e.time, /^([01]\d|2[0-3]):[0-5]\d$/);
+    assert.equal(e.endDate, e.date, 'games end the day they start, in Los Angeles time');
+    assert.ok(e.endTime >= e.time);
+    assert.ok(e.opponent.length > 1, `opponent read from "${e.title}"`);
+    assert.ok(e.site === 'home' || e.site === 'away');
+    assert.ok(e.location.length > 5 && e.venue.length > 1);
+    assert.equal(e.cancelled, false);
+  }
+  // Arbiter sends one varsity game with no length (end equals start); it is kept as it is.
+  assert.deepEqual(feeds.V.filter(e => e.endTime === e.time).map(e => e.uid), ['G-101886110']);
+  assert.deepEqual([feeds.V.filter(e => e.site === 'home').length, feeds.V.filter(e => e.site === 'away').length], [11, 10]);
+});
+
+test('real feeds: the level comes from the feed, not from Arbiter\'s label', () => {
+  const label = e => e.title.split(' Boys Basketball')[0];
+  const count = events => events.reduce((n, e) => ({ ...n, [label(e)]: (n[label(e)] ?? 0) + 1 }), {});
+  // Arbiter files a Freshman game in the JV feed and Junior Varsity games in the C-Team feed.
+  assert.deepEqual(count(parseArbiterFeed(live('JV'), 'JV')), { 'Junior Varsity': 19, Freshman: 1 });
+  assert.deepEqual(count(parseArbiterFeed(live('C'), 'C')), { Freshman: 12, 'Junior Varsity': 4, 'C - Team': 1 });
+  assert.ok(parseArbiterFeed(live('C'), 'C').every(e => e.level === 'C'));
+});
+
+test('real feeds: one unreadable game still fails the whole feed', () => {
+  const girls = live('V').replace('Varsity Boys Basketball - HS', 'Varsity Girls Basketball - HS');
+  assert.throws(() => parseArbiterFeed(girls, 'V'), /Invalid Arbiter feed/);
+  const tentative = live('V').replace('CLASS:PUBLIC', 'CLASS:PUBLIC\r\nSTATUS:TENTATIVE');
+  assert.throws(() => parseArbiterFeed(tentative, 'V'), /unsupported event STATUS/);
 });

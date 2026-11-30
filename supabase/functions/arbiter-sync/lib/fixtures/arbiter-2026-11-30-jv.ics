@@ -1,0 +1,205 @@
+BEGIN:VCALENDAR
+PRODID:-//ArbiterSports Calendar//EN
+VERSION:2.0
+X-WR-CALNAME: ArbiterSports
+BEGIN:VEVENT
+SUMMARY;LANGUAGE=en-us:Freshman Boys Basketball - HS @ Blaine High School
+CLASS:PUBLIC
+DTSTAMP:20261130T193035Z
+DTSTART:20261205T213000Z
+DTEND:20261205T230000Z
+UID:G-100807159
+LOCATION: 1055 H St, Blaine WA  98230
+DESCRIPTION:Sport: Boys Basketball - HS\nLevel: Freshman\nTeam: Cedar Park Christian School\nSite: Blaine High School\nSubsite: Borderite Gymnasium\n
+END:VEVENT
+BEGIN:VEVENT
+SUMMARY;LANGUAGE=en-us:Junior Varsity Boys Basketball - HS vs University Prep
+CLASS:PUBLIC
+DTSTAMP:20261130T193035Z
+DTSTART:20261208T013000Z
+DTEND:20261208T030000Z
+UID:G-102524320
+LOCATION: 16300 112th Ave NE, Bothell WA  98011
+DESCRIPTION:Sport: Boys Basketball - HS\nLevel: Junior Varsity\nTeam: Cedar Park Christian School\nSite: Cedar Park Christian – Bothell\nSubsite: Aux Gym\n
+END:VEVENT
+BEGIN:VEVENT
+SUMMARY;LANGUAGE=en-us:Junior Varsity Boys Basketball - HS @ Granite Falls High School
+CLASS:PUBLIC
+DTSTAMP:20261130T193035Z
+DTSTART:20261209T013000Z
+DTEND:20261209T030000Z
+UID:G-105256004
+LOCATION: 1401 100th Street NE, Granite Falls WA  98252
+DESCRIPTION:Sport: Boys Basketball - HS\nLevel: Junior Varsity\nTeam: Cedar Park Christian School\nSite: Granite Falls HS\nSubsite: Gym\n
+END:VEVENT
+BEGIN:VEVENT
+SUMMARY;LANGUAGE=en-us:Junior Varsity Boys Basketball - HS @ The Northwest School
+CLASS:PUBLIC
+DTSTAMP:20261130T193035Z
+DTSTART:20261212T001500Z
+DTEND:20261212T014500Z
+UID:G-100573020
+LOCATION: 401 E. Pike St., Seattle WA  98122
+DESCRIPTION:Sport: Boys Basketball - HS\nLevel: Junior Varsity\nTeam: Cedar Park Christian School\nSite: Northwest School\nSubsite: Gym\n
+END:VEVENT
+BEGIN:VEVENT
+SUMMARY;LANGUAGE=en-us:Junior Varsity Boys Basketball - HS vs Eastside Preparatory School
+CLASS:PUBLIC
+DTSTAMP:20261130T193035Z
+DTSTART:20261216T013000Z
+DTEND:20261216T030000Z
+UID:G-102524697
+LOCATION: 16300 112th Ave NE, Bothell WA  98011
+DESCRIPTION:Sport: Boys Basketball - HS\nLevel: Junior Varsity\nTeam: Cedar Park Christian School\nSite: Cedar Park Christian – Bothell\nSubsite: Main\n
+END:VEVENT
+BEGIN:VEVENT
+SUMMARY;LANGUAGE=en-us:Junior Varsity Boys Basketball - HS @ The Bear Creek School
+CLASS:PUBLIC
+DTSTAMP:20261130T193035Z
+DTSTART:20261218T000000Z
+DTEND:20261218T011500Z
+UID:G-105546387
+LOCATION: 8905 208th Ave NE, Redmond Washington  98053
+DESCRIPTION:Sport: Boys Basketball - HS\nLevel: Junior Varsity\nTeam: Cedar Park Christian School\nSite: Bear Creek\nSubsite: Gym\n
+END:VEVENT
+BEGIN:VEVENT
+SUMMARY;LANGUAGE=en-us:Junior Varsity Boys Basketball - HS vs East Jefferson
+CLASS:PUBLIC
+DTSTAMP:20261130T193035Z
+DTSTART:20261223T013000Z
+DTEND:20261223T030000Z
+UID:G-102524956
+LOCATION: 16300 112th Ave NE, Bothell WA  98011
+DESCRIPTION:Sport: Boys Basketball - HS\nLevel: Junior Varsity\nTeam: Cedar Park Christian School\nSite: Cedar Park Christian – Bothell\nSubsite: Main\n
+END:VEVENT
+BEGIN:VEVENT
+SUMMARY;LANGUAGE=en-us:Junior Varsity Boys Basketball - HS vs Lynnwood High School
+CLASS:PUBLIC
+DTSTAMP:20261130T193035Z
+DTSTART:20261230T013000Z
+DTEND:20261230T030000Z
+UID:G-102525028
+LOCATION: 16300 112th Ave NE, Bothell WA  98011
+DESCRIPTION:Sport: Boys Basketball - HS\nLevel: Junior Varsity\nTeam: Cedar Park Christian School\nSite: Cedar Park Christian – Bothell\nSubsite: Main\n
+END:VEVENT
+BEGIN:VEVENT
+SUMMARY;LANGUAGE=en-us:Junior Varsity Boys Basketball - HS @ South Whidbey High School
+CLASS:PUBLIC
+DTSTAMP:20261130T193035Z
+DTSTART:20270107T010000Z
+DTEND:20270107T023000Z
+UID:G-104296730
+LOCATION: 5675 Maxwelton Rd, Langley WA  98260
+DESCRIPTION:Sport: Boys Basketball - HS\nLevel: Junior Varsity\nTeam: Cedar Park Christian School\nSite: South Whidbey MS/HS\nSubsite: Main Gym\n
+END:VEVENT
+BEGIN:VEVENT
+SUMMARY;LANGUAGE=en-us:Junior Varsity Boys Basketball - HS vs The Bush School
+CLASS:PUBLIC
+DTSTAMP:20261130T193035Z
+DTSTART:20270109T000000Z
+DTEND:20270109T013000Z
+UID:G-102831099
+LOCATION: 16300 112th Ave NE, Bothell WA  98011
+DESCRIPTION:Sport: Boys Basketball - HS\nLevel: Junior Varsity\nTeam: Cedar Park Christian School\nSite: Cedar Park Christian – Bothell\nSubsite: HS Aux Gym \n
+END:VEVENT
+BEGIN:VEVENT
+SUMMARY;LANGUAGE=en-us:Junior Varsity Boys Basketball - HS vs The Northwest School
+CLASS:PUBLIC
+DTSTAMP:20261130T193035Z
+DTSTART:20270113T013000Z
+DTEND:20270113T030000Z
+UID:G-102831201
+LOCATION: 16300 112th Ave NE, Bothell WA  98011
+DESCRIPTION:Sport: Boys Basketball - HS\nLevel: Junior Varsity\nTeam: Cedar Park Christian School\nSite: Cedar Park Christian – Bothell\nSubsite: Main\n
+END:VEVENT
+BEGIN:VEVENT
+SUMMARY;LANGUAGE=en-us:Junior Varsity Boys Basketball - HS @ King's High School
+CLASS:PUBLIC
+DTSTAMP:20261130T193035Z
+DTSTART:20270116T000000Z
+DTEND:20270116T013000Z
+UID:G-104268884
+LOCATION: 19400 Greenwood Avenue North, Shoreline Washington  98133
+DESCRIPTION:Sport: Boys Basketball - HS\nLevel: Junior Varsity\nTeam: Cedar Park Christian School\nSite: Kings JH - King's Garden Gym\nSubsite: Kings JH - King's Garden Gym\n
+END:VEVENT
+BEGIN:VEVENT
+SUMMARY;LANGUAGE=en-us:Junior Varsity Boys Basketball - HS @ Eastside Preparatory School
+CLASS:PUBLIC
+DTSTAMP:20261130T193035Z
+DTSTART:20270120T003000Z
+DTEND:20270120T014500Z
+UID:G-101154983
+LOCATION: 10635 NE 38th Place, Kirkland WA  98033
+DESCRIPTION:Sport: Boys Basketball - HS\nLevel: Junior Varsity\nTeam: Cedar Park Christian School\nSite: Eastside Preparatory School\nSubsite: Gym\n
+END:VEVENT
+BEGIN:VEVENT
+SUMMARY;LANGUAGE=en-us:Junior Varsity Boys Basketball - HS @ The Bush School
+CLASS:PUBLIC
+DTSTAMP:20261130T193035Z
+DTSTART:20270123T000000Z
+DTEND:20270123T013000Z
+UID:G-103512087
+LOCATION: 3400 E Harrison Street, Seattle WA  98112
+DESCRIPTION:Sport: Boys Basketball - HS\nLevel: Junior Varsity\nTeam: Cedar Park Christian School\nSite: Bush High School\nSubsite: Schuchart Gym\n
+END:VEVENT
+BEGIN:VEVENT
+SUMMARY;LANGUAGE=en-us:Junior Varsity Boys Basketball - HS vs Nooksack Valley High School
+CLASS:PUBLIC
+DTSTAMP:20261130T193035Z
+DTSTART:20270124T003000Z
+DTEND:20270124T020000Z
+UID:G-103901438
+LOCATION: 16300 112th Ave NE, Bothell WA  98011
+DESCRIPTION:Sport: Boys Basketball - HS\nLevel: Junior Varsity\nTeam: Cedar Park Christian School\nSite: Cedar Park Christian – Bothell\nSubsite: Main\n
+END:VEVENT
+BEGIN:VEVENT
+SUMMARY;LANGUAGE=en-us:Junior Varsity Boys Basketball - HS @ University Prep
+CLASS:PUBLIC
+DTSTAMP:20261130T193035Z
+DTSTART:20270127T010000Z
+DTEND:20270127T023000Z
+UID:G-101886109
+LOCATION: 8000 25th Ave Ne, Seattle WA  98115
+DESCRIPTION:Sport: Boys Basketball - HS\nLevel: Junior Varsity\nTeam: Cedar Park Christian School\nSite: University Prep\nSubsite: Pumadome\n
+END:VEVENT
+BEGIN:VEVENT
+SUMMARY;LANGUAGE=en-us:Junior Varsity Boys Basketball - HS vs Overlake School
+CLASS:PUBLIC
+DTSTAMP:20261130T193035Z
+DTSTART:20270129T013000Z
+DTEND:20270129T030000Z
+UID:G-105548140
+LOCATION: 16300 112th Ave NE, Bothell WA  98011
+DESCRIPTION:Sport: Boys Basketball - HS\nLevel: Junior Varsity\nTeam: Cedar Park Christian School\nSite: Cedar Park Christian – Bothell\nSubsite: Main\n
+END:VEVENT
+BEGIN:VEVENT
+SUMMARY;LANGUAGE=en-us:Junior Varsity Boys Basketball - HS vs Granite Falls High School
+CLASS:PUBLIC
+DTSTAMP:20261130T193035Z
+DTSTART:20270130T000000Z
+DTEND:20270130T013000Z
+UID:G-102831409
+LOCATION: 16300 112th Ave NE, Bothell WA  98011
+DESCRIPTION:Sport: Boys Basketball - HS\nLevel: Junior Varsity\nTeam: Cedar Park Christian School\nSite: Cedar Park Christian – Bothell\nSubsite: Main\n
+END:VEVENT
+BEGIN:VEVENT
+SUMMARY;LANGUAGE=en-us:Junior Varsity Boys Basketball - HS @ Cascade Christian School
+CLASS:PUBLIC
+DTSTAMP:20261130T193035Z
+DTSTART:20270203T013000Z
+DTEND:20270203T030000Z
+UID:G-101155524
+LOCATION: 811 21st St Se, Puyallup Washington  98372-4760
+DESCRIPTION:Sport: Boys Basketball - HS\nLevel: Junior Varsity\nTeam: Cedar Park Christian School\nSite: Cascade Christian School\nSubsite: JH Gym (Aux)\n
+END:VEVENT
+BEGIN:VEVENT
+SUMMARY;LANGUAGE=en-us:Junior Varsity Boys Basketball - HS vs South Whidbey High School
+CLASS:PUBLIC
+DTSTAMP:20261130T193035Z
+DTSTART:20270206T000000Z
+DTEND:20270206T013000Z
+UID:G-102831553
+LOCATION: 16300 112th Ave NE, Bothell WA  98011
+DESCRIPTION:Sport: Boys Basketball - HS\nLevel: Junior Varsity\nTeam: Cedar Park Christian School\nSite: Cedar Park Christian – Bothell\nSubsite: Main\n
+END:VEVENT
+END:VCALENDAR

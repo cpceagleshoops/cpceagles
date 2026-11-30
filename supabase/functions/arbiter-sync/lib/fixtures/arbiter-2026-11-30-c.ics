@@ -1,0 +1,175 @@
+BEGIN:VCALENDAR
+PRODID:-//ArbiterSports Calendar//EN
+VERSION:2.0
+X-WR-CALNAME: ArbiterSports
+BEGIN:VEVENT
+SUMMARY;LANGUAGE=en-us:Junior Varsity Boys Basketball - HS @ Heritage Christian Academy - Bothell
+CLASS:PUBLIC
+DTSTAMP:20261130T193036Z
+DTSTART:20261202T010000Z
+DTEND:20261202T021500Z
+UID:G-103498802
+LOCATION: 10310 NE 195th St, Bothell Washington  98011
+DESCRIPTION:Sport: Boys Basketball - HS\nLevel: Junior Varsity\nTeam: Cedar Park Christian School - C Team\nSite: Heritage Christian Academy - Bothell\nSubsite: Gym\n
+END:VEVENT
+BEGIN:VEVENT
+SUMMARY;LANGUAGE=en-us:Junior Varsity Boys Basketball - HS @ Overlake School
+CLASS:PUBLIC
+DTSTAMP:20261130T193036Z
+DTSTART:20261204T013000Z
+DTEND:20261204T023000Z
+UID:G-105085674
+LOCATION: 20301 NE 108th, Redmond WA  98053
+DESCRIPTION:Sport: Boys Basketball - HS\nLevel: Junior Varsity\nTeam: Cedar Park Christian School - C Team\nSite: Overlake School\nSubsite: Field House North Court\n
+END:VEVENT
+BEGIN:VEVENT
+SUMMARY;LANGUAGE=en-us:Junior Varsity Boys Basketball - HS @ The Northwest School
+CLASS:PUBLIC
+DTSTAMP:20261130T193036Z
+DTSTART:20261205T183000Z
+DTEND:20261205T200000Z
+UID:G-105708341
+LOCATION: 401 E. Pike St., Seattle WA  98122
+DESCRIPTION:Sport: Boys Basketball - HS\nLevel: Junior Varsity\nTeam: Cedar Park Christian School - C Team\nSite: Northwest School\nSubsite: Gym\n
+END:VEVENT
+BEGIN:VEVENT
+SUMMARY;LANGUAGE=en-us:C - Team Boys Basketball - HS @ Granite Falls High School
+CLASS:PUBLIC
+DTSTAMP:20261130T193036Z
+DTSTART:20261209T000000Z
+DTEND:20261209T013000Z
+UID:G-105677342
+LOCATION: 1401 100th Street NE, Granite Falls WA  98252
+DESCRIPTION:Sport: Boys Basketball - HS\nLevel: C - Team\nTeam: Cedar Park Christian School - C Team\nSite: Granite Falls HS\nSubsite: Gym\n
+END:VEVENT
+BEGIN:VEVENT
+SUMMARY;LANGUAGE=en-us:Freshman Boys Basketball - HS vs King's High School
+CLASS:PUBLIC
+DTSTAMP:20261130T193036Z
+DTSTART:20261216T013000Z
+DTEND:20261216T030000Z
+UID:G-104408900
+LOCATION: 16300 112th Ave NE, Bothell WA  98011
+DESCRIPTION:Sport: Boys Basketball - HS\nLevel: Freshman\nTeam: Cedar Park Christian School - C Team\nSite: Cedar Park Christian – Bothell\nSubsite: Aux Gym\n
+END:VEVENT
+BEGIN:VEVENT
+SUMMARY;LANGUAGE=en-us:Freshman Boys Basketball - HS @ The Bear Creek School
+CLASS:PUBLIC
+DTSTAMP:20261130T193036Z
+DTSTART:20261218T013000Z
+DTEND:20261218T024500Z
+UID:G-105546410
+LOCATION: 8905 208th Ave NE, Redmond Washington  98053
+DESCRIPTION:Sport: Boys Basketball - HS\nLevel: Freshman\nTeam: Cedar Park Christian School - C Team\nSite: Bear Creek\nSubsite: Aux Gym (Commons)\n
+END:VEVENT
+BEGIN:VEVENT
+SUMMARY;LANGUAGE=en-us:Freshman Boys Basketball - HS vs East Jefferson - C-Team
+CLASS:PUBLIC
+DTSTAMP:20261130T193036Z
+DTSTART:20261223T013000Z
+DTEND:20261223T030000Z
+UID:G-102524980
+LOCATION: 16300 112th Ave NE, Bothell WA  98011
+DESCRIPTION:Sport: Boys Basketball - HS\nLevel: Freshman\nTeam: Cedar Park Christian School - C Team\nSite: Cedar Park Christian – Bothell\nSubsite: Aux Gym\n
+END:VEVENT
+BEGIN:VEVENT
+SUMMARY;LANGUAGE=en-us:Freshman Boys Basketball - HS vs Lynnwood High School
+CLASS:PUBLIC
+DTSTAMP:20261130T193036Z
+DTSTART:20261230T013000Z
+DTEND:20261230T030000Z
+UID:G-102525039
+LOCATION: 16300 112th Ave NE, Bothell WA  98011
+DESCRIPTION:Sport: Boys Basketball - HS\nLevel: Freshman\nTeam: Cedar Park Christian School - C Team\nSite: Cedar Park Christian – Bothell\nSubsite: Aux Gym\n
+END:VEVENT
+BEGIN:VEVENT
+SUMMARY;LANGUAGE=en-us:Freshman Boys Basketball - HS vs Heritage Christian Academy - Bothell
+CLASS:PUBLIC
+DTSTAMP:20261130T193036Z
+DTSTART:20270106T000000Z
+DTEND:20270106T013000Z
+UID:G-104551408
+LOCATION: 16300 112th Ave NE, Bothell WA  98011
+DESCRIPTION:Sport: Boys Basketball - HS\nLevel: Freshman\nTeam: Cedar Park Christian School - C Team\nSite: Cedar Park Christian – Bothell\nSubsite: Main\n
+END:VEVENT
+BEGIN:VEVENT
+SUMMARY;LANGUAGE=en-us:Freshman Boys Basketball - HS vs The Northwest School
+CLASS:PUBLIC
+DTSTAMP:20261130T193036Z
+DTSTART:20270113T013000Z
+DTEND:20270113T030000Z
+UID:G-105705894
+LOCATION: 16300 112th Ave NE, Bothell WA  98011
+DESCRIPTION:Sport: Boys Basketball - HS\nLevel: Freshman\nTeam: Cedar Park Christian School - C Team\nSite: Cedar Park Christian – Bothell\nSubsite: Aux Gym\n
+END:VEVENT
+BEGIN:VEVENT
+SUMMARY;LANGUAGE=en-us:Freshman Boys Basketball - HS vs Overlake School
+CLASS:PUBLIC
+DTSTAMP:20261130T193036Z
+DTSTART:20270115T020000Z
+DTEND:20270115T033000Z
+UID:G-105115555
+LOCATION: 16300 112th Ave NE, Bothell WA  98011
+DESCRIPTION:Sport: Boys Basketball - HS\nLevel: Freshman\nTeam: Cedar Park Christian School - C Team\nSite: Cedar Park Christian – Bothell\nSubsite: Aux Gym\n
+END:VEVENT
+BEGIN:VEVENT
+SUMMARY;LANGUAGE=en-us:Freshman Boys Basketball - HS @ King's High School
+CLASS:PUBLIC
+DTSTAMP:20261130T193036Z
+DTSTART:20270116T013000Z
+DTEND:20270116T030000Z
+UID:G-104268903
+LOCATION: 19400 Greenwood Avenue North, Shoreline Washington  98133
+DESCRIPTION:Sport: Boys Basketball - HS\nLevel: Freshman\nTeam: Cedar Park Christian School - C Team\nSite: Kings JH - King's Garden Gym\nSubsite: Kings JH - King's Garden Gym\n
+END:VEVENT
+BEGIN:VEVENT
+SUMMARY;LANGUAGE=en-us:Freshman Boys Basketball - HS vs Nooksack Valley High School
+CLASS:PUBLIC
+DTSTAMP:20261130T193036Z
+DTSTART:20270124T003000Z
+DTEND:20270124T020000Z
+UID:G-103901451
+LOCATION: 16300 112th Ave NE, Bothell WA  98011
+DESCRIPTION:Sport: Boys Basketball - HS\nLevel: Freshman\nTeam: Cedar Park Christian School - C Team\nSite: Cedar Park Christian – Bothell\nSubsite: Aux Gym\n
+END:VEVENT
+BEGIN:VEVENT
+SUMMARY;LANGUAGE=en-us:Freshman Boys Basketball - HS vs Granite Falls High School
+CLASS:PUBLIC
+DTSTAMP:20261130T193036Z
+DTSTART:20270130T013000Z
+DTEND:20270130T030000Z
+UID:G-105679799
+LOCATION: 16300 112th Ave NE, Bothell WA  98011
+DESCRIPTION:Sport: Boys Basketball - HS\nLevel: Freshman\nTeam: Cedar Park Christian School - C Team\nSite: Cedar Park Christian – Bothell\nSubsite: Aux Gym\n
+END:VEVENT
+BEGIN:VEVENT
+SUMMARY;LANGUAGE=en-us:Freshman Boys Basketball - HS @ King's High School
+CLASS:PUBLIC
+DTSTAMP:20261130T193036Z
+DTSTART:20270203T013000Z
+DTEND:20270203T033000Z
+UID:G-104352164
+LOCATION: 19400 Greenwood Avenue North, Shoreline Washington  98133
+DESCRIPTION:Sport: Boys Basketball - HS\nLevel: Freshman\nTeam: Cedar Park Christian School - C Team\nSite: Kings JH - King's Garden Gym\nSubsite: Kings JH - King's Garden Gym\n
+END:VEVENT
+BEGIN:VEVENT
+SUMMARY;LANGUAGE=en-us:Junior Varsity Boys Basketball - HS @ Overlake School
+CLASS:PUBLIC
+DTSTAMP:20261130T193036Z
+DTSTART:20270205T010000Z
+DTEND:20270205T021500Z
+UID:G-105085788
+LOCATION: 20301 NE 108th, Redmond WA  98053
+DESCRIPTION:Sport: Boys Basketball - HS\nLevel: Junior Varsity\nTeam: Cedar Park Christian School - C Team\nSite: Overlake School\nSubsite: Field House North Court\n
+END:VEVENT
+BEGIN:VEVENT
+SUMMARY;LANGUAGE=en-us:Freshman Boys Basketball - HS vs The Bear Creek School
+CLASS:PUBLIC
+DTSTAMP:20261130T193036Z
+DTSTART:20270206T013000Z
+DTEND:20270206T030000Z
+UID:G-105580375
+LOCATION: 16300 112th Ave NE, Bothell WA  98011
+DESCRIPTION:Sport: Boys Basketball - HS\nLevel: Freshman\nTeam: Cedar Park Christian School - C Team\nSite: Cedar Park Christian – Bothell\nSubsite: Aux Gym\n
+END:VEVENT
+END:VCALENDAR
