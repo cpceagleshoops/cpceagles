@@ -881,6 +881,26 @@ button.gset:active{opacity:.7}
 .keyshd{display:flex;align-items:baseline;gap:10px;padding:14px 16px 12px;border-bottom:1px solid var(--line)}.keyshd h2{font-size:24px;margin:0}.keyshd .sum{color:var(--muted);font-size:12.5px;margin-left:auto}
 .keysec ol{font-size:16.5px}
 .oseagles{font-size:10.5px}
+/* ===== Tablet pass (iPad / Android tablet) ===== */
+/* Portrait tablets (601–820px) keep the phone shell, but use the width like iPadOS */
+@media (min-width:601px) and (max-width:820px){
+  main{padding-left:max(24px,env(safe-area-inset-left));padding-right:max(24px,env(safe-area-inset-right))}
+  .g2,.g3,.g4{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .tabbar{grid-template-columns:repeat(5,minmax(0,128px));justify-content:center}
+  .sheet{left:0;right:0;margin:0 auto;width:min(640px,calc(100% - 48px));bottom:calc(16px + var(--safe-b));border-radius:20px;max-height:calc(100dvh - 96px - var(--safe-b))}
+  .sheet-foot{padding-bottom:12px}
+}
+/* Landscape tablets use the sidebar layout, but are touch-first: 44px targets like the phone */
+@media (min-width:821px) and (pointer:coarse){
+  .btn{min-height:44px}.btn.sm{min-height:44px;min-width:44px;padding:8px 12px}.btn.icon{width:44px;height:44px}
+  .seg button,.schtabs a,.rtabs button{min-height:44px}.panel>summary{min-height:52px}
+  .nav a{min-height:44px}.gchip{min-height:44px}label.check{min-height:44px}
+  .plist .prow .eye{flex:0 0 44px;width:44px;height:44px}
+  .li .opp{display:inline-block;padding:13px 0;box-sizing:border-box}
+  td a,.linkbtn{display:inline-flex;align-items:center;min-height:44px}
+  .tl-lab::after{inset:-14px -8px -10px}
+  .rail{gap:10px}.rail .nav{gap:0}.rail .me .row{flex-wrap:nowrap}.rail .me .btn.sm{padding:8px 10px}
+}
 </style>
 </head>
 <body>
