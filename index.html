@@ -844,7 +844,14 @@ body.on-tracker .toast{top:auto;bottom:calc(84px + var(--safe-b));transform:tran
 .gsask{margin:0 0 12px}
 /* v62: Full/30s timeouts, Paint Touches, "−" on every counter, tappable log rows */
 .gsgrid .gsbig.wide{grid-column:1/-1;min-height:92px}
-.gspin .gsnav{grid-template-columns:repeat(5,minmax(0,1fr))}
+/* v65: Off. Rebounds. Home is a balanced 2x3 grid; the switcher has 6 items whose columns never go narrower than their label */
+.gspin .gsnav{grid-template-columns:repeat(6,minmax(min-content,1fr));gap:2px}.gspin .gsnav button{padding:6px 2px}
+@media (max-width:400px){.gspin .gsnav button{font-size:10.5px;letter-spacing:-.01em}}
+@media (max-width:340px){.gspin .gsnav button{font-size:10px;letter-spacing:-.02em}.gspin .gsnav svg{width:20px;height:20px}}
+.gsgrid{gap:8px}.gsgrid .gsbig{justify-content:flex-start;gap:6px;min-height:112px;padding:12px 12px 10px}
+.gsbt{display:flex;align-items:center;gap:8px;min-width:0;margin-bottom:auto;padding-bottom:4px}.gsbt svg{flex:none}.gsgrid .gsbig .gsbt b{font-size:17px;letter-spacing:-.01em;color:#fff}
+@media (max-width:360px){.gsbt svg{display:none}.gsgrid .gsbig{padding:10px}.gsgrid .gsbig .gsbt b{font-size:16px}.gsgrid .gsbig>.num{font-size:13.5px}.gsgrid .gsbig .gsbsub{font-size:11.5px}}
+@media (max-height:700px){.gsgrid .gsbig{min-height:0;gap:3px}}
 .gsctr{position:relative;display:grid;min-width:0}.gsctr>button:first-child{width:100%;min-width:0}
 .gsdec,.gsminus{display:grid;place-items:center;padding:0;border:2px solid var(--bg);background:var(--bad,#e5534b);color:#fff;font:inherit;font-size:26px;font-weight:800;line-height:1;border-radius:50%;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:transform .14s cubic-bezier(.2,.8,.2,1)}
 .gsdec{position:absolute;top:4px;right:4px;width:44px;height:44px;border:4px solid transparent;background-clip:padding-box;font-size:24px}
@@ -3275,15 +3282,15 @@ function tplListHTML(){const row=(t,mine)=>`<div class="tplitem"><button type="b
 /* ================= Game Scout (coaches only): live opponent tracking from the bench =================
    gscout      one doc per game session: metadata only (ref, level, date, oppId, oppName, exh, q, to? = timeout override)
    gscout_e    one doc per action, so coaches on the same game never overwrite each other:
-               {sess, sec:"foul|to|tov|paint|note" (older: eagles|opp|opp_off|opp_def|our_off|our_def), text?, def?, no?, team?:"us|opp",
-                pts? (tov: points the OTHER team scored off it; paint: points the SAME team scored off it; null = not answered),
+               {sess, sec:"foul|to|tov|paint|oreb|note" (older: eagles|opp|opp_off|opp_def|our_off|our_def), text?, def?, no?, team?:"us|opp",
+                pts? (tov: points the OTHER team scored off it; paint/oreb: points the SAME team scored off it (oreb = second-chance points); null = not answered),
                 kind? (to: "full"|"30"; missing = full), half?, by:<email>, byName, ts}
    gscout_conf id "timeouts": {n, reset, ot, n30}  default timeout rules (any coach can change them): n full (per half when reset), n30 30-second per game
    V1 sessions kept fouls/entries inside the session doc: they still show (read-only, "Coach (V1)"; admins can edit/delete). */
 const GS_DEFS=["Man","2-3 Zone","1-3-1","3-2","Full-Court Press","Half-Court Trap"];
 const GS_QS=["Q1","Q2","Q3","Q4","OT"];
-const GS_LBL={foul:"Foul",to:"Timeout",tov:"Turnover",paint:"Paint touch",note:"Game Notes"};
-const GS_HOME=[["fouls","Fouls"],["to","Timeouts"],["tov","Turnovers"],["paint","Paint Touches"],["notes","Game Notes"]];
+const GS_LBL={foul:"Foul",to:"Timeout",tov:"Turnover",paint:"Paint touch",oreb:"Offensive rebound",note:"Game Notes"};
+const GS_HOME=[["fouls","Fouls"],["to","Timeouts"],["tov","Turnovers"],["paint","Paint Touches"],["oreb","Off. Rebounds"],["notes","Game Notes"]];
 /* every kind of note (V2.3 single Game Notes; older Eagles/Opponent/offense/defense sections and V1 notes fold into it) */
 const GS_NOTE_SECS=["note","eagles","opp","opp_off","opp_def","our_off","our_def"];
 const gsIsNote=e=>GS_NOTE_SECS.includes(e.sec);
@@ -3397,27 +3404,32 @@ function gsPicker(){const t=ymd(TODAY);const lv=gsPickLv();const L=gsGames().fil
   <section class="gssec" aria-label="Upcoming"><h2 class="gsh">Upcoming${up.length?` <span class="chip num">${up.length}</span>`:""}</h2>${upRows||`<p class="muted small">No upcoming ${esc(lvName(lv))} games.</p>`}${more>0?`<button type="button" class="gsmore" data-act="gsUpAll" aria-expanded="${gsUpAll}">${gsUpAll?"Show fewer":`Show all upcoming (${up.length})`}${CHEV}</button>`:""}</section>
   ${past.length?`<details class="gssec gspast"><summary class="gsh">${CHEV}Past <span class="chip num">${past.length}</span></summary>${past.map(gsPickRow).join("")}</details>`:""}`}
 function gsHeadRow(g){return `<div class="gshead"><button type="button" class="gshmain" data-act="gsGo" data-v="home" aria-label="Game Tracker home"><span class="gsht"><b>${esc(g.oppName)}</b>${gsLvChip(g.level)}${g.exh?gsExhChip:""}</span><span class="small muted">${esc(mon(D(g.date))+" "+D(g.date).getDate())}</span></button><span class="gssync small" role="status" hidden></span><button type="button" class="gshsw" data-act="gsSwitch" aria-label="Switch game">Switch${CHEV}</button></div>`}
-const GS_NAV=[["fouls","Fouls"],["to","Timeouts"],["tov","Turnovers"],["paint","Paint"],["notes","Notes"]];
+const GS_NAV=[["fouls","Fouls"],["to","Timeouts"],["tov","Turnovers"],["paint","Paint"],["oreb","O-Reb"],["notes","Notes"]];
 
 function gsNav(){return `<nav class="gsnav" aria-label="Game Tracker sections">${GS_NAV.map(([k,l])=>`<button type="button" data-act="gsGo" data-v="${k}" class="${gsView===k?"on":""}" ${gsView===k?'aria-current="page"':""}><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${GS_IC[k]}</svg><span>${l}</span></button>`).join("")}</nav>`}
-const GS_IC={fouls:'<path d="M12 7v6M12 16.5v.5"/><circle cx="12" cy="12" r="9"/>',to:'<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9.5 2.5h5"/>',tov:'<path d="M4 9h12l-3-3M20 15H8l3 3"/>',paint:'<path d="M3 21h18M7 21V10h10v11"/><path d="M7 10a5 5 0 0 1 10 0"/>',notes:'<path d="M5 4h14v16H5z"/><path d="M8 9h8M8 13h8M8 17h5"/>'};
-/* points sections: pts on a turnover were scored by the OTHER team; pts off a paint touch by the SAME team */
-function gsPtsStats(E,sec){const T=E.filter(e=>e.sec===sec);const sum=l=>l.reduce((a,e)=>a+(Number.isFinite(+e.pts)&&e.pts!==null&&e.pts!==""?+e.pts:0),0);const same=sec==="paint";
+const GS_IC={fouls:'<path d="M12 7v6M12 16.5v.5"/><circle cx="12" cy="12" r="9"/>',to:'<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9.5 2.5h5"/>',tov:'<path d="M4 9h12l-3-3M20 15H8l3 3"/>',paint:'<path d="M3 21h18M7 21V10h10v11"/><path d="M7 10a5 5 0 0 1 10 0"/>',oreb:'<circle cx="12" cy="15" r="6"/><path d="M6.5 13.5h11M12 9v12"/><path d="M8.5 5.5 12 2l3.5 3.5"/>',notes:'<path d="M5 4h14v16H5z"/><path d="M8 9h8M8 13h8M8 17h5"/>'};
+/* points sections: pts on a turnover were scored by the OTHER team; pts off a paint touch or an offensive rebound by the SAME team */
+const GS_PTS=["tov","paint","oreb"];const gsSame=sec=>sec==="paint"||sec==="oreb";
+function gsPtsStats(E,sec){const T=E.filter(e=>e.sec===sec);const sum=l=>l.reduce((a,e)=>a+(Number.isFinite(+e.pts)&&e.pts!==null&&e.pts!==""?+e.pts:0),0);const same=gsSame(sec);
   const us=T.filter(e=>e.team==="us"),op=T.filter(e=>e.team!=="us");return {us:us.length,opp:op.length,ptsUs:sum(same?us:op),ptsOpp:sum(same?op:us),open:T.filter(e=>e.pts==null||e.pts==="")}}
 const gsTovStats=E=>gsPtsStats(E,"tov");
-/* who gets the points of a turnover / paint touch */
-const gsCredit=e=>(e.sec==="paint")===(e.team==="us")?"Eagles":"Opp";
+/* who gets the points of a turnover / paint touch / offensive rebound */
+const gsCredit=e=>gsSame(e.sec)===(e.team==="us")?"Eagles":"Opp";
+/* wording per points section */
+const GS_PW={tov:{title:"Turnovers",what:"turnover",btn:t=>gsTeamNm(t)+" TO",need:t=>gsTeamNm(t)+" TO",ask:"Points off this turnover?",who:t=>t==="us"?"Eagles turnover: points go to Opp":"Opponent turnover: points go to Eagles",edit:"Edit turnover",team:"Who turned it over",pts:"Points off it (scored by the other team)"},
+  paint:{title:"Paint Touches",what:"paint touch",btn:t=>gsTeamNm(t)+" paint touch",need:t=>gsTeamNm(t)+" paint",ask:"Points off this paint touch?",who:t=>gsTeamNm(t)+" paint touch: points go to "+(t==="us"?"Eagles":"Opp"),edit:"Edit paint touch",team:"Whose paint touch",pts:"Points off it (scored by the same team)"},
+  oreb:{title:"Offensive Rebounds",what:"offensive rebound",btn:t=>gsTeamNm(t)+" O-Reb",need:t=>gsTeamNm(t)+" O-Reb",ask:"Second-chance points?",who:t=>gsTeamNm(t)+" rebound: points go to "+(t==="us"?"Eagles":"Opp"),edit:"Edit offensive rebound",team:"Whose rebound",pts:"Second-chance points (scored by the same team)"}};
 const gsTeamNm=t=>t==="us"?"Eagles":"Opponent";
 /* the "−" beside a counter: takes back this coach's latest entry of that team (and timeout type) */
 const gsDec=(sec,team,kind,n,what)=>n?`<button type="button" class="gsdec" data-act="gsMinus" data-sec="${sec}" data-team="${team}"${kind?` data-kind="${kind}"`:""} aria-label="Remove your latest ${esc(what)}">−</button>`:"";
-function gsHome(g,s,E){const Fu=E.filter(e=>e.sec==="foul"&&gsFTeamOf(e)==="us").length,Fo=E.filter(e=>e.sec==="foul"&&gsFTeamOf(e)==="opp").length;const L=(t,k)=>gsToLeft(s,E,t,k).left;const t=gsTovStats(E),p=gsPtsStats(E,"paint");
-  const c={fouls:`Eagles ${Fu} · Opp ${Fo}`,to:`Eagles ${L("us","full")}+${L("us","30")} · Opp ${L("opp","full")}+${L("opp","30")}`,tov:`Eagles ${t.us} · Opp ${t.opp}`,paint:`Eagles ${p.us} · Opp ${p.opp}`,notes:plural(E.filter(gsIsNote).length,"note")};
-  return `<div class="gsgrid">${GS_HOME.map(([k,l])=>`<button type="button" class="gsbig ${k==="notes"?"wide":""}" data-act="gsGo" data-v="${k}"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${GS_IC[k]}</svg><b>${esc(l)}</b><span class="num" data-count="${k}">${esc(c[k]).split(" · ").map(x=>`<span class="nw">${x}</span>`).join(" · ")}</span>${k==="to"?'<span class="small gsbsub">left <span class="nw">· full + 30s</span></span>':""}${k==="tov"?`<span class="small gsbsub num"><span class="nw">Pts off:</span> <span class="nw">Eagles ${t.ptsUs} · Opp ${t.ptsOpp}</span></span>`:""}${k==="paint"?`<span class="small gsbsub num"><span class="nw">Pts:</span> <span class="nw">Eagles ${p.ptsUs} · Opp ${p.ptsOpp}</span></span>`:""}</button>`).join("")}</div>`}
+function gsHome(g,s,E){const Fu=E.filter(e=>e.sec==="foul"&&gsFTeamOf(e)==="us").length,Fo=E.filter(e=>e.sec==="foul"&&gsFTeamOf(e)==="opp").length;const L=(t,k)=>gsToLeft(s,E,t,k).left;const t=gsTovStats(E),p=gsPtsStats(E,"paint"),o=gsPtsStats(E,"oreb");
+  const c={fouls:`Eagles ${Fu} · Opp ${Fo}`,to:`Eagles ${L("us","full")}+${L("us","30")} · Opp ${L("opp","full")}+${L("opp","30")}`,tov:`Eagles ${t.us} · Opp ${t.opp}`,paint:`Eagles ${p.us} · Opp ${p.opp}`,oreb:`Eagles ${o.us} · Opp ${o.opp}`,notes:plural(E.filter(gsIsNote).length,"note")};
+  return `<div class="gsgrid">${GS_HOME.map(([k,l])=>`<button type="button" class="gsbig" data-act="gsGo" data-v="${k}"><span class="gsbt"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${GS_IC[k]}</svg><b>${esc(l)}</b></span><span class="num" data-count="${k}">${esc(c[k]).split(" · ").map(x=>`<span class="nw">${x}</span>`).join(" · ")}</span>${k==="to"?'<span class="small gsbsub">left <span class="nw">· full + 30s</span></span>':""}${k==="tov"?`<span class="small gsbsub num"><span class="nw">Pts off:</span> <span class="nw">Eagles ${t.ptsUs} · Opp ${t.ptsOpp}</span></span>`:""}${k==="paint"||k==="oreb"?`<span class="small gsbsub num"><span class="nw">Pts:</span> <span class="nw">Eagles ${(k==="paint"?p:o).ptsUs} · Opp ${(k==="paint"?p:o).ptsOpp}</span></span>`:""}</button>`).join("")}</div>`}
 const gsBack=t=>`<div class="gsback"><button type="button" class="btn icon gsbk" data-act="gsGo" data-v="home" aria-label="Back">${CHEV}</button><h2>${esc(t)}</h2></div>`;
 const gsAgo=ts=>{const m=Math.round((Date.now()-ts)/6e4);const d=new Date(ts);const tm=d.toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"});
   if(ymd(d)!==ymd(new Date()))return d.toLocaleDateString("en-US",{month:"short",day:"numeric"})+", "+tm;return m<1?"now":m<60?m+"m":tm};
 const gsPtsTxt=e=>e.pts==null||e.pts===""?"points not set":`${e.pts} pt${+e.pts===1?"":"s"} for ${gsCredit(e)}`;
-const gsLabelOf=e=>e.sec==="foul"?(gsFTeamOf(e)==="us"?"Eagles":"Opponent")+" foul #"+e.no:e.sec==="to"?gsTeamNm(e.team)+" "+(gsToKind(e)==="30"?"30s":"full")+" timeout":e.sec==="tov"?(e.team==="us"?"Eagles":"Opponent")+" turnover · "+gsPtsTxt(e):e.sec==="paint"?gsTeamNm(e.team)+" paint touch · "+gsPtsTxt(e):gsIsNote(e)?"Game Notes":"Note";
+const gsLabelOf=e=>e.sec==="foul"?(gsFTeamOf(e)==="us"?"Eagles":"Opponent")+" foul #"+e.no:e.sec==="to"?gsTeamNm(e.team)+" "+(gsToKind(e)==="30"?"30s":"full")+" timeout":e.sec==="tov"?(e.team==="us"?"Eagles":"Opponent")+" turnover · "+gsPtsTxt(e):e.sec==="paint"?gsTeamNm(e.team)+" paint touch · "+gsPtsTxt(e):e.sec==="oreb"?gsTeamNm(e.team)+" offensive rebound · "+gsPtsTxt(e):gsIsNote(e)?"Game Notes":"Note";
 const gsTextOf=e=>[e.def,e.text].filter(x=>String(x||"").trim()).join(" — ");
 /* a log row: tap it to edit (team, type, points, text) or delete; others' rows say who can change them */
 function gsRow(e){const can=e.legacy?isAdmin():gsCan(e);const uns=gsPendingIds().has(e.id);const to=e.sec==="to";const lbl=to?gsTeamNm(e.team)+" timeout":gsLabelOf(e);
@@ -3446,19 +3458,18 @@ function gsDraftSet(k,v){gsDraft={k,v};try{if(v)localStorage.setItem(gsDraftKey(
 /* Turnovers and Paint Touches share one layout: one tap logs it; the points prompt appears inline (never blocks the counters) and turns into "Later" after 8 s */
 function gsTov(g,s,E){return gsPtsSec(g,s,E,"tov")}
 function gsPaint(g,s,E){return gsPtsSec(g,s,E,"paint")}
-function gsPtsSec(g,s,E,sec){const P=sec==="paint";const t=gsPtsStats(E,sec);const any=gsTovAsk&&E.find(e=>e.id===gsTovAsk.id&&(e.sec==="tov"||e.sec==="paint"));if(gsTovAsk&&!any)gsTovAsk=null;const ask=any&&any.sec===sec?any:null;
-  const what=P?"paint touch":"turnover";
-  const big=tm=>{const n=tm==="us"?t.us:t.opp;const l=P?gsTeamNm(tm)+" paint touch":gsTeamNm(tm)+" TO";const pts=P?(tm==="us"?t.ptsUs:t.ptsOpp):(tm==="us"?t.ptsOpp:t.ptsUs);
-    return `<div class="gsctr"><button type="button" class="gstov ${tm}" data-act="gsTovAdd" data-sec="${sec}" data-team="${tm}" aria-label="Log ${esc(l)}"><span class="gstovn num">${n}</span><b>${l}</b><span class="small">${P?`<b class="num">${pts}</b> pts off`:`${tm==="us"?"Opp":"Eagles"} scored <b class="num">${pts}</b> off`}</span></button>${gsDec(sec,tm,"",n,P?gsTeamNm(tm)+" paint touch":gsTeamNm(tm)+" turnover")}</div>`};
-  const who=a=>P?`${gsTeamNm(a.team)} paint touch: points go to ${a.team==="us"?"Eagles":"Opp"}`:(a.team==="us"?"Eagles turnover: points go to Opp":"Opponent turnover: points go to Eagles");
-  const prompt=ask?`<div class="gsask ${gsTovAsk.fresh?"in":""}" role="group" aria-label="Points off this ${what}"><div class="gsaskh">${gsTovAsk.auto&&gsMine(ask)?`<button type="button" class="linkbtn gsundo" data-act="gsTovUndo" data-id="${esc(ask.id)}">Undo</button>`:""}<b>Points off this ${what}?</b><span class="small muted">${who(ask)}</span></div><div class="gsaskb">${[0,1,2,3,4].map(n=>`<button type="button" class="gspt num" data-act="gsTovPts" data-id="${esc(ask.id)}" data-v="${n}">${n}</button>`).join("")}<button type="button" class="gspt later" data-act="gsTovLater">Later</button></div>${gsTovAsk.auto?`<span class="gsaskbar" style="animation-duration:8000ms;animation-delay:-${Math.min(8000,Date.now()-gsTovAsk.t0)}ms"></span>`:""}</div>`:"";
+function gsOreb(g,s,E){return gsPtsSec(g,s,E,"oreb")}
+function gsPtsSec(g,s,E,sec){const W=GS_PW[sec];const same=gsSame(sec);const t=gsPtsStats(E,sec);const any=gsTovAsk&&E.find(e=>e.id===gsTovAsk.id&&GS_PTS.includes(e.sec));if(gsTovAsk&&!any)gsTovAsk=null;const ask=any&&any.sec===sec?any:null;
+  const big=tm=>{const n=tm==="us"?t.us:t.opp;const l=W.btn(tm);const pts=same?(tm==="us"?t.ptsUs:t.ptsOpp):(tm==="us"?t.ptsOpp:t.ptsUs);
+    return `<div class="gsctr"><button type="button" class="gstov ${tm}" data-act="gsTovAdd" data-sec="${sec}" data-team="${tm}" aria-label="Log ${esc(l)}"><span class="gstovn num">${n}</span><b>${l}</b><span class="small">${same?`<b class="num">${pts}</b> pts off`:`${tm==="us"?"Opp":"Eagles"} scored <b class="num">${pts}</b> off`}</span></button>${gsDec(sec,tm,"",n,gsTeamNm(tm)+" "+W.what)}</div>`};
+  const prompt=ask?`<div class="gsask ${gsTovAsk.fresh?"in":""}" role="group" aria-label="Points off this ${W.what}"><div class="gsaskh">${gsTovAsk.auto&&gsMine(ask)?`<button type="button" class="linkbtn gsundo" data-act="gsTovUndo" data-id="${esc(ask.id)}">Undo</button>`:""}<b>${W.ask}</b><span class="small muted">${W.who(ask.team==="us"?"us":"opp")}</span></div><div class="gsaskb">${[0,1,2,3,4].map(n=>`<button type="button" class="gspt num" data-act="gsTovPts" data-id="${esc(ask.id)}" data-v="${n}">${n}</button>`).join("")}<button type="button" class="gspt later" data-act="gsTovLater">Later</button></div>${gsTovAsk.auto?`<span class="gsaskbar" style="animation-duration:8000ms;animation-delay:-${Math.min(8000,Date.now()-gsTovAsk.t0)}ms"></span>`:""}</div>`:"";
   if(ask)gsTovAsk.fresh=false;
-  const open=t.open.filter(e=>!ask||e.id!==ask.id).sort((a,b)=>(b.ts||0)-(a.ts||0));const nl=e=>gsTeamNm(e.team)+(P?" paint":" TO");
-  return gsBack(P?"Paint Touches":"Turnovers")+`${prompt}<div class="gstovs2">${big("us")}${big("opp")}</div>
+  const open=t.open.filter(e=>!ask||e.id!==ask.id).sort((a,b)=>(b.ts||0)-(a.ts||0));const nl=e=>W.need(e.team==="us"?"us":"opp");
+  return gsBack(W.title)+`${prompt}<div class="gstovs2">${big("us")}${big("opp")}</div>
   ${open.length?`<div class="gsneed"><h3 class="gsh">Needs points (${open.length})</h3><div class="gsneedl">${open.map(e=>gsCan(e)?`<button type="button" class="gsneedi" data-act="gsTovAsk" data-id="${esc(e.id)}">${nl(e)} <span class="muted">· ${esc(gsAgo(e.ts||0))}</span></button>`:`<span class="gsneedi ro">${nl(e)} <span class="muted">· ${esc(e.byName||"Coach")}</span></span>`).join("")}</div></div>`:""}<h3 class="gsh gslogh">Log</h3>`+gsList(E.filter(e=>e.sec===sec))}
 function scoutView(){if(!isCoach())return homeView();const g=gsCur();if(!g)return gsPicker();const s=gsDoc(g);const E=gsEnts(g.key);
   if(SB&&user&&!user.name&&!gsNameAsked)gsAskName();
-  const body=gsView==="fouls"?gsFouls(g,s,E):gsView==="to"?gsTimeouts(g,s,E):gsView==="tov"?gsTov(g,s,E):gsView==="paint"?gsPaint(g,s,E):gsView==="notes"?gsNotes(g,s,E):gsHome(g,s,E);
+  const body=gsView==="fouls"?gsFouls(g,s,E):gsView==="to"?gsTimeouts(g,s,E):gsView==="tov"?gsTov(g,s,E):gsView==="paint"?gsPaint(g,s,E):gsView==="oreb"?gsOreb(g,s,E):gsView==="notes"?gsNotes(g,s,E):gsHome(g,s,E);
   return `<div class="gs">${gsHeadRow(g)}${gsView==="home"?"":`<div class="gspin">${gsNav()}</div>`}<div class="gsbody">${body}</div></div>`}
 let gsNameAsked=false;
 async function gsAskName(){gsNameAsked=true;try{const em=gsMe();const {data}=await SB.from("staff").select("name").eq("email",em);const nm=data&&data[0]&&String(data[0].name||"").trim();if(nm&&user&&em!==String(CONFIG.supabase.coachEmail).toLowerCase()&&!/shared coach/i.test(nm)){user={...user,name:nm.slice(0,40)};requestRender()}}catch(e){}}
@@ -3470,8 +3481,8 @@ function gsEarlier(oid){const N=items("notes").filter(n=>n&&n.opp===oid&&String(
   return `<details class="gsearly"><summary>${CHEV}Earlier notes (${N.length})</summary>${N.map(n=>`<div class="gsoppn"><span>${esc(n.text)}</span><span class="small muted">${esc(n.ts?new Date(n.ts).toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"}):"")}${n.vis==="team"?" · was shared with players":""}</span>${mine(n)?`<button type="button" class="btn icon del" data-act="del" data-k="note" data-id="${esc(n.id)}" aria-label="Delete this note">${TRASH}</button>`:""}</div>`).join("")}</details>`}
 function gsOppPanel(oid){if(!isCoach())return"";const L=gsAll().filter(s=>s.oppId===oid&&!s.exh).sort((a,b)=>String(b.date).localeCompare(String(a.date)));const early=gsEarlier(oid);if(!L.length&&!early)return"";
   let nn=0;const body=L.map(s=>{const E=gsEnts(s.id);const notes=E.filter(gsIsNote).sort((a,b)=>(b.ts||0)-(a.ts||0));nn+=notes.length;const tv=gsTovStats(E);
-    const tf=gsTopFouls(E);const tc=(t,k)=>E.filter(e=>e.sec==="to"&&e.team===t&&gsToKind(e)===k).length;const tt=t=>`${tc(t,"full")} full + ${tc(t,"30")} × 30s`;const pv=gsPtsStats(E,"paint");
-    const sum=[tf?"Fouls "+tf:"",E.some(e=>e.sec==="to")?`Timeouts: Eagles ${tt("us")} · Opp ${tt("opp")}`:"",tv.us||tv.opp?`Turnovers: Eagles ${tv.us} / Opp ${tv.opp} · Points off: Eagles ${tv.ptsUs} / Opp ${tv.ptsOpp}`:"",pv.us||pv.opp?`Paint touches: Eagles ${pv.us} / Opp ${pv.opp} · Points off paint: Eagles ${pv.ptsUs} / Opp ${pv.ptsOpp}`:""].filter(Boolean);
+    const tf=gsTopFouls(E);const tc=(t,k)=>E.filter(e=>e.sec==="to"&&e.team===t&&gsToKind(e)===k).length;const tt=t=>`${tc(t,"full")} full + ${tc(t,"30")} × 30s`;const pv=gsPtsStats(E,"paint"),ov=gsPtsStats(E,"oreb");
+    const sum=[tf?"Fouls "+tf:"",E.some(e=>e.sec==="to")?`Timeouts: Eagles ${tt("us")} · Opp ${tt("opp")}`:"",tv.us||tv.opp?`Turnovers: Eagles ${tv.us} / Opp ${tv.opp} · Points off: Eagles ${tv.ptsUs} / Opp ${tv.ptsOpp}`:"",pv.us||pv.opp?`Paint touches: Eagles ${pv.us} / Opp ${pv.opp} · Points off paint: Eagles ${pv.ptsUs} / Opp ${pv.ptsOpp}`:"",ov.us||ov.opp?`Off. rebounds: Eagles ${ov.us} / Opp ${ov.opp} · 2nd-chance pts: Eagles ${ov.ptsUs} / Opp ${ov.ptsOpp}`:""].filter(Boolean);
     return `<div class="gsopp"><div class="gsopph"><b>${esc(mon(D(s.date))+" "+D(s.date).getDate()+", "+D(s.date).getFullYear())}</b> ${gsLvChip(s.level)}${sum.length?`<span class="small muted gssum">${sum.map(x=>`<span>${esc(x)}</span>`).join("")}</span>`:""}</div>${notes.map(e=>`<div class="gsoppn"><span>${esc(gsTextOf(e))}</span><span class="small muted">${esc(e.byName||"Coach")}</span></div>`).join("")||'<p class="muted small" style="margin:4px 0 0">No notes from this game.</p>'}</div>`}).join("");
   return panel("game-scout",'Game Tracker <span class="chip">Coaches only</span>',(L.length?plural(L.length,"game")+(nn?" · "+plural(nn,"note"):""):"Earlier notes"),body+early,"coachonly")}
 function gsKeypadHTML(){return `<div class="gskp"><div class="gskd num" id="gskd" aria-live="polite">#</div><div class="gskeys">${["1","2","3","4","5","6","7","8","9","bk","0","ok"].map(k=>k==="bk"?`<button type="button" class="gskey" data-act="gsKey" data-k="bk" aria-label="Delete digit">⌫</button>`:k==="ok"?`<button type="button" class="gskey ok" data-act="gsKey" data-k="ok" id="gskok" disabled>Add</button>`:`<button type="button" class="gskey num" data-act="gsKey" data-k="${k}">${k}</button>`).join("")}</div></div>`}
@@ -3488,17 +3499,17 @@ function gsEntOf(id){const g=gsCur();return g?gsEnts(g.key).find(e=>e.id===id):n
 const GS_ACT={
   gsPick(d){LS.set(GS_LAST,d.k);const pg_=gsGameOf(d.k);if(pg_)LS.set(GS_PLV,pg_.level);gsView="home";gsEdit=false;render();window.scrollTo(0,0)},
   gsSwitch(){LS.set(GS_LAST,null);gsView="home";render();window.scrollTo(0,0)},
-  gsGo(d){gsView=["fouls","to","tov","paint","notes"].includes(d.v)?d.v:"home";gsEdit=false;render();window.scrollTo(0,0)},
-  gsTovAdd(d){const g=gsCur();if(!g)return;const team=d.team==="us"?"us":"opp";const sec=d.sec==="paint"?"paint":"tov";const id=gsAdd(g,{sec,team,pts:null},null);gsTovOpen(id,true)},
-  gsTovUndo(d){const e=gsEntOf(d.id);clearTimeout(gsTovTimer);gsTovAsk=null;if(e&&gsMine(e))gsDrop("gscout_e",e.id);else render();toast((e&&e.sec==="paint"?"Paint touch":"Turnover")+" removed")},
+  gsGo(d){gsView=["fouls","to","tov","paint","oreb","notes"].includes(d.v)?d.v:"home";gsEdit=false;render();window.scrollTo(0,0)},
+  gsTovAdd(d){const g=gsCur();if(!g)return;const team=d.team==="us"?"us":"opp";const sec=GS_PTS.includes(d.sec)?d.sec:"tov";const id=gsAdd(g,{sec,team,pts:null},null);gsTovOpen(id,true)},
+  gsTovUndo(d){const e=gsEntOf(d.id);clearTimeout(gsTovTimer);gsTovAsk=null;if(e&&gsMine(e))gsDrop("gscout_e",e.id);else render();const w=GS_PW[e&&GS_PW[e.sec]?e.sec:"tov"].what;toast(w[0].toUpperCase()+w.slice(1)+" removed")},
   /* "−" on a counter: this coach's own latest entry for that team (and timeout type), with Undo */
-  gsMinus(d){const g=gsCur();if(!g)return;const sec=["tov","paint","to"].includes(d.sec)?d.sec:null;if(!sec)return;const team=d.team==="us"?"us":"opp";const kind=d.kind==="30"?"30":"full";
+  gsMinus(d){const g=gsCur();if(!g)return;const sec=[...GS_PTS,"to"].includes(d.sec)?d.sec:null;if(!sec)return;const team=d.team==="us"?"us":"opp";const kind=d.kind==="30"?"30":"full";
     const E=gsEnts(g.key);const L=E.filter(e=>e.sec===sec&&e.team===team&&(sec!=="to"||gsToKind(e)===kind));if(!L.length)return;
     const t=L.find(e=>!e.legacy&&gsMine(e));if(!t)return toast("Only "+(L[0].byName||"that coach")+" can change theirs",true);
     if(gsTovAsk&&gsTovAsk.id===t.id){clearTimeout(gsTovTimer);gsTovAsk=null}
     const nm=gsTeamNm(team);let msg;
     if(sec==="to"){const r=gsToLeft(gsDoc(g),E.filter(e=>e.id!==t.id),team,kind);msg=`${nm} ${kind==="30"?"30-second":"full"} timeout removed: ${r.left} of ${r.tot} left`}
-    else msg=`${nm} ${sec==="paint"?"paint touch":"turnover"} removed · now ${L.length-1}`;
+    else msg=`${nm} ${GS_PW[sec].what} removed · now ${L.length-1}`;
     gsDelEnt(g,t,msg)},
   gsTovAsk(d){gsTovOpen(d.id,false)},
   gsTovLater(){clearTimeout(gsTovTimer);gsTovAsk=null;render()},
@@ -3532,7 +3543,7 @@ const GS_ACT={
     const foul=e.sec==="foul";const del=()=>{const x=gsEntOf(e.id);if(x)gsDelEnt(g,x,gsLabelOf(x)+" deleted")};
     const TEAM=[["us","Eagles"],["opp","Opponent"]],PTS=[["","Not set"],["0","0"],["1","1"],["2","2"],["3","3"],["4","4"]];
     const upd=f=>{const raw={...store.gscout_e[e.id]};f(raw);gsPut("gscout_e",e.id,raw)};
-    if(e.sec==="tov"||e.sec==="paint"){const P=e.sec==="paint";return openSheet({title:P?"Edit paint touch":"Edit turnover",fields:[{key:"team",label:P?"Whose paint touch":"Who turned it over",type:"seg",options:TEAM,req:true},{key:"pts",label:P?"Points off it (scored by the same team)":"Points off it (scored by the other team)",type:"seg",options:PTS}],value:{team:e.team==="us"?"us":"opp",pts:e.pts==null?"":String(e.pts)},saved:"Saved",del,
+    if(GS_PTS.includes(e.sec)){const W=GS_PW[e.sec];return openSheet({title:W.edit,fields:[{key:"team",label:W.team,type:"seg",options:TEAM,req:true},{key:"pts",label:W.pts,type:"seg",options:PTS}],value:{team:e.team==="us"?"us":"opp",pts:e.pts==null?"":String(e.pts)},saved:"Saved",del,
       onSave:async v=>upd(raw=>{raw.team=v.team==="us"?"us":"opp";raw.pts=v.pts===""||v.pts==null?null:Math.max(0,Math.min(4,+v.pts))})})}
     if(e.sec==="to"){const c=gsToConf(gsDoc(g));return openSheet({title:"Edit timeout",fields:[{key:"team",label:"Whose timeout",type:"seg",options:TEAM,req:true},{key:"kind",label:"Type",type:"seg",options:[["full","Full"],["30","30-second"]],req:true},...(c.reset?[{key:"half",label:"Half",type:"seg",options:[["1","1st half"],["2","2nd half"]],req:true}]:[])],
       value:{team:e.team==="us"?"us":"opp",kind:gsToKind(e),half:String(gsHalfOf(e))},saved:"Saved",del,
