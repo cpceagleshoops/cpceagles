@@ -901,6 +901,54 @@ button.gset:active{opacity:.7}
   .tl-lab::after{inset:-14px -8px -10px}
   .rail{gap:10px}.rail .nav{gap:0}.rail .me .row{flex-wrap:nowrap}.rail .me .btn.sm{padding:8px 10px}
 }
+
+/* ===== Sidebar: collapsible icon rail (QoL pass, 2026-12) ===== */
+.railtop{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.railtg{flex:none;width:36px;height:36px;display:grid;place-items:center;border-radius:10px;border:none;background:transparent;color:var(--muted);cursor:pointer;transition:background-color .15s,color .15s,transform .16s cubic-bezier(.2,.8,.2,1)}
+.railtg:hover{background:rgba(255,255,255,.06);color:#fff}.railtg:active{transform:scale(.92)}
+.me .btn .ic{display:none}.brand .t1{white-space:nowrap}.railtop .brand{min-width:0}
+.shell{transition:grid-template-columns .28s cubic-bezier(.32,.72,0,1)}
+@media (pointer:coarse){.railtg{width:44px;height:44px}}
+@media (min-width:821px){
+  html.rail-slim .shell{grid-template-columns:76px 1fr}
+  html.rail-slim .rail{padding:calc(12px + var(--safe-t)) 10px 12px;align-items:stretch;gap:8px}
+  html.rail-slim .rail .nl{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  html.rail-slim .railtop{flex-direction:column;gap:2px}
+  html.rail-slim .brand{padding:2px 0;justify-content:center}
+  html.rail-slim .railtg{width:44px;height:44px;margin:0 auto}
+  html.rail-slim .nav a{justify-content:center;padding:0;min-height:44px;border-radius:12px}
+  html.rail-slim .nav a .ic{width:22px;height:22px}
+  html.rail-slim .nav a.on{box-shadow:none}
+  html.rail-slim .me{padding:10px 0 0;align-items:center}
+  html.rail-slim .me .sync{justify-content:center;font-size:0;gap:0}
+  html.rail-slim .me .sync .dot{width:9px;height:9px}
+  html.rail-slim .me .row{flex-direction:column;gap:6px}
+  html.rail-slim .me .btn{width:44px;height:44px;min-width:44px;padding:0}
+  html.rail-slim .me .btn .ic{display:block;width:18px;height:18px;color:currentColor}
+  /* With the slim rail, a 1024 iPad has the width of a 1180 one: side-by-side layouts turn on */
+  html.rail-slim .calmo{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:14px;align-items:start}
+  html.rail-slim .calmo .mm{margin:0}
+  html.rail-slim .calmo .mm-side{position:sticky;top:16px;max-height:calc(100vh - 32px);overflow:auto}
+  html.rail-slim .stage{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}
+  html.rail-slim .stage.wide{grid-template-columns:1fr}
+}
+@media (min-width:821px) and (max-width:1079px){
+  html.rail-slim .schsplit{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);align-items:start}
+  html.rail-slim .schsplit .schmain{order:1}
+  html.rail-slim .schsplit .schside{order:2;position:sticky;top:16px;max-height:calc(100vh - 32px);overflow:auto}
+}
+@media (prefers-reduced-motion:reduce){.shell{transition:none}}
+
+/* Keys to the game: numbered like a coach's whiteboard — gold display numerals, readable sentence text */
+.keys ol{list-style:none;counter-reset:key;padding-left:0;gap:0}
+.keys ol li{counter-increment:key;display:grid;grid-template-columns:34px 1fr;align-items:baseline;gap:4px;padding:10px 0;border-top:1px solid rgba(194,176,138,.16);font-weight:600;line-height:1.4;letter-spacing:-.005em;text-wrap:pretty}
+.keys ol li:first-child{border-top:none;padding-top:2px}.keys ol li:last-child{padding-bottom:0}
+.keys ol li::before{content:counter(key);font-family:var(--display);font-weight:700;font-size:26px;line-height:1;color:var(--gold-2);font-variant-numeric:tabular-nums}
+.keysec ol li{font-size:17px}
+@media print{.keys ol li::before{color:#6b5428}}
+.keyshd{align-items:center}.keyshd .keyspen{width:44px;height:44px;margin:-8px -6px -8px 0;flex:none}
+/* Empty states read as quiet notes, not errors */
+.empty{border-style:dashed;border-color:rgba(154,172,193,.28);background:rgba(255,255,255,.015);font-size:14px}
 </style>
 </head>
 <body>
@@ -1738,7 +1786,10 @@ const abtn=(act,attrs="",label="Add")=>isCoach()?`<button class="btn sm edit" da
 /* ================= Shell ================= */
 function whoLabel(){if(SB&&user&&user.role==="admin")return["Admin","Signed in with your admin account"];if(SB&&isCoach())return["Coach",user.email===CONFIG.supabase.coachEmail?"Signed in with the shared coach login":"Signed in with your coach account"];return isCoach()?["Coach","Signed in with the coach login"]:["Team","Signed in with the team login"]}
 const pwBtnLabel=()=>SB?"My password":"Passwords";
-function render(){
+const RAIL_KEY="cpc_rail";
+function railSlim(){const v=LS.get(RAIL_KEY);if(v==="slim")return true;if(v==="full")return false;return matchMedia("(pointer:coarse)").matches&&innerWidth>=1024&&innerWidth<1280}
+window.addEventListener("resize",()=>{clearTimeout(railSlim._t);railSlim._t=setTimeout(()=>{if(!user)return;const v=railSlim();if(document.documentElement.classList.contains("rail-slim")!==v)requestRender()},150)});
+function render(){document.documentElement.classList.toggle("rail-slim",railSlim());
   refreshToday();pendingRender=false;const app=$("#app");const ae_=document.activeElement;const keepTa=ae_&&ae_.id==="gstext"?{id:ae_.id,s:ae_.selectionStart,e:ae_.selectionEnd}:null;
   const msgScreen=(msg,btns)=>`<div class="login"><div class="loginbox" style="text-align:center">${MARK(84)}<p class="lead" style="margin-top:16px" role="status">${msg}</p>${btns?`<div class="row" style="justify-content:center;gap:10px;margin-top:16px">${btns}</div>`:""}</div></div>`;
   if(SB_FATAL){app.innerHTML=msgScreen("Couldn't load the team site. Check your connection and refresh.",`<button class="btn gold" data-act="sbReload">Refresh</button>`);return}
@@ -1752,9 +1803,9 @@ function render(){
   const on=k=>r===k||(k==="scouting"&&r.startsWith("opp-"))||(k==="roster"&&r.startsWith("player-"))||(k==="schedule"&&(r.startsWith("game-")||r.startsWith("schedule/")))||(k==="calendar"&&r.startsWith("calendar/"));
   const moreOn=!TABS.some(on);
   app.innerHTML=`  <header class="topbar">${MARK(26)}<span class="t1">THE NEST</span><span class="sp"></span><span class="sync small"></span></header>
-  <div class="shell"><aside class="rail"><a class="brand" href="#home">${MARK()}<div><div class="t1">THE NEST</div></div></a>
-  <nav class="nav" aria-label="Main">${ROUTES[user.role].map(k=>`<a href="#${k}" class="${on(k)?"on":""}" ${on(k)?'aria-current="page"':""}>${ico(k)}${LABEL[k]}</a>`).join("")}</nav>
-  <div class="me"><div><div class="who">${esc(nm)}</div><div class="role">${esc(rl)}</div></div><div class="sync"></div><div class="row">${isCoach()?`<button class="btn sm" data-act="logins">${pwBtnLabel()}</button>`:""}<button class="btn sm" data-act="signout">Sign out</button></div></div></aside>
+  <div class="shell"><aside class="rail" aria-label="Sidebar"><div class="railtop"><a class="brand" href="#home" aria-label="The Nest home">${MARK()}<div class="nl"><div class="t1">THE NEST</div></div></a><button type="button" class="railtg" data-act="railToggle" aria-expanded="${!railSlim()}" aria-label="${railSlim()?"Expand sidebar":"Collapse sidebar"}" title="${railSlim()?"Expand sidebar":"Collapse sidebar"}"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/>${railSlim()?'<path d="M13 10l2 2-2 2"/>':'<path d="M16 10l-2 2 2 2"/>'}</svg></button></div>
+  <nav class="nav" aria-label="Main">${ROUTES[user.role].map(k=>`<a href="#${k}" class="${on(k)?"on":""}" ${on(k)?'aria-current="page"':""} ${railSlim()?`title="${esc(LABEL[k])}"`:""}>${ico(k)}<span class="nl">${LABEL[k]}</span></a>`).join("")}</nav>
+  <div class="me"><div class="nl"><div class="who">${esc(nm)}</div><div class="role">${esc(rl)}</div></div><div class="sync"></div><div class="row">${isCoach()?`<button class="btn sm mepw" data-act="logins" ${railSlim()?`title="${esc(pwBtnLabel())}"`:""}><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span class="nl">${pwBtnLabel()}</span></button>`:""}<button class="btn sm meso" data-act="signout" ${railSlim()?'title="Sign out"':""}><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M10 16l-4-4 4-4M6 12h10"/></svg><span class="nl">Sign out</span></button></div></div></aside>
   <main id="main" class="${fresh?"fade":""}">${tipFor(r)}${view(r)}</main></div>
   <nav class="tabbar" aria-label="Main">${TABS.map(k=>`<a href="#${k}" class="${on(k)?"on":""}" ${on(k)?'aria-current="page"':""}>${ico(k)}${LABEL[k]}</a>`).join("")}<button class="${moreOn?"on":""}" data-act="more">${ico("more")}More</button></nav>`;
   paintSync();
@@ -2501,7 +2552,7 @@ function oppView(id){
   const coach=isCoach();const next=nextFor(id);const stand=get("stand",id);const c=o.coach||{};
   const clips=items("clips").filter(x=>x.opp===id);const keys=o.keys||[];const opl=o.players||[];
   const T=(...b)=>coach?`<div class="ptools">${b.join("")}</div>`:"";
-  const keysBody=T(ebtn("editKeys",`data-id="${esc(id)}"`,"Edit keys"))+(keys.length?`<ol>${keys.map(k=>`<li>${esc(k)}</li>`).join("")}</ol>`:`<p class="muted" style="margin:0">No keys yet.</p>`);
+  const keysBody=(keys.length?`<ol>${keys.map(k=>`<li>${esc(k)}</li>`).join("")}</ol>`:`<p class="muted" style="margin:0">No keys yet.</p>`);
   const coachBody=T(ebtn("editOppCoach",`data-id="${esc(id)}"`))+`<div style="margin-bottom:10px"><div class="pname">${c.name?esc(c.name):'<span class="muted">Head coach name not entered</span>'}</div><div class="pline">${c.tenure?esc(c.tenure):"Tenure –"} · ${c.record?esc(c.record):"Record –"}</div></div>
     <dl class="scheme"><dt>Offense</dt><dd>${esc(c.offense||"–")}</dd><dt>Defense</dt><dd>${esc(c.defense||"–")}</dd><dt>Press</dt><dd>${esc(c.press||"–")}</dd><dt>Sets</dt><dd>${esc(c.sets||"–")}</dd></dl>`;
   const playersBody=T(abtn("addOppPlayer",`data-id="${esc(id)}"`,"Add player"))+(opl.length?`<div class="grid g2">${opl.map((pl,i)=>`<div class="oplayer"><div class="spread"><div class="top">${pl.no!=null&&String(pl.no).trim()!==""?`<span class="jersey">#${esc(pl.no)}</span>`:`<span class="jersey" aria-hidden="true">–</span>`}<div><div class="pname">${esc(pl.name)}</div><div class="pline">${parts(pl.pos,pl.yr,pl.ht)}</div></div></div>${ebtn("editOppPlayer",`data-id="${esc(id)}" data-idx="${i}"`)}</div>
@@ -2512,7 +2563,7 @@ function oppView(id){
   const meetRow=l=>`<div class="meet"><div class="spread"><span class="row" style="gap:8px"><span class="chip ${l.res==="W"?"good":"bad"}">${esc(l.res)}</span><b class="num">${N(l.us)}–${N(l.them)}</b><span class="small muted">${mon(D(l.date))} ${D(l.date).getDate()}, ${D(l.date).getFullYear()}${l.site?" · "+SITE_L[l.site]:""}</span></span><span class="row">${l.src?`<span class="chip good verified">${esc(l.src)}</span>`:""}${coach?`<button class="btn icon edit" data-act="editMeet" data-id="${esc(id)}" data-idx="${l.i}" aria-label="Edit meeting">${PEN}</button>`:""}</span></div>${l.note?`<p class="small muted" style="margin:4px 0 0">${esc(l.note)}</p>`:""}</div>`;
   const lmet=lastMet(o);const lastBody=T(abtn("addMeet",`data-id="${esc(id)}"`,"Add meeting"))+(lmet?`<p class="small lastmet"><span class="chip ${lmet.res==="W"?"good":"bad"} num">Last met: ${lmet.res} ${lmet.us}–${lmet.them}</span> <span class="muted">${esc(lmet.when)}</span></p>`:"")+(pm.length?pastSeasons().map(ps=>{const rows=pm.filter(l=>seasonOf(l.date)===ps.label);if(!rows.length)return"";const w=rows.filter(l=>l.res==="W").length;return `<div class="meetseason"><div class="tplgroup">${esc(ps.label)} · <span class="num">${w}–${rows.length-w}</span></div>${rows.map(meetRow).join("")}</div>`}).join(""):'<p class="muted" style="margin:0">No meetings in the last two seasons.</p>');
   return `<a class="backlink" href="#scouting">‹ Scouting</a><div class="head"><div><div class="eyebrow">${o.league?"League":"Non-league"}${o.city?" · "+esc(o.city):""}${stand?` · ${N(stand.lw)}–${N(stand.ll)}`:""}</div><h1>${esc(o.name)}</h1>${(()=>{const l=osLast(o);return l?`<p class="small muted oslast">${esc(l)}</p>`:""})()}<p class="small muted nextline">${next?`Next: ${longDate(next.d)}${next.time?" · "+esc(fmtTime(next.time)):""}, ${({home:"home",away:"away",neutral:"neutral site"})[siteOf(next)]}${coach?`<button class="btn icon edit" data-act="editGame" data-id="${esc(next.id)}" aria-label="Edit next game">${PEN}</button>`:""}`:"No games scheduled"}</p></div><div class="row">${(()=>{const pr=`<button class="btn sm" data-act="printReport" data-id="${esc(id)}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6M6 18H4v-6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v6h-2"/><rect x="6" y="14" width="12" height="7"/></svg>Print report</button>`;return isCoach()?ebtn("editOpp",`data-id="${esc(id)}"`,"Edit team")+hmenu([pr,`<button class="btn sm del" data-act="del" data-k="opp" data-id="${esc(id)}">${TRASH}Delete team</button>`]):pr})()}</div></div>
-  <section class="panel keys keysec" data-panel="keys" aria-labelledby="keys-h"><div class="keyshd"><h2 id="keys-h">Keys to the game</h2><span class="sum">${keys.length?plural(keys.length,"key"):""}</span></div><div class="pbody">${keysBody}</div></section>
+  <section class="panel keys keysec" data-panel="keys" aria-labelledby="keys-h"><div class="keyshd"><h2 id="keys-h">Keys to the game</h2><span class="sum">${keys.length?plural(keys.length,"key"):""}</span>${coach?`<button class="btn icon edit keyspen" data-act="editKeys" data-id="${esc(id)}" aria-label="Edit keys" title="Edit keys">${PEN}</button>`:""}</div><div class="pbody">${keysBody}</div></section>
   ${panel("film","Film",plural(clips.length,"clip"),filmBody)}
   ${panel("players-know","Players to know",opl.length?plural(opl.length,"player"):"",playersBody)}
   ${panel("their-coach","Their coach & schemes","Offense, defense, press, sets",coachBody)}
@@ -3517,6 +3568,7 @@ const ACT={...GS_ACT,
   sbRetry(){if(SB&&user)sbLoad()},
   sbReload(){location.reload()},
   async signout(){openSet.delete("past-games");stopPlayback();ed=null;pbSide=null;curPlay=null;closeSheet(true);if(SB){try{await SB.auth.signOut({scope:"local"})}catch(e){}sbClear()}user=null;LS.set(CONFIG.sessionKey,null);history.replaceState(null,"","#");render();toast("Signed out")},
+  railToggle(){LS.set(RAIL_KEY,railSlim()?"full":"slim");render();const t=$(".railtg");t&&t.focus()},
   more(){const items_=ROUTES[user.role].filter(k=>!TABS.includes(k));lastFocus=document.activeElement;history.pushState({sheet:1},"",location.href);document.addEventListener("keydown",escClose);$("#sheetroot").innerHTML=`<div class="sheet-back" data-act="closeSheet"></div><div class="sheet" role="dialog" aria-modal="true" aria-label="More"><div class="sheet-head"><h2>More</h2><button class="btn icon" data-act="closeSheet" aria-label="Close"><svg width="14" height="14" viewBox="0 0 14 14"><path d="M3 3l8 8M11 3l-8 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button></div><div class="sheet-body"><nav class="nav">${items_.map(k=>{const cur=route()===k||route().split("/")[0]===k||(k==="scouting"&&route().startsWith("opp-"))||(k==="roster"&&route().startsWith("player-"))||(k==="schedule"&&route().startsWith("game-"));return `<a href="#${k}" data-act="moreGo" data-k="${k}" class="${cur?"on":""}" ${cur?'aria-current="page"':""}>${ico(k)}${LABEL[k]}</a>`}).join("")}</nav><div class="me" style="margin-top:14px"><div><div class="who">${esc(whoLabel()[0])}</div><div class="role">${esc(whoLabel()[1])}</div></div><div class="sync"></div><div class="row">${isCoach()?`<button class="btn" data-act="logins">${pwBtnLabel()}</button>`:""}<button class="btn" data-act="signout">Sign out</button></div></div></div></div>`;paintSync()},
   logins(){if(!isCoach())return;
     if(SB)return openSheet({title:"My password",intro:"Change the password you use to sign in."+(user.email===CONFIG.supabase.coachEmail?" This is the shared coach login, so anyone still using it will need the new one.":"")+(isAdmin()?"<br>To change the team password, go to Staff &amp; changes → Team login.":""),fields:[{key:"cur",label:"Current password",type:"password",req:true},{key:"c1",label:"New password",type:"password",req:true,hint:`At least ${COACH_MIN} characters`},{key:"c2",label:"New password again",type:"password",req:true}],value:{},saved:"Password updated",
