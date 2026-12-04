@@ -285,7 +285,7 @@ input:disabled{opacity:.45}
 /* Playbook */
 .pbwrap{display:grid;grid-template-columns:220px minmax(0,1fr);gap:14px;align-items:start}
 .plist{padding:10px}
-.plist .cat{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);padding:10px 8px 4px}
+.plist .cat{font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--gold);padding:14px 8px 5px}.plist .cat:first-child{padding-top:8px}
 .plist button{display:flex;justify-content:space-between;align-items:center;width:100%;text-align:left;border:none;background:transparent;padding:9px 10px;border-radius:9px;cursor:pointer;font-weight:600;font-size:13.5px;gap:8px}
 .plist button:hover{background:var(--surface-2)}
 .plist button.on{background:var(--gold-bg);color:var(--accent-text)}
@@ -587,7 +587,7 @@ input[type=search]{padding-left:32px;background:var(--bg) url("data:image/svg+xm
 .pksearch{display:block;position:sticky;top:-16px;z-index:1;background:var(--surface);padding:0 0 10px}.pksearch input{width:100%}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .pkgrp+.pkgrp{margin-top:14px}
-.pkh{font-family:var(--body);font-size:12px;font-weight:700;letter-spacing:.02em;color:var(--muted);margin:0 0 6px 14px;text-transform:none}
+.pkh{font-family:var(--body);font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--gold);margin:0 0 6px 14px}
 .pkinset{background:var(--surface-2);border:1px solid var(--line);border-radius:12px;overflow:hidden}
 .pkrow{display:flex;align-items:center;gap:10px;width:100%;min-height:48px;padding:10px 14px;border:none;border-top:1px solid var(--line);background:transparent;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
 .pkrow:first-child{border-top:none}.pkrow:active{background:var(--surface-3)}.pkrow[hidden],.pkgrp[hidden]{display:none}
@@ -2762,7 +2762,7 @@ const plays=()=>items("plays");
    filters them); an edited override of a hidden built-in is saved with draft:true so its contents stay out of players' reach.
    Older saves marked a hidden built-in's override with hide:true; that still counts as hidden. */
 const SIDE_L={offense:"Offense",defense:"Defense"};
-const CATS={offense:["Half Court: Man","Half Court: Zone","Transition","Press break","Out of bounds (BLOB)","Out of bounds (SLOB)","Special situations"],defense:["Man-to-man","Zone","Press","Special situations"]};
+const CATS={offense:["Half Court: Man","Half Court: Zone","Press break","Out of bounds (SLOB)","Special situations","Transition","Out of bounds (BLOB)"],defense:["Man-to-man","Zone","Press","Special situations"]};
 const sideOf=p=>p&&(p.side==="defense"||(!p.side&&p.cat==="Defense"))?"defense":"offense";
 const isDefP=p=>sideOf(p)==="defense";
 const hiddenBasics=()=>{const d=store.playsets&&store.playsets.hidden;return new Set(d&&Array.isArray(d.ids)?d.ids.map(String):[])};
