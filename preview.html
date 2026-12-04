@@ -202,6 +202,7 @@ a.pcard:hover{transform:translateY(-2px);border-color:var(--gold)}
 .note .by b{color:var(--ink)}
 .note .by .btn{margin-left:auto}
 .note p{margin:0;white-space:pre-wrap}
+.clip.re{grid-template-columns:auto auto 1fr auto auto}.cliphandle{width:32px;height:44px;margin:-4px -6px -4px -8px;display:grid;place-items:center;border:0;background:none;color:var(--muted);cursor:grab;touch-action:none;border-radius:8px}.cliphandle:active{cursor:grabbing}.cliphandle:focus-visible{outline:2px solid var(--gold);outline-offset:-2px}.sorting .clip{transition:transform .18s cubic-bezier(.2,.8,.2,1)}.sorting .clip.dragging{transition:none;position:relative;z-index:2;background:var(--surface-2);box-shadow:0 8px 24px rgba(0,0,0,.35);border-radius:10px}.sorting{user-select:none;-webkit-user-select:none}
 .clip{display:grid;grid-template-columns:auto 1fr auto auto;gap:12px;align-items:center;padding:9px 0;border-top:1px solid var(--line)}
 .clip:first-child{border-top:none;padding-top:0}
 .cliplab{color:inherit;text-decoration:none}.cliplab:hover b{text-decoration:underline}a.playic{text-decoration:none}a.playic:active{transform:scale(.94)}.playic{width:44px;height:44px;border-radius:50%;background:var(--navy);color:var(--gold-2);display:grid;place-items:center;flex:none;border:1px solid rgba(194,176,138,.3)}
@@ -1688,8 +1689,8 @@ async function initDb(){
 }
 function paintSync(){$$(".sync").forEach(el=>{const map={local:["","Saved on this device"],connecting:["","Connecting…"],slow:["","Shared data can't be reached yet"],live:["live",SB?"Live<span class=\"synx\"> · shared with the team</span>":"Live<span class=\"synx\"> · shared with staff</span>"],sbfail:["","Can't reach the team database"],reconnecting:["","Reconnecting…"]};let [c,t]=map[syncState]||["",""];
   if(SB&&user&&!navigator.onLine){let n=0;try{n=isCoach()?gsQL().length:0}catch(e){}c="off";t="Offline"+(n?`<span class="synx"> · ${n} unsynced</span>`:"")}el.innerHTML=`<span class="dot ${c}"></span>${t}`})}
-function requestRender(){if($("#sheetroot").firstChild||ed||pb.playing||drag){pendingRender=true;return}const a=document.activeElement;if(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)&&a.closest("main")){pendingRender=true;return}render()}
-function flushRender(){if(pendingRender&&!$("#sheetroot").firstChild&&!ed&&!pb.playing&&!drag){pendingRender=false;render()}}
+function requestRender(){if($("#sheetroot").firstChild||ed||pb.playing||drag||clipDrag){pendingRender=true;return}const a=document.activeElement;if(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)&&a.closest("main")){pendingRender=true;return}render()}
+function flushRender(){if(pendingRender&&!$("#sheetroot").firstChild&&!ed&&!pb.playing&&!drag&&!clipDrag){pendingRender=false;render()}}
 document.addEventListener("focusout",()=>setTimeout(flushRender,60));
 
 /* ================= Accessors ================= */
@@ -2548,6 +2549,30 @@ async function rptSave(id,html,name,edited){if(!isCoach())return;const doc={html
   const {error}=await SB.from("docs").upsert({coll:"reports",id,data:doc,updated_at:new Date().toISOString()});if(error){toast("Couldn't save the report: "+error.message,true);return}
   rptCache[id]=doc;if(rptIds)rptIds.add(id);toast(edited?"Report updated":"Report saved");render()}
 
+/* ===== Film clip order: coaches drag the grip (or use arrow keys) to reorder; order saved as clip.ord ===== */
+let clipDrag=null;
+function clipsFor(opp){return items("clips").filter(x=>x.opp===opp).map((c,i)=>[c,i]).sort((a,b)=>((a[0].ord??1e9)-(b[0].ord??1e9))||(a[1]-b[1])).map(x=>x[0])}
+async function clipSaveOrder(list){const ids=[...list.querySelectorAll(".clip[data-id]")].map(r=>r.dataset.id);const cur=new Map(items("clips").map(c=>[c.id,c]));
+  const todo=ids.map((id,i)=>[id,i]).filter(([id,i])=>cur.get(id)&&cur.get(id).ord!==i);
+  try{await Promise.all(todo.map(([id,i])=>{const c={...cur.get(id)};c.ord=i;return saveDoc("clips",id,c)}));if(todo.length)toast("Film order saved")}catch(e){toast("Couldn't save the new order",true)}
+  clipDrag=null;flushRender();render()}
+document.addEventListener("pointerdown",e=>{const h=e.target.closest&&e.target.closest(".cliphandle");if(!h||e.button>0||!isCoach())return;e.preventDefault();
+  const row=h.closest(".clip"),list=row.parentElement,rows=[...list.querySelectorAll(".clip")];if(rows.length<2)return;
+  const rects=rows.map(r=>r.getBoundingClientRect()),from=rows.indexOf(row),hgt=rects[from].height;
+  clipDrag={row,list,rows,rects,from,to:from,y0:e.clientY,sy:scrollY,id:e.pointerId};try{h.setPointerCapture(e.pointerId)}catch(_){}
+  row.classList.add("dragging");list.classList.add("sorting");navigator.vibrate&&navigator.vibrate(8);
+  const move=ev=>{const d=clipDrag;if(!d||ev.pointerId!==d.id)return;const dy=ev.clientY-d.y0+(scrollY-d.sy);row.style.transform=`translateY(${dy}px)`;
+    const mid=rects[from].top+hgt/2+dy;let to=0;rects.forEach((r,i)=>{if(i!==from&&mid>r.top+r.height/2)to++});to=Math.max(0,Math.min(rows.length-1,to));d.to=to;
+    rows.forEach((r,i)=>{if(i===from)return;let sh=0;if(from<to&&i>from&&i<=to)sh=-hgt;else if(from>to&&i<from&&i>=to)sh=hgt;r.style.transform=sh?`translateY(${sh}px)`:""});
+    if(ev.clientY<70)scrollBy(0,-10);else if(ev.clientY>innerHeight-90)scrollBy(0,10)};
+  const end=ev=>{const d=clipDrag;if(!d||ev.pointerId!==d.id)return;h.removeEventListener("pointermove",move);h.removeEventListener("pointerup",end);h.removeEventListener("pointercancel",end);
+    rows.forEach(r=>{r.style.transform="";r.classList.remove("dragging")});list.classList.remove("sorting");
+    if(d.to!==d.from){const ref=d.to>d.from?rows[d.to].nextSibling:rows[d.to];list.insertBefore(row,ref);clipSaveOrder(list)}else{clipDrag=null;flushRender()}};
+  h.addEventListener("pointermove",move);h.addEventListener("pointerup",end);h.addEventListener("pointercancel",end)});
+document.addEventListener("keydown",e=>{const h=e.target.closest&&e.target.closest(".cliphandle");if(!h||!isCoach()||(e.key!=="ArrowUp"&&e.key!=="ArrowDown"))return;e.preventDefault();
+  const row=h.closest(".clip"),list=row.parentElement;const sib=e.key==="ArrowUp"?row.previousElementSibling:row.nextElementSibling;if(!sib)return;
+  if(e.key==="ArrowUp")list.insertBefore(row,sib);else list.insertBefore(sib,row);h.focus();clipDrag={kb:true};clipSaveOrder(list).then(()=>{const b=$(`.clip[data-id="${CSS.escape(row.dataset.id)}"] .cliphandle`);b&&b.focus()})});
+
 /* ================= Stats ================= */
 let statSort={k:"ppg",d:-1},statTab="players",importMsg="";
 function statsView(){
@@ -2621,14 +2646,14 @@ function oppCard({o,next}){{const st=o.status==="ready"?'<span class="chip good"
 function oppView(id){
   const o=get("opps",id);if(!o)return notFound("Opponent not found","That team isn't in Scouting.","#scouting","Scouting");
   const coach=isCoach();const next=nextFor(id);const stand=get("stand",id);const c=o.coach||{};
-  const clips=items("clips").filter(x=>x.opp===id);const keys=o.keys||[];const opl=o.players||[];
+  const clips=clipsFor(id);const keys=o.keys||[];const opl=o.players||[];
   const T=(...b)=>coach?`<div class="ptools">${b.join("")}</div>`:"";
   const keysBody=(keys.length?`<ol>${keys.map(k=>`<li>${esc(k)}</li>`).join("")}</ol>`:`<p class="muted" style="margin:0">No keys yet.</p>`);
   const coachBody=T(ebtn("editOppCoach",`data-id="${esc(id)}"`))+`<div style="margin-bottom:10px"><div class="pname">${c.name?esc(c.name):'<span class="muted">Head coach name not entered</span>'}</div><div class="pline">${c.tenure?esc(c.tenure):"Tenure –"} · ${c.record?esc(c.record):"Record –"}</div></div>
     <dl class="scheme"><dt>Offense</dt><dd>${esc(c.offense||"–")}</dd><dt>Defense</dt><dd>${esc(c.defense||"–")}</dd><dt>Press</dt><dd>${esc(c.press||"–")}</dd><dt>Sets</dt><dd>${esc(c.sets||"–")}</dd></dl>`;
   const playersBody=T(abtn("addOppPlayer",`data-id="${esc(id)}"`,"Add player"))+(opl.length?`<div class="grid g2">${opl.map((pl,i)=>`<div class="oplayer"><div class="spread"><div class="top">${pl.no!=null&&String(pl.no).trim()!==""?`<span class="jersey">#${esc(pl.no)}</span>`:`<span class="jersey" aria-hidden="true">–</span>`}<div><div class="pname">${esc(pl.name)}</div><div class="pline">${parts(pl.pos,pl.yr,pl.ht)}</div></div></div>${ebtn("editOppPlayer",`data-id="${esc(id)}" data-idx="${i}"`)}</div>
     ${+pl.ppg||+pl.rpg||+pl.apg?`<div class="statline"><span><b class="num">${fmt1(pl.ppg)}</b>PPG</span><span><b class="num">${fmt1(pl.rpg)}</b>RPG</span><span><b class="num">${fmt1(pl.apg)}</b>APG</span></div>`:""}${(pl.tend||[]).length?`<ul class="tend">${pl.tend.map(t=>`<li>${esc(t)}</li>`).join("")}</ul>`:""}${pl.info?`<p class="small muted" style="margin:6px 0 0">${esc(pl.info)}</p>`:""}</div>`).join("")}</div>`:'<p class="muted" style="margin:0">No players scouted yet.</p>');
-  const filmBody=T(abtn("addClip",`data-opp="${esc(id)}"`,"Add clip"))+(clips.length?clips.map(cl=>{const u=cl.url&&/^https?:\/\//i.test(cl.url)?cl.url:NFHS_SCHOOL;const lab=esc(cl.label)+(cl.t?" at "+esc(cl.t):"");return `<div class="clip"><a class="playic" href="${esc(u)}" target="_blank" rel="noopener" aria-label="Play: ${lab}"><svg width="11" height="11" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 1.5v9l7-4.5z" fill="currentColor"/></svg></a><a class="cliplab" href="${esc(u)}" target="_blank" rel="noopener" tabindex="-1"><b>${esc(cl.label)}</b></a>${cl.t?`<span class="ts num">${esc(cl.t)}</span>`:"<span></span>"}${coach?`<button class="btn icon edit" data-act="editClip" data-id="${esc(cl.id)}" aria-label="Edit clip">${PEN}</button>`:"<span></span>"}</div>`}).join(""):'<p class="muted" style="margin:0">No clips yet.</p>');
+  const filmBody=T(abtn("addClip",`data-opp="${esc(id)}"`,"Add clip"))+(clips.length?`<div class="cliplist" data-opp="${esc(id)}">`+clips.map(cl=>{const u=cl.url&&/^https?:\/\//i.test(cl.url)?cl.url:NFHS_SCHOOL;const lab=esc(cl.label)+(cl.t?" at "+esc(cl.t):"");return `<div class="clip${coach&&clips.length>1?" re":""}" data-id="${esc(cl.id)}">${coach&&clips.length>1?`<button class="cliphandle" aria-label="Reorder: ${esc(cl.label)}. Drag, or use the arrow keys" title="Drag to reorder"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><g fill="currentColor"><circle cx="5" cy="3" r="1.3"/><circle cx="9" cy="3" r="1.3"/><circle cx="5" cy="7" r="1.3"/><circle cx="9" cy="7" r="1.3"/><circle cx="5" cy="11" r="1.3"/><circle cx="9" cy="11" r="1.3"/></g></svg></button>`:""}<a class="playic" href="${esc(u)}" target="_blank" rel="noopener" aria-label="Play: ${lab}"><svg width="11" height="11" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 1.5v9l7-4.5z" fill="currentColor"/></svg></a><a class="cliplab" href="${esc(u)}" target="_blank" rel="noopener" tabindex="-1"><b>${esc(cl.label)}</b></a>${cl.t?`<span class="ts num">${esc(cl.t)}</span>`:"<span></span>"}${coach?`<button class="btn icon edit" data-act="editClip" data-id="${esc(cl.id)}" aria-label="Edit clip">${PEN}</button>`:"<span></span>"}</div>`}).join("")+"</div>":'<p class="muted" style="margin:0">No clips yet.</p>');
   const pm=(o.last||[]).map((l,i)=>({...l,i,res:+l.us>+l.them?"W":"L"})).filter(l=>inPast2(l.date)).sort((a,b)=>b.date.localeCompare(a.date));
   const pmW=pm.filter(l=>l.res==="W").length;
   const meetRow=l=>`<div class="meet"><div class="spread"><span class="row" style="gap:8px"><span class="chip ${l.res==="W"?"good":"bad"}">${esc(l.res)}</span><b class="num">${N(l.us)}–${N(l.them)}</b><span class="small muted">${mon(D(l.date))} ${D(l.date).getDate()}, ${D(l.date).getFullYear()}${l.site?" · "+SITE_L[l.site]:""}</span></span><span class="row">${l.src?`<span class="chip good verified">${esc(l.src)}</span>`:""}${coach?`<button class="btn icon edit" data-act="editMeet" data-id="${esc(id)}" data-idx="${l.i}" aria-label="Edit meeting">${PEN}</button>`:""}</span></div>${l.note?`<p class="small muted" style="margin:4px 0 0">${esc(l.note)}</p>`:""}</div>`;
@@ -2678,7 +2703,7 @@ function osSheet(oid,gid){const o=get("opps",oid);if(!o||!isCoach())return;const
     del:g?["osched",oid,gid]:null})}
 function reportHTML(id,forPlayers){
   const o=get("opps",id);const c=o.coach||{};const next=nextFor(id);const isC=isCoach()&&!forPlayers;
-  const notes=items("notes").filter(n=>n.opp===id&&(isC||n.vis==="team")).sort((a,b)=>b.ts-a.ts);const clips=items("clips").filter(x=>x.opp===id);
+  const notes=items("notes").filter(n=>n.opp===id&&(isC||n.vis==="team")).sort((a,b)=>b.ts-a.ts);const clips=clipsFor(id);
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(o.name)} varsity scouting report</title><style>body{font:12pt/1.45 -apple-system,Segoe UI,Arial,sans-serif;color:#111;max-width:760px;margin:24px auto;padding:0 16px}h1{font:700 26pt Arial Narrow,Arial;margin:0;text-transform:uppercase}h2{font:700 14pt Arial;border-bottom:2px solid #ab8c59;padding-bottom:3px;margin:20px 0 8px;text-transform:uppercase}.m{color:#555}table{border-collapse:collapse;width:100%}td,th{border:1px solid #ccc;padding:5px 7px;text-align:left;vertical-align:top}ol li{font-weight:600;margin:3px 0}@media print{body{margin:0}}</style></head><body>
   <div class="m">${esc(CONFIG.team)} varsity scouting report · printed ${new Date().toLocaleDateString()}</div><h1>${esc(o.name)}</h1><div class="m">${next?`${vsAt(next)} ${esc(o.name)} · ${longDate(next.d)}${next.time?" · "+esc(fmtTime(next.time)):""}${siteOf(next)==="neutral"?" · Neutral":""}`:""}</div>
   ${(o.keys||[]).length?`<h2>Keys to the game</h2><ol>${o.keys.map(k=>`<li>${esc(k)}</li>`).join("")}</ol>`:""}
