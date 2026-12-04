@@ -2762,7 +2762,7 @@ const plays=()=>items("plays");
    filters them); an edited override of a hidden built-in is saved with draft:true so its contents stay out of players' reach.
    Older saves marked a hidden built-in's override with hide:true; that still counts as hidden. */
 const SIDE_L={offense:"Offense",defense:"Defense"};
-const CATS={offense:["Half court","Transition","Press break","Out of bounds (BLOB)","Out of bounds (SLOB)","Special situations"],defense:["Man-to-man","Zone","Press","Special situations"]};
+const CATS={offense:["Half Court: Man","Half Court: Zone","Transition","Press break","Out of bounds (BLOB)","Out of bounds (SLOB)","Special situations"],defense:["Man-to-man","Zone","Press","Special situations"]};
 const sideOf=p=>p&&(p.side==="defense"||(!p.side&&p.cat==="Defense"))?"defense":"offense";
 const isDefP=p=>sideOf(p)==="defense";
 const hiddenBasics=()=>{const d=store.playsets&&store.playsets.hidden;return new Set(d&&Array.isArray(d.ids)?d.ids.map(String):[])};
@@ -2775,7 +2775,8 @@ async function setBasicHidden(id,hide){const ids=hiddenBasics();const ov=store.p
 const isBasic=p=>!!(p&&DEFMAP.plays[p.id]);
 const pLabel=(p,id)=>isDefP(p)?"X"+id:id;
 const shownPlays=()=>plays().filter(p=>isCoach()||!isHidden(p));
-function playGroups(list,side){const order=CATS[side]||[];const ix=c=>{const i=order.indexOf(c);return i<0?99:i};const cs=[...new Set(list.map(p=>p.cat||"Other"))].sort((a,b)=>ix(a)-ix(b));
+function normCat(c){return c==="Half court"?"Half Court: Man":c}
+function playGroups(list,side){list=list.map(p=>p.cat==="Half court"?{...p,cat:normCat(p.cat)}:p);const order=CATS[side]||[];const ix=c=>{const i=order.indexOf(c);return i<0?99:i};const cs=[...new Set(list.map(p=>p.cat||"Other"))].sort((a,b)=>ix(a)-ix(b));
   return cs.map(c=>[c,list.filter(p=>(p.cat||"Other")===c).sort((a,b)=>(isBasic(a)-isBasic(b))||String(a.name).localeCompare(String(b.name)))])}
 let pbSide=null;
 const PEYE='<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/></svg>';
@@ -3008,7 +3009,7 @@ function playbookView(){
   /* Phones: one play selector row that opens a grouped list sheet (desktop keeps the sidebar list) */
   const curGroup=gp?((groups.find(([c,ps])=>ps.some(p=>p.id===gp.id))||[gp.cat||"Other"])[0]):"";
   const UPDN='<svg class="psel-ch" width="14" height="20" viewBox="0 0 14 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.5L7 3.5l4 4M3 12.5l4 4 4-4"/></svg>';
-  const selector=gp&&!ed?`<button type="button" class="psel" data-act="pbPicker" aria-haspopup="dialog" aria-label="${esc(`Choose a ${pbSide} play. Now showing ${gp.name}`)}"><span class="psel-t"><b>${esc(gp.name)}</b><span>${esc(curGroup)}${curGroup.toLowerCase()===(isFull(gp)?"full court":"half court")?"":" · "+(isFull(gp)?"Full court":"Half court")}${isCoach()&&isHidden(gp)?' · <em>Hidden</em>':""}</span></span>${UPDN}</button>`
+  const selector=gp&&!ed?`<button type="button" class="psel" data-act="pbPicker" aria-haspopup="dialog" aria-label="${esc(`Choose a ${pbSide} play. Now showing ${gp.name}`)}"><span class="psel-t"><b>${esc(gp.name)}</b><span>${esc(curGroup)}${curGroup.toLowerCase().startsWith(isFull(gp)?"full court":"half court")?"":" · "+(isFull(gp)?"Full court":"Half court")}${isCoach()&&isHidden(gp)?' · <em>Hidden</em>':""}</span></span>${UPDN}</button>`
     :`<div class="psel empty" role="status"><b>No ${pbSide} plays yet</b><span>${isCoach()?"Tap + to draw one.":"Your coaches haven't shared any yet."}</span></div>`;
   if(ph&&!ed)return `<div class="head pbhead"><div><h1>Playbook</h1></div></div>
   <div class="pbwrap"><div class="card plist pick">${isCoach()?`<div class="pbtabrow">${tabs}<button class="btn icon edit" data-act="newPlay" aria-label="New play">${PLUS}</button></div>`:tabs}${selector}</div><div>${gp?viewerView():""}</div></div>`;
@@ -3027,7 +3028,7 @@ function viewerView(){
   const xf=pbXfade&&!matchMedia("(prefers-reduced-motion: reduce)").matches;pbXfade=false;
   return `<div class="stage ${isFull(play)?"wide":""}"><div><div class="courtbox vbox ${xf?"xfade":""}">${playSVG(play)}</div>
     <div class="tlrow"><div class="tlwrap">${tlHTML("vtl",N)}</div><div class="pbctl tlctl"><div class="pbbtns"><button class="pbnav" data-act="pbPrev" aria-label="Previous step"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><button class="pbplay" id="pbplay" data-act="pbPlay" aria-label="Play or pause">${PLAY}</button><button class="pbnav" data-act="pbNext" aria-label="Next step"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></div><span class="tl-step num" id="vtlstep" aria-hidden="true">Step 1 / ${N}</span><span class="stepl sr" id="stepl">${stepLbl(1,N)}</span></div></div>${(play.phases||[]).some(ph=>ph&&ph.cap)?'<div class="pbcap" id="pbcap" aria-live="polite"><span class="cx on"></span><span class="cx"></span></div>':""}</div>
-   <div><div class="spread pvhead" style="margin-bottom:10px;align-items:flex-start"><div><div class="eyebrow pvtitle">${SIDE_L[sideOf(play)]} · ${esc(play.cat||"Other")}${String(play.cat||"").toLowerCase()===(isFull(play)?"full court":"half court")?"":" · "+(isFull(play)?"Full court":"Half court")}</div><h2 class="pvtitle" style="font-size:28px;text-transform:uppercase">${esc(play.name)}</h2>${isBasic(play)||isCoach()?`<div class="row" style="gap:6px;margin-top:6px">${isCoach()?visBtn(play,false):""}${isBasic(play)?'<span class="chip basic">Basic</span>':""}</div>`:""}</div>
+   <div><div class="spread pvhead" style="margin-bottom:10px;align-items:flex-start"><div><div class="eyebrow pvtitle">${SIDE_L[sideOf(play)]} · ${esc(play.cat||"Other")}${String(play.cat||"").toLowerCase().startsWith(isFull(play)?"full court":"half court")?"":" · "+(isFull(play)?"Full court":"Half court")}</div><h2 class="pvtitle" style="font-size:28px;text-transform:uppercase">${esc(play.name)}</h2>${isBasic(play)||isCoach()?`<div class="row" style="gap:6px;margin-top:6px">${isCoach()?visBtn(play,false):""}${isBasic(play)?'<span class="chip basic">Basic</span>':""}</div>`:""}</div>
     <div class="row">${rolesBtn(play)}${ebtn("editPlay",`data-id="${esc(play.id)}"`,"Edit play")}${isCoach()?hmenu([`<button class="btn sm" data-act="dupPlay" data-id="${esc(play.id)}">Duplicate play</button>`,`<button class="btn sm del" data-act="del" data-k="play" data-id="${esc(play.id)}">${TRASH}Delete play</button>`]):""}</div></div>
     <div class="dk-only">${panel("play-roles",dv?"Defenders & jobs":"Positions & roles",pb.sel?"Following "+pLabel(play,pb.sel):"Tap one to follow it",`<div class="legend">${["1","2","3","4","5"].map(id=>`<button class="prole ${pb.sel===id?"on":""}" data-act="pbSel" data-v="${id}"><span class="badge ${dv?"dbadge":""}">${pLabel(play,id)}</span><span><b>${dv?"Defender X"+id:"Position "+id}</b><span>${esc(play.roles&&play.roles[id]||"No role written yet.")}</span></span></button>`).join("")}</div>`)}</div>
     ${panel("play-notes","Notes & reads",play.notes?"":"None yet",play.notes?`<p style="margin:0;white-space:pre-wrap">${esc(play.notes)}</p>`:'<p class="muted" style="margin:0">No notes yet.</p>')}</div></div>`;
@@ -3084,35 +3085,35 @@ const DP=(def,opp,ballAt,x={})=>({pos:PP(def),opp:PP(opp),ballAt,ball:"1",screen
 const O5=[[250,310],[430,210],[70,210],[462,32],[38,32]];
 const BASIC_PLAYS=[
  /* ---------- OFFENSE ---------- */
- {id:"pb-pass-and-cut",side:"offense",cat:"Half court",name:"Pass & cut (give-and-go)",court:"half",phases:[
+ {id:"pb-pass-and-cut",side:"offense",cat:"Half Court: Man",name:"Pass & cut (give-and-go)",court:"half",phases:[
    PH(O5,"1",{cap:"Basic motion, 5-out: everyone outside the arc and the lane open."}),
    PH(O5,"2",{cap:"1 passes to 2 on the wing."}),
    PH([[290,115],[430,210],[250,305],[462,32],[70,210]],"2",{curve:{1:[302,215]},cap:"1 cuts hard to the rim. 3 fills the top; 5 lifts to the left wing."}),
    PH([[262,78],[430,210],[250,305],[462,32],[70,210]],"1",{cap:"2 hits 1 on the cut for the layup. No pass? 1 fills the open corner and we go again."})],
   roles:{1:"Pass to the wing, then cut hard to the rim in front of your man (give-and-go).",2:"Catch on the wing and look for 1 on the cut first.",3:"Fill the top when 1 cuts.",4:"Right corner. Stay wide; be ready for the kick-out.",5:"Lift from the corner to fill the empty wing."},
   notes:"Every pass is followed by a cut, and every open spot gets filled.\nCut in front of your man if he turns his head; back cut if he overplays."},
- {id:"pb-dribble-drive",side:"offense",cat:"Half court",name:"Dribble drive (drive & kick)",court:"half",phases:[
+ {id:"pb-dribble-drive",side:"offense",cat:"Half Court: Man",name:"Dribble drive (drive & kick)",court:"half",phases:[
    PH(O5,"1",{cap:"5-out. Stay wide so the driving gaps stay open."}),
    PH([[310,150],[430,210],[250,300],[462,32],[70,205]],"1",{cap:"1 attacks the gap. 3 rotates up to the top behind him; 5 lifts to the wing."}),
    PH([[310,150],[430,210],[250,300],[462,32],[70,205]],"2",{cap:"2's man helps on the drive, so 1 kicks it out to 2."}),
    PH([[38,32],[430,210],[250,300],[462,32],[70,205]],"2",{curve:{1:[190,55]},cap:"1 empties to the open corner. 2 shoots, or attacks the closeout and we drive and kick again."})],
   roles:{1:"Attack the gap hard. Finish, or kick to the shooter whose man helps.",2:"Right wing. Stay wide; catch and shoot or attack the closeout.",3:"Left wing. Rotate up behind the drive to the top (safety and outlet).",4:"Right corner. Stay deep in the corner for the drift pass.",5:"Left corner. Lift to the wing when 3 rotates up."},
   notes:"Drive to score, not to pass. Ball drives at you: move away to an open spot. Ball drives away: fill behind.\nKick to whoever's man helps."},
- {id:"pb-horns-pnr",side:"offense",cat:"Half court",name:"Horns pick-and-roll",court:"half",phases:[
+ {id:"pb-horns-pnr",side:"offense",cat:"Half Court: Man",name:"Horns pick-and-roll",court:"half",phases:[
    PH([[250,310],[462,32],[38,32],[168,192],[332,192]],"1",{cap:"Horns: bigs at both elbows, shooters in both corners."}),
    PH([[240,318],[462,32],[38,32],[168,192],[288,290]],"1",{screens:["5"],scrFor:{5:"1"},cap:"5 steps up and sets the ball screen; 1 sets his man up the other way."}),
    PH([[370,225],[462,32],[38,32],[175,295],[275,90]],"1",{curve:{1:[345,355]},cap:"1 comes off tight. 5 rolls to the rim; 4 pops to the top."}),
    PH([[370,225],[462,32],[38,32],[175,295],[268,80]],"5",{cap:"Read the help: 5 on the roll, 4 on the pop, or the corner shooter whose man helps."})],
   roles:{1:"Set your man up, come off the screen shoulder to shoulder, read the big.",2:"Right corner. Spot up; your man may help on the roll.",3:"Left corner. Spot up for the skip pass.",4:"Left elbow. Pop to the top when 5 screens; shoot or swing.",5:"Right elbow. Screen 1's man, then roll hard to the rim with your hands up."},
   notes:"Horns can go either way: the big on the side 1 picks sets the screen.\nIf they switch, attack the mismatch."},
- {id:"pb-spread-pnr",side:"offense",cat:"Half court",name:"Spread pick-and-roll",court:"half",phases:[
+ {id:"pb-spread-pnr",side:"offense",cat:"Half Court: Man",name:"Spread pick-and-roll",court:"half",phases:[
    PH([[250,330],[462,32],[38,32],[70,210],[352,80]],"1",{cap:"4-out spacing with 5 on the right block. Corners filled."}),
    PH([[250,330],[462,32],[38,32],[70,210],[290,302]],"1",{screens:["5"],scrFor:{5:"1"},cap:"5 sprints up and sets a high ball screen on 1's right side."}),
    PH([[375,235],[462,32],[38,32],[70,210],[280,90]],"1",{curve:{1:[350,370]},cap:"1 turns the corner. 5 rolls hard to the rim (or pops if his man drops)."}),
    PH([[375,235],[458,38],[38,32],[70,210],[280,90]],"2",{cap:"The corner defender tags the roller, so 1 kicks to 2 for the corner three."})],
   roles:{1:"Wait for the screen, come off tight, attack the big. Hit the open man.",2:"Right corner. Your man has to help on the roll: be ready to shoot.",3:"Left corner. Spot up for the skip pass.",4:"Left wing. Stay spaced; you're the reversal.",5:"Sprint up, screen 1's man, then roll to the rim. Pop if your man drops deep."},
   notes:"Spread the floor so only one defender can help.\nBig drops: pull-up or pop. Big shows: hit the roll. Corner helps: corner three."},
- {id:"pb-flex",side:"offense",cat:"Half court",name:"Flex (flex cut + down screen)",court:"half",phases:[
+ {id:"pb-flex",side:"offense",cat:"Half Court: Man",name:"Flex (flex cut + down screen)",court:"half",phases:[
    PH([[170,290],[330,290],[462,32],[38,32],[150,75]],"1",{cap:"Flex set: 1 and 2 up top, 5 on the left block, 4 and 3 in the corners."}),
    PH([[170,290],[330,290],[462,32],[38,32],[150,75]],"2",{cap:"1 reverses the ball to 2."}),
    PH([[170,290],[330,290],[462,32],[345,78],[150,75]],"2",{screens:["5"],scrFor:{5:"4"},curve:{4:[165,15]},cap:"5 sets the flex screen; 4 cuts baseline off it to the ball-side block. 2 looks inside."}),
@@ -3120,7 +3121,7 @@ const BASIC_PLAYS=[
    PH([[38,32],[330,290],[462,32],[345,78],[170,290]],"5",{curve:{5:[110,195]},cap:"5 comes up to the top for the reversal; 1 clears to the corner. Same set, other side."})],
   roles:{1:"Reverse the ball, then down screen for 5 and clear to the corner.",2:"Catch the reversal. Look for 4 on the flex cut, then 5 coming up.",3:"Right corner. Stay spaced; you're the next flex cutter when the ball comes back.",4:"Flex cutter. Set your man up, then cut baseline tight off 5's screen.",5:"Flex screener. Screen for 4, then come up off 1's down screen."},
   notes:"Continuity: after each reversal the same pattern runs to the other side.\nScreeners: be still and wide. Cutters: wait for the screen, then cut shoulder to shoulder."},
- {id:"pb-ucla-cut",side:"offense",cat:"Half court",name:"UCLA cut",court:"half",phases:[
+ {id:"pb-ucla-cut",side:"offense",cat:"Half Court: Man",name:"UCLA cut",court:"half",phases:[
    PH([[250,310],[430,210],[70,210],[38,32],[332,192]],"1",{cap:"5 at the right elbow; 2 and 3 on the wings, 4 in the left corner."}),
    PH([[250,310],[430,210],[70,210],[38,32],[332,192]],"2",{cap:"1 passes to 2 on the right wing."}),
    PH([[290,85],[430,210],[70,210],[38,32],[332,192]],"2",{screens:["5"],scrFor:{5:"1"},curve:{1:[310,215]},cap:"5 back screens; 1 makes the UCLA cut off his shoulder to the rim."}),
@@ -3263,7 +3264,7 @@ function builderHint(){
   return `<b>Screens in step ${ed.cur+1}.</b> Drag a player to where he sets the screen. Then drag the gold dot to aim it (double-tap the dot to reset). Tap a screener to remove his screen.${sc.length?" Screening now: "+sc.join(", ")+".":""}`;
 }
 function builderView(){
-  const p=ed.play;const N=p.phases.length;const sd=sideOf(p);const dv=sd==="defense";const cats=CATS[sd].slice();if(p.cat&&!cats.includes(p.cat))cats.push(p.cat);const cap=(p.phases[ed.cur]||{}).cap||"";
+  const p=ed.play;const N=p.phases.length;const sd=sideOf(p);const dv=sd==="defense";if(p.cat==="Half court")p.cat=normCat(p.cat);const cats=CATS[sd].slice();if(p.cat&&!cats.includes(p.cat))cats.push(p.cat);const cap=(p.phases[ed.cur]||{}).cap||"";
   const pv=ed.previewing?`<div class="pvbar" role="group" aria-label="Preview controls"><button class="btn gold icon" type="button" id="edpvplay" data-act="edPvPlay" aria-label="Play or pause">${PLAY}</button><button class="btn sm" type="button" data-act="edPvStop">Back to editing</button></div>`:"";
   return `<div class="stage ${isFull(p)?"wide":""}"><div class="builder"><div class="courtbox">${playSVG(p,ed.mode)}</div>${N>1?`<div class="tlwrap">${tlHTML("etl",N)}</div>`:""}${pv}
    <div class="bhint" id="bhint">${builderHint()}</div>
@@ -3804,7 +3805,7 @@ const ACT={...GS_ACT,
   edPvStop(){endPreview();edRender()},
   tplOpen(){if(ed&&endPreview())edRender();if(!ed||!isCoach())return;endPreview();readEd();listSheet("Start from a template",tplListHTML())},
   tplPick(d){if(!ed)return;const t=tplGet(d.id);if(!t)return;const apply=()=>{if(!ed)return;readEd();snapshot();const p=ed.play;p.court=t.court==="full"?"full":"half";p.phases=JSON.parse(JSON.stringify(t.phases));const ns=t.side==="defense"?"defense":"offense";if(sideOf(p)!==ns){p.side=ns;if(!CATS[ns].includes(p.cat))p.cat=""}p.side=ns;
-      if(t.roles){p.roles={...p.roles};IDS.forEach(id=>{if(t.roles[id]!=null)p.roles[id]=t.roles[id]})}if(!p.cat)p.cat=t.cat&&CATS[ns].includes(t.cat)?t.cat:(ns==="defense"?(p.court==="full"?"Press":"Man-to-man"):(p.court==="full"?"Press break":"Half court"));syncCat();
+      if(t.roles){p.roles={...p.roles};IDS.forEach(id=>{if(t.roles[id]!=null)p.roles[id]=t.roles[id]})}if(!p.cat)p.cat=t.cat&&CATS[ns].includes(t.cat)?t.cat:(ns==="defense"?(p.court==="full"?"Press":"Man-to-man"):(p.court==="full"?"Press break":"Half Court: Man"));syncCat();
       ed.cur=0;ed.mode="move";ed.flash=null;ed.scrPick=null;edRender();toast("Loaded "+t.name+(p.phases.length>1?" · "+plural(p.phases.length,"step"):""))};
     closeSheet();const has=ed.play.phases.length>1||ed.hist.length>0;if(has)confirmDiscard(apply,"Replace this diagram?","The template's court and steps replace what you've drawn. Your play name stays.");else apply()},
   tplSave(){if(ed&&endPreview())edRender();if(!ed||!isCoach())return;endPreview();readEd();const p=ed.play;
