@@ -550,7 +550,7 @@ input[type=search]{padding-left:32px;background:var(--bg) url("data:image/svg+xm
 /* Phones: the court never pushes play/pause under the tab bar (aspect ratio kept; the SVG letterboxes) */
 @media (max-width:820px){.stage .courtbox .court{max-height:max(126px,calc(100vh - 460px - var(--safe-b)));max-height:max(126px,calc(100dvh - 460px - var(--safe-b)))}
   .pbhead{display:none}/* the tab bar already says Playbook */
-  .pbtabrow{display:flex;gap:6px;align-items:center}.pbtabrow .pbtabs{flex:1;margin-bottom:0}.plist .pbtabrow{margin-bottom:4px}}
+  .pbtabrow{display:flex;gap:6px;align-items:center}.pbtabrow .pbtabs{flex:1;margin-bottom:0}.pbtabrow>.btn.icon{justify-content:center;flex:none;align-self:stretch;width:52px;height:auto;min-height:44px;border-radius:12px;padding:0}.pbtabrow>.btn.icon.edit svg{width:17px;height:17px}.plist .pbtabrow{margin-bottom:4px}}
 /* Play controls: big round play, chevrons, step capsules */
 .pbctl{display:flex;align-items:center;gap:8px;margin-top:8px}
 .pbbtns{display:flex;align-items:center;gap:2px;flex:none}
