@@ -168,6 +168,7 @@ th.nosort{cursor:default} th.sorted{color:var(--accent-text)}
 td:first-child,th:first-child,td.l,th.l{text-align:left}
 tr:last-child td{border-bottom:none}
 tbody tr:hover{background:rgba(255,255,255,.03)}
+.standstack{display:flex;flex-direction:column;gap:14px;min-width:0}.standstack .card{margin:0}h2.standdiv{font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--gold);margin:0 0 8px}
 tr.me-row{background:var(--gold-bg)!important}
 td.us{font-weight:700}
 
@@ -1047,7 +1048,7 @@ button.gset:active{opacity:.7}
    ===================================================================== */
 const CONFIG={
   school:"Cedar Park Christian",campus:"Bothell",team:"CPC Eagles",level:"Varsity · JV · C-Team",
-  season:"2026–27",league:"1A Emerald Sound",homeGym:"CPC Bothell Gym",
+  season:"2026–27",league:"1A Emerald Sound",division:"Coho",divisions:["Coho","Chinook"],homeGym:"CPC Bothell Gym",
   nfhs:"https://www.nfhsnetwork.com/schools/cedar-park-christian-school-bothell-wa/basketball",
   coaches:[],
   supabase:{url:"https://bxozzgbpgunuyxkqwmvs.supabase.co",key:"sb_publishable_3TTUPZjfTyRAMPQcGRhnHQ_OeOH0Dss",coachEmail:"coach@cpceagles.app",playerEmail:"cpcteam@cpceagles.app"},
@@ -2716,11 +2717,15 @@ function reportHTML(id,forPlayers){
 
 /* ================= League ================= */
 function leagueView(){
-  const rec=record();const S=[{id:"cpc",lw:rec.lw,ll:rec.ll,w:rec.w,l:rec.l},...items("stand").filter(x=>x.id!=="cpc").map(x=>({...x,lw:+x.lw||0,ll:+x.ll||0,w:+x.w||0,l:+x.l||0}))].sort((a,b)=>(b.lw-b.ll)-(a.lw-a.ll)||b.lw-a.lw);const top=S[0];
+  const rec=record();const all=[{id:"cpc",div:CONFIG.division,lw:rec.lw,ll:rec.ll,w:rec.w,l:rec.l},...items("stand").filter(x=>x.id!=="cpc").map(x=>({...x,lw:+x.lw||0,ll:+x.ll||0,w:+x.w||0,l:+x.l||0}))];
+  const order=[CONFIG.division,...CONFIG.divisions.filter(d=>d!==CONFIG.division)];const divs=[...order.filter(d=>all.some(s=>s.div===d)),...(all.some(s=>!order.includes(s.div))?[""]:[])];
+  const sortS=a=>a.sort((a,b)=>(b.lw-b.ll)-(a.lw-a.ll)||b.lw-a.lw||(b.w-b.l)-(a.w-a.l));
+  const table=(S,title)=>{const top=S[0];return `<div class="card standcard">${title?`<h2 class="standdiv">${esc(title)}</h2>`:""}<div class="tablewrap"><table class="stand"><thead><tr><th class="l nosort">#</th><th class="l nosort">Team</th><th class="nosort">League</th><th class="nosort c-pct">Pct</th><th class="nosort">Overall</th><th class="nosort c-gb">GB</th>${isCoach()?'<th class="nosort"></th>':""}</tr></thead><tbody>
+  ${S.map((s,i)=>{const gb=top?((top.lw-s.lw)+(s.ll-top.ll))/2:0;const n=s.lw+s.ll;return `<tr class="${s.id==="cpc"?"me-row":""}"><td class="l num">${i+1}</td><td class="l">${s.id==="cpc"?"<b>CPC Eagles</b> <span class=\"muted small c-lv\">Varsity</span>":`<a href="#opp-${esc(s.id)}">${esc(oppName(s.id))}</a>`}</td><td class="num">${s.lw}–${s.ll}</td><td class="num c-pct">${n?(s.lw/n).toFixed(3).replace(/^0/,""):"–"}</td><td class="num">${s.w}–${s.l}</td><td class="num c-gb">${gb?gb.toFixed(1):"–"}</td>${isCoach()?`<td>${s.id==="cpc"?"":`<button class="btn icon edit" data-act="editStand" data-id="${esc(s.id)}" aria-label="Edit row">${PEN}</button>`}</td>`:""}</tr>`}).join("")}</tbody></table></div></div>`};
   const R=items("lres").filter(r=>r.a!=="cpc"&&r.b!=="cpc").sort((a,b)=>b.date.localeCompare(a.date));
+  const tables=divs.length>1||divs[0]?divs.map(d=>table(sortS(all.filter(s=>d?s.div===d:!order.includes(s.div))),d?d+" Division":"Other")).join(""):table(sortS(all),"");
   return `<div class="head"><div><h1>Standings</h1><p class="small muted">Varsity · ${esc(CONFIG.league)}</p></div><div class="row">${abtn("addStand","","Add team")}${abtn("addLres","","Add result")}</div></div>
-  <div class="grid split"><div class="card"><div class="tablewrap"><table class="stand"><thead><tr><th class="l nosort">#</th><th class="l nosort">Team</th><th class="nosort">League</th><th class="nosort c-pct">Pct</th><th class="nosort">Overall</th><th class="nosort c-gb">GB</th>${isCoach()?'<th class="nosort"></th>':""}</tr></thead><tbody>${S.length?"":`<tr><td colspan="7" class="l muted" style="white-space:normal">No standings yet.</td></tr>`}
-  ${S.map((s,i)=>{const gb=top?((top.lw-s.lw)+(s.ll-top.ll))/2:0;const n=s.lw+s.ll;return `<tr class="${s.id==="cpc"?"me-row":""}"><td class="l num">${i+1}</td><td class="l">${s.id==="cpc"?"<b>CPC Eagles</b> <span class=\"muted small c-lv\">Varsity</span>":`<a href="#opp-${esc(s.id)}">${esc(oppName(s.id))}</a>`}</td><td class="num">${s.lw}–${s.ll}</td><td class="num c-pct">${n?(s.lw/n).toFixed(3).replace(/^0/,""):"–"}</td><td class="num">${s.w}–${s.l}</td><td class="num c-gb">${gb?gb.toFixed(1):"–"}</td>${isCoach()?`<td>${s.id==="cpc"?"":`<button class="btn icon edit" data-act="editStand" data-id="${esc(s.id)}" aria-label="Edit row">${PEN}</button>`}</td>`:""}</tr>`}).join("")}</tbody></table></div></div>
+  <div class="grid split"><div class="standstack">${tables}</div>
   <div class="card"><h2 style="margin-bottom:6px">Recent results</h2>${R.map(r=>`<div class="spread" style="padding:8px 0;border-top:1px solid var(--line)"><span class="small muted" style="width:44px">${mon(D(r.date))} ${D(r.date).getDate()}</span><span style="flex:1">${r.a==="cpc"?"<b>CPC</b>":esc(oppName(r.a))} <b class="num">${N(r.as)}</b>, ${r.b==="cpc"?"<b>CPC</b>":esc(oppName(r.b))} <span class="num">${N(r.bs)}</span></span>${isCoach()?`<button class="btn icon edit" data-act="editLres" data-id="${esc(r.id)}" aria-label="Edit result">${PEN}</button>`:""}</div>`).join("")||'<p class="muted">No results yet.</p>'}</div></div>`;
 }
 
@@ -3898,7 +3903,7 @@ function glossSheet(coll,c){const calls=coll==="calls";const cats=calls?CALL_CAT
   onSave:v=>{const dup=items(coll).find(x=>(!c||x.id!==c.id)&&String(x.name).trim().toLowerCase()===v.name.trim().toLowerCase());if(dup){$("#sf-name").focus();throw new Error(`“${dup.name}” is already in ${calls?"our calls":"the terms"}`)}return saveDoc(coll,c?c.id:uid(calls?"k":"t"),v)},del:c?[coll==="calls"?"call":"term",c.id]:null})}
 function standSheet(s){if(s&&s.id==="cpc"){toast("Our row updates from the Game schedule",true);return}
   const teams=oppOptions().filter(([id])=>!s?!get("stand",id):true);const n={type:"number",req:true,half:true,int:true,lo:0,hi:200};
-  openSheet({title:s?"Edit "+oppName(s.id):"Add team to standings",intro:s?"":"Our own row is worked out from the Game schedule.",fields:[...(s?[]:[{key:"id",label:"Team",type:"select",options:teams,req:true}]),{key:"lw",label:"League wins",...n},{key:"ll",label:"League losses",...n},{key:"w",label:"Overall wins",...n},{key:"l",label:"Overall losses",...n}],value:s||{},saved:"Standings saved",
+  openSheet({title:s?"Edit "+oppName(s.id):"Add team to standings",intro:s?"":"Our own row is worked out from the Game schedule.",fields:[...(s?[]:[{key:"id",label:"Team",type:"select",options:teams,req:true}]),{key:"div",label:"Division",type:"select",options:CONFIG.divisions.map(d=>[d,d])},{key:"lw",label:"League wins",...n},{key:"ll",label:"League losses",...n},{key:"w",label:"Overall wins",...n},{key:"l",label:"Overall losses",...n}],value:s||{},saved:"Standings saved",
   onSave:v=>{const id=s?s.id:v.id;const {id:_,...rest}=v;if(rest.lw>rest.w||rest.ll>rest.l)throw new Error("League wins and losses can't be more than overall wins and losses");
     const nm=oppName(id).trim().toLowerCase();const dup=items("stand").find(x=>x.id!==id&&x.id!=="cpc"&&oppName(x.id).trim().toLowerCase()===nm);if(dup||(!s&&get("stand",id)))throw new Error(oppName(id)+" is already in the standings");
     return saveDoc("stand",id,rest)},del:s?["stand",s.id]:null})}
