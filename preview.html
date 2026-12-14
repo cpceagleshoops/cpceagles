@@ -1019,26 +1019,16 @@ button.gset:active{opacity:.7}
 @media (max-width:760px){.tsgrid{column-count:1}.tsbig{font-size:32px}.tshero{padding:12px;gap:6px}.tsdot{height:36px;width:7px}.tsv b{font-size:21px}.tsrow{grid-template-columns:1fr minmax(84px,auto) 1fr}.tslegend .small{display:none}}
 .fpair{align-items:start}.fpair .hint{order:2}
 
-/* v68: Home Screen app on phones: a fixed app frame. html/body are 100vh (makes iOS give the app the full screen; 100%/dvh leave a status-bar-tall gap), nothing bounces, only the page area between the top bar and the tab bar scrolls. */
-@media (max-width:820px){
-  html.sa,html.sa body{height:100vh;overflow:hidden;overscroll-behavior:none}
-  html.sa #app{height:100%;display:flex;flex-direction:column;overflow-y:auto;overscroll-behavior:none}
-  html.sa .topbar{position:relative;flex:none}
-  html.sa .shell{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:none}
-  html.sa .gsgrid .gsbig{min-height:max(112px,calc((100vh - 240px - var(--safe-t) - var(--safe-b)) / 3))}
-}
+/* v67: iOS 26 Home Screen app gives a viewport short by the status bar when the page is shorter than the screen (WebKit 301108), so the tab bar floats. A page at least screen-tall gets the full viewport. */
+@media (display-mode:standalone){html{min-height:min(100lvh,calc(100% + env(safe-area-inset-top,0px)))}}
+html.sa{min-height:min(100lvh,calc(100% + env(safe-area-inset-top,0px)))}
 /* v67: Game Tracker home tiles grow to fill the screen down to the tab bar on phones */
 @media (max-width:767px) and (min-height:701px){.gsgrid .gsbig{min-height:max(112px,calc((100vh - 240px - var(--safe-t) - var(--safe-b)) / 3));min-height:max(112px,calc((100dvh - 240px - var(--safe-t) - var(--safe-b)) / 3));padding:16px 16px 14px}.gsgrid .gsbig .gsbt b{font-size:19px}.gsgrid .gsbig>.gsbn{font-size:17px}.gsgrid .gsbig>.gsbn b{font-size:22px}.gsgrid .gsbig .gsbsub{font-size:13.5px}}
 .scgroup{margin-top:18px}.scgroup:first-of-type{margin-top:4px}.schd{display:flex;align-items:baseline;gap:10px;margin:0 2px 10px;padding-bottom:6px;border-bottom:1px solid var(--line)}.schd h2{margin:0;font-family:var(--display);letter-spacing:.06em;text-transform:uppercase;font-size:18px;color:var(--gold-ink)}.scup .oppcard{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold-bg) inset}
 </style>
 </head>
 <body>
-<script>(function(){if(!(navigator.standalone||matchMedia("(display-mode: standalone)").matches))return;const de=document.documentElement;de.classList.add("sa");
-/* the page area scrolls instead of the window: point window scrolling at it */
-const sc=()=>matchMedia("(max-width:820px)").matches?document.querySelector(".shell"):null;const st=window.scrollTo.bind(window);
-window.scrollTo=function(a,b){const el=sc();if(!el)return st(a,b);if(a&&typeof a==="object")el.scrollTo(a);else el.scrollTo(a||0,b||0)};
-try{const d=Object.getOwnPropertyDescriptor(window,"scrollY")||Object.getOwnPropertyDescriptor(Window.prototype,"scrollY");Object.defineProperty(window,"scrollY",{configurable:true,get(){const el=sc();return el?el.scrollTop:(d&&d.get?d.get.call(window):0)}})}catch(e){}
-document.addEventListener("scroll",e=>{const t=e.target;if(t&&t.classList&&t.classList.contains("shell"))window.dispatchEvent(new Event("scroll"))},true)})()</script>
+<script>if(navigator.standalone)document.documentElement.classList.add("sa")</script>
 <div id="app"></div>
 <div id="sheetroot"></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
