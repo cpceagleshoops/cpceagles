@@ -1017,6 +1017,7 @@ button.gset:active{opacity:.7}
 .tsgl thead tr:first-child th[colspan]{text-align:center;border-bottom:1px solid var(--line)}
 .tsgl td.top{border-right:1px solid var(--line)}
 @media (max-width:760px){.tsgrid{column-count:1}.tsbig{font-size:32px}.tshero{padding:12px;gap:6px}.tsdot{height:36px;width:7px}.tsv b{font-size:21px}.tsrow{grid-template-columns:1fr minmax(84px,auto) 1fr}.tslegend .small{display:none}}
+.fpair{align-items:start}.fpair .hint{order:2}
 </style>
 </head>
 <body>
@@ -2060,7 +2061,7 @@ function openSheet(cfg){
     if(f.type==="select")return `<label class="f" for="${id}">${esc(f.label)}<select id="${id}" ${req}><option value="" ${val==null||val===""?"selected":""} ${f.req?"disabled":""}>—</option>${f.options.map(o=>{const [ov,ol]=Array.isArray(o)?o:[o,o];return `<option value="${esc(ov)}" ${String(val)===String(ov)?"selected":""}>${esc(ol)}</option>`}).join("")}</select></label>`;
     return `<label class="f" for="${id}">${esc(f.label)}${hint}<input type="${f.type||"text"}" id="${id}" ${req} value="${esc(val??"")}" placeholder="${esc(f.ph||"")}" ${f.max?`maxlength="${f.max}"`:""} ${f.im?`inputmode="${f.im}"`:""} ${f.type==="number"?(f.int?'inputmode="numeric" step="1"':'inputmode="decimal" step="any"'):""}></label>`};
   const field=f=>{const h=field0(f);return f.when?`<div data-when="${esc(f.when[0])}" data-eq="${esc(f.when[1])}">${h}</div>`:h};
-  const rows=[];let i=0;const F=cfg.fields;while(i<F.length){if(F[i].half&&F[i+1]&&F[i+1].half){rows.push(`<div class="grid g2" style="gap:10px">${field(F[i])}${field(F[i+1])}</div>`);i+=2}else{rows.push(field(F[i]));i++}}
+  const rows=[];let i=0;const F=cfg.fields;while(i<F.length){if(F[i].half&&F[i+1]&&F[i+1].half){rows.push(`<div class="grid g2 fpair" style="gap:10px">${field(F[i])}${field(F[i+1])}</div>`);i+=2}else{rows.push(field(F[i]));i++}}
   $("#sheetroot").innerHTML=`<div class="sheet-back" data-act="closeSheet"></div><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sh-title">
    <div class="sheet-head"><h2 id="sh-title">${esc(cfg.title)}</h2><button class="btn icon" data-act="closeSheet" aria-label="Close"><svg width="14" height="14" viewBox="0 0 14 14"><path d="M3 3l8 8M11 3l-8 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button></div>
    <form class="sheet-body form" id="sheetform" novalidate>${cfg.intro?`<p class="small muted" style="margin:0">${cfg.intro}</p>`:""}${cfg.arbFor?`<div id="arbwarnbox">${arbWarn(...cfg.arbFor)}</div>`:""}${rows.join("")}</form>
@@ -2822,6 +2823,11 @@ function lvStandView(lv){const nm=lvName(lv);const r=lvRecord(lv);const t=ymd(TO
   <div class="grid split"><div class="card"><h2 style="margin-bottom:8px">CPC ${esc(nm)}</h2><div class="kv">${kv.map(([k,v])=>`<div><div class="k">${k}</div><div class="v num">${v}</div></div>`).join("")}</div>
   <p class="small muted" style="margin:10px 0 0">Counts games with a final score${exh.length?`. Exhibitions (${exh.length}) aren't counted`:""}.${isCoach()?" Tap the pencil on a game to enter its score.":""}</p>${need.length&&isCoach()?`<p class="small" style="margin:6px 0 0"><span class="chip warn">${need.length===1?"1 game needs":need.length+" games need"} a final score</span></p>`:""}</div>
   <div class="card"><h2 style="margin-bottom:6px">Results</h2><div class="list">${past.map(row).join("")||`<p class="muted" style="margin:0">No ${esc(nm)} games played yet.</p>`}</div></div></div>`}
+function vAggCard(){const rec=record();const p=counted();const n=p.length;let streak="";if(n){const last=p[n-1].res;let k=0;for(let i=n-1;i>=0&&p[i].res===last;i--)k++;streak=last+k}
+  const kv=[["Record",`${rec.w}–${rec.l}`],["League",`${rec.lw}–${rec.ll}`],["PPG",n?fmt1(rec.ppg):"–"],["Opp PPG",n?fmt1(rec.opp):"–"],["Net",n?(rec.ppg>=rec.opp?"+":"")+fmt1(rec.ppg-rec.opp):"–"],["Streak",streak||"–"]];
+  const row=g=>`<a class="li lvx" href="#game-${esc(g.id)}" style="${lvStyle(["V"])}"><div class="date">${mon(g.d)}<b>${g.d.getDate()}</b></div><div><div class="opp">${gTitle(g)}</div><div class="small muted">${parts(dow(g.d),SITE_L[siteOf(g)],isExh(g)?"Exhibition":g.lg?"League":"")}</div></div><div class="right"><span class="num gres"><span class="res ${g.res}">${g.res}</span><b>${scoreTxt(g)}</b></span></div></a>`;
+  return `<div class="standstack"><div class="card"><h2 style="margin-bottom:8px">CPC Varsity</h2><div class="kv">${kv.map(([k,v])=>`<div><div class="k">${k}</div><div class="v num">${v}</div></div>`).join("")}</div></div>
+  <div class="card"><h2 style="margin-bottom:6px">Results</h2><div class="list">${played().slice().reverse().map(row).join("")||'<p class="muted" style="margin:0">No varsity games played yet.</p>'}</div></div></div>`}
 function leagueView(){
   if(standLv!=="V")return lvStandView(standLv);
   const rec=record();const all=[{id:"cpc",div:CONFIG.division,lw:rec.lw,ll:rec.ll,w:rec.w,l:rec.l},...items("stand").filter(x=>x.id!=="cpc").map(x=>({...x,lw:+x.lw||0,ll:+x.ll||0,w:+x.w||0,l:+x.l||0}))];
@@ -2829,11 +2835,10 @@ function leagueView(){
   const sortS=a=>a.sort((a,b)=>(b.lw-b.ll)-(a.lw-a.ll)||b.lw-a.lw||(b.w-b.l)-(a.w-a.l));
   const table=(S,title)=>{const top=S[0];return `<div class="card standcard">${title?`<h2 class="standdiv">${esc(title)}</h2>`:""}<div class="tablewrap"><table class="stand"><thead><tr><th class="l nosort">#</th><th class="l nosort">Team</th><th class="nosort">League</th><th class="nosort c-pct">Pct</th><th class="nosort">Overall</th><th class="nosort c-gb">GB</th>${isCoach()?'<th class="nosort"></th>':""}</tr></thead><tbody>
   ${S.map((s,i)=>{const gb=top?((top.lw-s.lw)+(s.ll-top.ll))/2:0;const n=s.lw+s.ll;return `<tr class="${s.id==="cpc"?"me-row":""}"><td class="l num">${i+1}</td><td class="l">${s.id==="cpc"?"<b>CPC Eagles</b> <span class=\"muted small c-lv\">Varsity</span>":`<a href="#opp-${esc(s.id)}">${esc(oppName(s.id))}</a>`}</td><td class="num">${s.lw}–${s.ll}</td><td class="num c-pct">${n?(s.lw/n).toFixed(3).replace(/^0/,""):"–"}</td><td class="num">${s.w}–${s.l}</td><td class="num c-gb">${gb?gb.toFixed(1):"–"}</td>${isCoach()?`<td>${s.id==="cpc"?"":`<button class="btn icon edit" data-act="editStand" data-id="${esc(s.id)}" aria-label="Edit row">${PEN}</button>`}</td>`:""}</tr>`}).join("")}</tbody></table></div></div>`};
-  const R=items("lres").filter(r=>r.a!=="cpc"&&r.b!=="cpc").sort((a,b)=>b.date.localeCompare(a.date));
   const tables=divs.length>1||divs[0]?divs.map(d=>table(sortS(all.filter(s=>d?s.div===d:!order.includes(s.div))),d?d+" Division":"Other")).join(""):table(sortS(all),"");
-  return `<div class="head"><div><h1>Standings</h1><p class="small muted">Varsity · ${esc(CONFIG.league)}</p></div><div class="row">${standSeg()}${abtn("addStand","","Add team")}${abtn("addLres","","Add result")}</div></div>
+  return `<div class="head"><div><h1>Standings</h1><p class="small muted">Varsity · ${esc(CONFIG.league)}</p></div><div class="row">${standSeg()}${abtn("addStand","","Add team")}</div></div>
   <div class="grid split"><div class="standstack">${tables}</div>
-  <div class="card"><h2 style="margin-bottom:6px">Recent results</h2>${R.map(r=>`<div class="spread" style="padding:8px 0;border-top:1px solid var(--line)"><span class="small muted" style="width:44px">${mon(D(r.date))} ${D(r.date).getDate()}</span><span style="flex:1">${r.a==="cpc"?"<b>CPC</b>":esc(oppName(r.a))} <b class="num">${N(r.as)}</b>, ${r.b==="cpc"?"<b>CPC</b>":esc(oppName(r.b))} <span class="num">${N(r.bs)}</span></span>${isCoach()?`<button class="btn icon edit" data-act="editLres" data-id="${esc(r.id)}" aria-label="Edit result">${PEN}</button>`:""}</div>`).join("")||'<p class="muted">No results yet.</p>'}</div></div>`;
+  ${vAggCard()}</div>`;
 }
 
 /* ================= Glossary & calls ================= */
