@@ -999,7 +999,7 @@ button.gset:active{opacity:.7}
 .tsctl{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:14px 0 6px}
 .tslegend{display:flex;align-items:center;gap:14px;font-weight:700;font-size:13px}.tslegend i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin:0 6px}
 .tslegend .us{color:var(--us)}.tslegend .us i{background:var(--us)}.tslegend .op{color:var(--op)}.tslegend .op i{background:var(--op)}
-.tsgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.tsgrid{column-count:2;column-gap:12px}.tsgrid .tssec{break-inside:avoid;margin-bottom:12px;display:block}
 .tssec{background:var(--surface-2);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px 6px}
 .tssec h3{margin:0 0 4px;font-family:var(--display);letter-spacing:.08em;text-transform:uppercase;font-size:13px;color:var(--gold-ink)}
 .tsrow{display:grid;grid-template-columns:1fr minmax(96px,auto) 1fr;align-items:center;gap:4px 10px;padding:9px 0 10px;border-top:1px solid var(--line)}
@@ -1016,7 +1016,7 @@ button.gset:active{opacity:.7}
 .tsgl th.tus,.tsgl td.tus{color:var(--us)}.tsgl th.top,.tsgl td.top{color:var(--op)}
 .tsgl thead tr:first-child th[colspan]{text-align:center;border-bottom:1px solid var(--line)}
 .tsgl td.top{border-right:1px solid var(--line)}
-@media (max-width:760px){.tsgrid{grid-template-columns:1fr}.tsbig{font-size:32px}.tshero{padding:12px;gap:6px}.tsdot{height:36px;width:7px}.tsv b{font-size:21px}.tsrow{grid-template-columns:1fr minmax(84px,auto) 1fr}.tslegend .small{display:none}}
+@media (max-width:760px){.tsgrid{column-count:1}.tsbig{font-size:32px}.tshero{padding:12px;gap:6px}.tsdot{height:36px;width:7px}.tsv b{font-size:21px}.tsrow{grid-template-columns:1fr minmax(84px,auto) 1fr}.tslegend .small{display:none}}
 </style>
 </head>
 <body>
@@ -2662,9 +2662,10 @@ function teamTabBody(){
     return{v:avg?t/L.length:t,txt:(avg?fmt1(t/L.length):String(t))+(part?"*":""),sub:avg?`${t} total`:`${fmt1(t/L.length)} per game`}};
   const pair=(side,a,b)=>{const L=withR.filter(x=>x[side][a]!=null&&x[side][b]!=null);return{m:L.reduce((s,x)=>s+x[side][a],0),t:L.reduce((s,x)=>s+x[side][b],0),n:L.length}};
   const shot=(side,a,b)=>{const r=pair(side,a,b);if(!r.n||!r.t)return null;const part=r.n<withR.length;if(part)star=true;
-    return{v:r.m/r.t*100,txt:pct(r.m,r.t)+(part?"*":""),sub:avg?`${fmt1(r.m/r.n)}-${fmt1(r.t/r.n)} per game`:`${r.m}-${r.t}`}};
+    return{v:r.m/r.t*100,txt:pct(r.m,r.t)+(part?"*":""),sub:avg?`${fmt1(r.m/r.n)}-${fmt1(r.t/r.n)}`:`${r.m}-${r.t}`}};
   const efg=side=>{const L=withR.filter(x=>x[side].fgm!=null&&x[side].fga!=null&&x[side].tpm!=null);const f=L.reduce((s,x)=>s+x[side].fgm,0),t3=L.reduce((s,x)=>s+x[side].tpm,0),a=L.reduce((s,x)=>s+x[side].fga,0);
     return a?{v:(f+.5*t3)/a*100,txt:pct(f+.5*t3,a),sub:"3s count 1.5×"}:null};
+  const ato=side=>{const L=withR.filter(x=>x[side].ast!=null&&x[side].to!=null);const a=L.reduce((s,x)=>s+x[side].ast,0),t=L.reduce((s,x)=>s+x[side].to,0);return t?{v:a/t,txt:(a/t).toFixed(2),sub:"assists per turnover"}:null};
   /* row: label, us, them, lowBetter */
   const row=(lab,u,t,low)=>{const a=u?u.v:null,b=t?t.v:null;const tot=(a||0)+(b||0);const ua=tot?Math.round((a||0)/tot*100):50;
     const win=a==null||b==null||a===b?"":(low?a<b:a>b)?"us":"op";
@@ -2678,10 +2679,9 @@ function teamTabBody(){
   const toggle=`<div class="seg tsmode" role="group" aria-label="Show"><button type="button" data-act="teamMode" data-m="avg" class="${avg?"on":""}" aria-pressed="${avg}">Per game</button><button type="button" data-act="teamMode" data-m="tot" class="${avg?"":"on"}" aria-pressed="${!avg}">Season totals</button></div>`;
   const legend=`<div class="tslegend"><span class="us"><i></i>CPC</span><span class="small muted">Brighter number = better</span><span class="op">Opponents<i></i></span></div>`;
   const body=[
-    sec("Scoring",row("Points",one("us","pts"),one("them","pts"))),
     sec("Shooting",row("Field goal %",shot("us","fgm","fga"),shot("them","fgm","fga"))+row("3-point %",shot("us","tpm","tpa"),shot("them","tpm","tpa"))+row("Free throw %",shot("us","ftm","fta"),shot("them","ftm","fta"))+row("Effective FG %",efg("us"),efg("them"))),
     sec("Rebounding",row("Total rebounds",one("us","reb"),one("them","reb"))+row("Offensive",one("us","oreb"),one("them","oreb"))+row("Defensive",one("us","dreb"),one("them","dreb"))),
-    sec("Ball control &amp; defense",row("Assists",one("us","ast"),one("them","ast"))+row("Turnovers",one("us","to"),one("them","to"),true)+row("Steals",one("us","stl"),one("them","stl"))+row("Blocks",one("us","blk"),one("them","blk"))+row("Fouls",one("us","pf"),one("them","pf"),true))].join("");
+    sec("Ball control &amp; defense",row("Assists",one("us","ast"),one("them","ast"))+row("Turnovers",one("us","to"),one("them","to"),true)+row("Steals",one("us","stl"),one("them","stl"))+row("Blocks",one("us","blk"),one("them","blk"))+row("Fouls",one("us","pf"),one("them","pf"),true)+row("Assist / turnover",ato("us"),ato("them")))].join("");
   const f=(o,a,b)=>o[a]!=null&&o[b]!=null?`${o[a]}-${o[b]}`:"–",v=(o,k)=>o[k]!=null?o[k]:"–";
   const glog=per.slice().reverse().map(x=>{const g=x.g;return `<tr><td class="l"><a href="#analytics/${esc(g.id)}">${mon(g.d)} ${g.d.getDate()} · ${esc(O(g.opp).name)}</a>${x.has?"":' <span class="small muted">no report</span>'}</td><td class="num"><span class="chip ${g.res==="W"?"good":"bad"}">${g.res} ${x.us.pts}-${x.them.pts}</span></td>
     <td class="num tus">${f(x.us,"fgm","fga")}</td><td class="num top">${f(x.them,"fgm","fga")}</td><td class="num tus">${f(x.us,"tpm","tpa")}</td><td class="num top">${f(x.them,"tpm","tpa")}</td><td class="num tus">${v(x.us,"reb")}</td><td class="num top">${v(x.them,"reb")}</td><td class="num tus">${v(x.us,"to")}</td><td class="num top">${v(x.them,"to")}</td></tr>`}).join("");
