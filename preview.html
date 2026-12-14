@@ -1023,6 +1023,7 @@ button.gset:active{opacity:.7}
 #vpheal{position:fixed;top:0;left:0;width:1px;height:100vh;height:100lvh;visibility:hidden;pointer-events:none;z-index:-1}
 /* v67: Game Tracker home tiles grow to fill the screen down to the tab bar on phones */
 @media (max-width:767px) and (min-height:701px){.gsgrid .gsbig{min-height:max(112px,calc((100vh - 240px - var(--safe-t) - var(--safe-b)) / 3));min-height:max(112px,calc((100dvh - 240px - var(--safe-t) - var(--safe-b)) / 3));padding:16px 16px 14px}.gsgrid .gsbig .gsbt b{font-size:19px}.gsgrid .gsbig>.gsbn{font-size:17px}.gsgrid .gsbig>.gsbn b{font-size:22px}.gsgrid .gsbig .gsbsub{font-size:13.5px}}
+.scgroup{margin-top:18px}.scgroup:first-of-type{margin-top:4px}.schd{display:flex;align-items:baseline;gap:10px;margin:0 2px 10px;padding-bottom:6px;border-bottom:1px solid var(--line)}.schd h2{margin:0;font-family:var(--display);letter-spacing:.06em;text-transform:uppercase;font-size:18px;color:var(--gold-ink)}.scup .oppcard{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold-bg) inset}
 </style>
 </head>
 <body>
@@ -2735,12 +2736,20 @@ let scoutExhOpen=false;
 /* Exhibition-only opponents are off the Scouting list; players can't reach them at all, coaches only when there's content */
 const scoutHidden=o=>!!o&&exhOnly(o)&&(!isCoach()||!hasScout(o));
 function scoutingView(){
-  const all=opps().map(o=>({o,next:nextFor(o.id)})).sort((a,b)=>(a.next?a.next.d:9e15)-(b.next?b.next.d:9e15));
+  const all=opps().map(o=>({o,next:nextFor(o.id)})).sort((a,b)=>(a.next?a.next.d:9e15)-(b.next?b.next.d:9e15)||String(a.o.name).localeCompare(String(b.o.name)));
   const list=all.filter(x=>!exhOnly(x.o));const exh=isCoach()?all.filter(x=>exhOnly(x.o)):[];
-  return `<div class="head"><div><h1>Varsity scouting</h1></div><div class="row">${teamHist().length?"":abtn("editHist","","Our last two seasons")}${abtn("addOpp","","Add opponent")}</div></div>
-  ${list.length?"":`<div class="empty">No opponents yet.${isCoach()?" Tap Add opponent to start a scouting report.":""}</div>`}<div class="grid g3">${list.map(oppCard).join("")}</div>
-  ${exh.length?`<div class="exhlink"><button type="button" class="linkbtn" data-act="scoutExh" aria-expanded="${scoutExhOpen}">${scoutExhOpen?"Hide":"Show"} exhibition opponents (${exh.length})</button>${scoutExhOpen?`<p class="small muted" style="margin:4px 0 10px">Teams we only play in exhibitions. They stay off the main list.</p><div class="grid g3">${exh.map(oppCard).join("")}</div>`:""}</div>`:""}
-  ${histCard()?`<div class="section">${histCard()}</div>`:""}`;
+  /* Up next: the next two opponents on the schedule; then league teams by division (ours first), then non-league. Each group by next game date. */
+  const up=list.filter(x=>x.next).slice(0,2);const rest=list.filter(x=>!up.includes(x));
+  const divOf=x=>{const st=get("stand",x.o.id);return x.o.league?(st&&st.div)||"":null};
+  const divs=[CONFIG.division,...CONFIG.divisions.filter(d=>d!==CONFIG.division)];
+  const groups=[...divs.map(d=>[`${d} Division`,d===CONFIG.division?"League · our division":"League",rest.filter(x=>divOf(x)===d)]),
+    ["League","Other league opponents",rest.filter(x=>divOf(x)!==null&&!divs.includes(divOf(x)))],
+    ["Non-league","",rest.filter(x=>divOf(x)===null)]].filter(g=>g[2].length);
+  const grp=(title,sub,L,cls)=>`<section class="scgroup ${cls||""}"><div class="schd"><h2>${esc(title)}</h2><span class="small muted">${sub?esc(sub)+" · ":""}${plural(L.length,"team")}</span></div><div class="grid g3">${L.map(oppCard).join("")}</div></section>`;
+  return `<div class="head"><div><h1>Varsity scouting</h1></div><div class="row">${abtn("addOpp","","Add opponent")}</div></div>
+  ${list.length?"":`<div class="empty">No opponents yet.${isCoach()?" Tap Add opponent to start a scouting report.":""}</div>`}
+  ${up.length?grp("Up next","Next on the schedule",up,"scup"):""}${groups.map(g=>grp(g[0],g[1],g[2])).join("")}
+  ${exh.length?`<div class="exhlink"><button type="button" class="linkbtn" data-act="scoutExh" aria-expanded="${scoutExhOpen}">${scoutExhOpen?"Hide":"Show"} exhibition opponents (${exh.length})</button>${scoutExhOpen?`<p class="small muted" style="margin:4px 0 10px">Teams we only play in exhibitions. They stay off the main list.</p><div class="grid g3">${exh.map(oppCard).join("")}</div>`:""}</div>`:""}`;
 }
 function oppCard({o,next}){{const st=o.status==="ready"?'<span class="chip good">Ready</span>':o.status==="progress"?'<span class="chip warn">In progress</span>':'<span class="chip">Not started</span>';
     return `<a class="card oppcard" href="#opp-${esc(o.id)}"><div class="spread"><span class="eyebrow">${o.league?"League":"Non-league"}</span>${isCoach()?st:""}</div><h3>${esc(o.name)}</h3>${(()=>{const gs=games().filter(g=>g.opp===o.id);return gs.length?"":`<div class="small muted">${next?`Next: ${dow(next.d)}, ${mon(next.d)} ${next.d.getDate()} · ${({home:"Home",away:"Away",neutral:"Neutral"})[siteOf(next)]}`:"No games scheduled"}</div>`})()}
