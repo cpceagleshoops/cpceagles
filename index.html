@@ -1788,7 +1788,7 @@ function winStreak(){const p=counted();if(!p.length)return"";const last=p[p.leng
 
 /* ================= Session, routing, nav ================= */
 let user=LOCAL_OK?LS.get(CONFIG.sessionKey):null;
-const ROUTES={coach:["home","calendar","playbook","scouting","tracker","roster","stats","analytics","schedule","league","glossary"],admin:["home","calendar","playbook","scouting","tracker","roster","stats","analytics","schedule","league","glossary","admin"],player:["home","calendar","playbook","scouting","roster","stats","analytics","schedule","league","glossary"]};
+const ROUTES={coach:["home","calendar","playbook","scouting","tracker","roster","stats","analytics","schedule","league"],admin:["home","calendar","playbook","scouting","tracker","roster","stats","analytics","schedule","league","admin"],player:["home","calendar","playbook","scouting","roster","stats","analytics","schedule","league"]};
 const TABS=["home","calendar","playbook","scouting"];
 const route=()=>location.hash.slice(1)||"home";
 function allowed(r){if(!user)return false;if(r.startsWith("opp-")||r.startsWith("game-"))return true;if(/^schedule\/(v|jv|c)$/.test(r))return true;if(/^calendar\/\d{4}-\d\d-\d\d$/.test(r))return true;if(r.startsWith("player-"))return true;if(r.startsWith("analytics/"))return true;if(r==="admin")return isAdmin();return (ROUTES[user.role]||[]).includes(r)}
@@ -2549,7 +2549,7 @@ function reportView(id){
   return head+(ed?'<div class="tip" role="note"><span class="grow">Editing: tap any text or number in the report to change it, then tap <b>Save changes</b>. Charts and totals don\'t recalculate, so update related numbers too.</span></div>':"")+`<div class="card rptcard ${ed?"rptedit":""}"><iframe id="rptframe" title="Postgame report" sandbox="allow-scripts allow-modals" srcdoc="${esc(rptFrameDoc(r.html,ed))}"></iframe>${r.ts?`<p class="small muted" style="margin:8px 4px 0">${r.edited?"Edited":"Uploaded"} ${esc(shortDate(ymd(new Date(r.ts))))}</p>`:""}</div>`}
 async function rptSave(id,html,name,edited){if(!isCoach())return;const doc={html,name:name||"",by:(user&&user.email)||"",ts:Date.now()};if(edited)doc.edited=true;
   const {error}=await SB.from("docs").upsert({coll:"reports",id,data:doc,updated_at:new Date().toISOString()});if(error){toast("Couldn't save the report: "+error.message,true);return}
-  rptCache[id]=doc;if(rptIds)rptIds.add(id);toast(edited?"Report updated":"Report saved");render()}
+  rptCache[id]=doc;if(rptIds)rptIds.add(id);rptAllAt=0;toast(edited?"Report updated":"Report saved");render()}
 
 /* ===== Film clip order: coaches drag the grip (or use arrow keys) to reorder; order saved as clip.ord ===== */
 let clipDrag=null;
@@ -2582,12 +2582,13 @@ function statsView(){
   const cols=[["l","Player","name"],["","GP","gp"],["","MIN","mpg"],["","PTS","ppg"],["","REB","rpg"],["","AST","apg"],["","STL","spg"],["","BLK","bpg"],["","TO","tpg"],["","PF","pfpg"],["","+/-","pmpg"],["","FG%","fgp"],["","3P%","tpp"],["","FT%","ftp"],["","eFG%","efg"],["","TS%","ts"]];
   const rows=ss.filter(x=>!(P(x.id)||{}).inactive).sort((a,b)=>(statSort.k==="name"?statSort.d*String(P(a.id).last).localeCompare(String(P(b.id).last)):statSort.d*(a[statSort.k]-b[statSort.k]))||noCmp(P(a.id),P(b.id)));
   const myId=null;
-  const tabs=`<div class="seg" role="tablist">${[["players","Players"],["games","Game log"]].concat(isCoach()?[["import","Import"]]:[]).map(([k,l])=>`<button type="button" role="tab" aria-selected="${statTab===k}" data-tab="${k}" class="${statTab===k?"on":""}">${l}</button>`).join("")}</div>`;
+  const tabs=`<div class="seg" role="tablist">${[["players","Players"],["team","Team"],["games","Game log"]].concat(isCoach()?[["import","Import"]]:[]).map(([k,l])=>`<button type="button" role="tab" aria-selected="${statTab===k}" data-tab="${k}" class="${statTab===k?"on":""}">${l}</button>`).join("")}</div>`;
   let body="";
   if(statTab==="players"){
     body=`<div class="tablewrap"><table><thead><tr>${cols.map(([c,h,k])=>`<th class="${c} ${statSort.k===k?"sorted":""}" ${statSort.k===k?`aria-sort="${statSort.d<0?"descending":"ascending"}"`:""}><button type="button" class="thsort" data-sort="${k}">${h}${statSort.k===k?(statSort.d<0?" ↓":" ↑"):""}</button></th>`).join("")}</tr></thead><tbody>
     ${rows.length?"":`<tr><td colspan="16" class="l muted" style="white-space:normal">No varsity players yet.</td></tr>`}${rows.map(s=>{const p=P(s.id);if(!s.gp)return `<tr class="${s.id===myId?"me-row":""}"><td class="l"><span class="muted num">${p.no!=null&&String(p.no)!==""?"#"+esc(p.no):""}</span> <a href="#player-${p.id}">${esc(pName(p))}</a></td><td class="num">0</td>${'<td class="num muted">–</td>'.repeat(14)}</tr>`;return `<tr class="${s.id===myId?"me-row":""}"><td class="l"><span class="muted num">${p.no!=null&&String(p.no)!==""?"#"+esc(p.no):""}</span> <a href="#player-${p.id}">${esc(pName(p))}</a></td><td class="num">${s.gp}</td><td class="num">${fmt1(s.mpg)}</td><td class="num us">${fmt1(s.ppg)}</td><td class="num">${fmt1(s.rpg)}</td><td class="num">${fmt1(s.apg)}</td><td class="num">${fmt1(s.spg)}</td><td class="num">${fmt1(s.bpg)}</td><td class="num">${fmt1(s.tpg)}</td><td class="num">${fmt1(s.pfpg)}</td><td class="num">${s.pmpg>0?"+":""}${fmt1(s.pmpg)}</td><td class="num">${pct(s.fgm,s.fga)}</td><td class="num">${pct(s.tpm,s.tpa)}</td><td class="num">${pct(s.ftm,s.fta)}</td><td class="num">${s.fga?(s.efg*100).toFixed(1)+"%":"–"}</td><td class="num">${s.fga?(s.ts*100).toFixed(1)+"%":"–"}</td></tr>`}).join("")}</tbody></table></div>
     <p class="small muted" style="margin:10px 0 0">Per-game averages. Tap a column to sort. Swipe sideways on a phone.</p>`;
+  }else if(statTab==="team"){body=teamTabBody()
   }else if(statTab==="games"){body=played().length?`<div class="list">${played().slice().reverse().map(gameRow).join("")}</div>`:'<p class="muted" style="margin:0">No varsity games played yet.</p>'}
   else{body=`<div class="grid g2"><div class="form"><h3>Upload a varsity box score</h3><p class="muted small" style="margin:0">Varsity games and players only; JV and C-Team stats aren't kept. One row per player, with the game date. Paste rows copied from Sheets or Excel, or choose a .csv file. Only the game date and jersey number columns are required; missing stat columns count as 0. Importing a date replaces that game's stats.</p>
       <label class="f" for="csvfile">CSV file<input type="file" id="csvfile" accept=".csv,text/csv"></label><label class="f" for="csvtext">Or paste CSV<textarea id="csvtext" ></textarea></label>
@@ -2595,6 +2596,45 @@ function statsView(){
       <div><h3 style="margin-bottom:8px">Template</h3><div class="tablewrap"><table><tbody>${[["game","Game date: 11/21/2026 or 2026-11-21"],["no","Jersey number"],["opp","Opponent name. Only needed when two games share a date"],["min","Minutes played: 15 or 15:53"],["pts · reb · ast","Points, rebounds, assists"],["stl · blk · to","Steals, blocks, turnovers"],["fgm · fga","Field goals made / attempted"],["tpm · tpa","3-pointers made / attempted"],["ftm · fta","Free throws made / attempted"],["pf · +/-","Personal fouls, plus/minus"]].map(([a,b])=>`<tr><td class="l"><b>${a}</b></td><td class="l" style="white-space:normal">${b}</td></tr>`).join("")}</tbody></table></div></div></div>`}
   return `<div class="head"><div><h1>Varsity stats</h1><p class="small muted">${rec.w}–${rec.l} · ${fmt1(rec.ppg)} PPG · ${fmt1(rec.opp)} allowed</p></div>${tabs}</div><div class="card">${body}</div>`;
 }
+/* ===== Team stats: season totals/averages for CPC and opponents, read from the postgame reports in Analytics ===== */
+let rptAll=null,rptAllAt=0,rptAllBusy=false;
+async function rptAllLoad(force){if(!SB||!sbLoaded||rptAllBusy)return;if(!force&&rptAll&&Date.now()-rptAllAt<60000)return;rptAllBusy=true;
+  try{const {data,error}=await SB.from("docs").select("id,data").eq("coll","reports");if(!error){rptAll={};(data||[]).forEach(r=>{if(r.data&&r.data.html)rptAll[r.id]=r.data.html});rptAllAt=Date.now()}}finally{rptAllBusy=false}requestRender()}
+const tsCache={};
+function rptTeamStats(html){const ck=html.length+":"+html.slice(-200);if(tsCache[ck])return tsCache[ck];
+  const out={us:{},them:{}};const num=v=>{v=String(v||"").trim();return /^\d+(\.\d+)?$/.test(v)?+v:null};
+  const m=html.match(/const\s+d\s*=\s*(\{"T"\s*:\s*\[[\s\S]*?\}\s*\])/);
+  if(m){try{const T=JSON.parse(m[1]+"}").T;const map={FGM:"fgm",FGA:"fga",TPM:"tpm",TPA:"tpa",FTM:"ftm",FTA:"fta",REB:"reb",OREB:"oreb",DREB:"dreb",AST:"ast",STL:"stl",BLK:"blk",TOV:"to",TO:"to",PF:"pf"};
+    [["us",T[0]],["them",T[1]]].forEach(([side,o])=>{if(o)Object.entries(map).forEach(([a,k])=>{if(o[a]!=null&&isFinite(+o[a]))out[side][k]=+o[a]})})}catch(e){}}
+  if(!Object.keys(out.us).length){const doc=new DOMParser().parseFromString(html,"text/html");
+    const t=[...doc.querySelectorAll("table")].find(t=>t.rows[0]&&/^\s*metric\s*$/i.test((t.rows[0].cells[0]||{}).textContent||""));
+    if(t){const lab={"fg made":["fgm"],"fg attempts":["fga"],"fg":["fgm","fga"],"field goals":["fgm","fga"],"3pt made":["tpm"],"3pt attempts":["tpa"],"3pt":["tpm","tpa"],"3pm":["tpm"],"3pa":["tpa"],"ft made":["ftm"],"ft attempts":["fta"],"ft":["ftm","fta"],"rebounds":["reb"],"reb":["reb"],"total rebounds":["reb"],"offensive rebounds":["oreb"],"oreb":["oreb"],"defensive rebounds":["dreb"],"dreb":["dreb"],"assists":["ast"],"ast":["ast"],"steals":["stl"],"stl":["stl"],"blocks":["blk"],"blk":["blk"],"turnovers":["to"],"to":["to"],"tov":["to"],"fouls":["pf"],"pf":["pf"],"personal fouls":["pf"]};
+      [...t.rows].slice(1).forEach(r=>{const c=[...r.cells].map(x=>x.textContent.trim());const ks=lab[(c[0]||"").toLowerCase()];if(!ks)return;
+        [["us",c[1]],["them",c[2]]].forEach(([side,v])=>{if(ks.length===2){const mm=String(v||"").match(/^(\d+)\s*[\/-]\s*(\d+)/);if(mm){out[side][ks[0]]=+mm[1];out[side][ks[1]]=+mm[2]}}else{const n=num(v);if(n!=null)out[side][ks[0]]=n}})})}}
+  ["us","them"].forEach(sd=>{const o=out[sd];if(o.reb==null&&o.oreb!=null&&o.dreb!=null)o.reb=o.oreb+o.dreb});
+  return tsCache[ck]=out}
+function teamTabBody(){
+  rptAllLoad();const gs=counted();
+  if(!gs.length)return '<p class="muted" style="margin:0">Team stats show up after the first varsity game.</p>';
+  if(!rptAll)return '<p class="muted" style="margin:0">Loading postgame reports…</p>';
+  const per=gs.map(g=>{const h=rptAll[g.id];const st=h?rptTeamStats(h):null;return{g,has:!!h,us:{...(st?st.us:{}),pts:+g.us},them:{...(st?st.them:{}),pts:+g.them}}});
+  const withR=per.filter(x=>x.has),noR=per.filter(x=>!x.has),nG=gs.length;let star=false;
+  const dash='<td class="num muted">–</td>';
+  const one=(side,k)=>{const L=(k==="pts"?per:withR).map(x=>x[side][k]).filter(v=>v!=null&&isFinite(v));if(!L.length)return dash+dash;const t=L.reduce((a,b)=>a+b,0);const mk=L.length<(k==="pts"?nG:withR.length)?(star=true,"*"):"";return `<td class="num">${t}${mk}</td><td class="num">${fmt1(t/L.length)}</td>`};
+  const pair=(side,a,b)=>{const L=withR.filter(x=>x[side][a]!=null&&x[side][b]!=null);return{m:L.reduce((s,x)=>s+x[side][a],0),t:L.reduce((s,x)=>s+x[side][b],0),n:L.length}};
+  const shot=(side,a,b)=>{const r=pair(side,a,b);if(!r.n)return dash+dash;const mk=r.n<withR.length?(star=true,"*"):"";return `<td class="num">${r.m}-${r.t}${mk}</td><td class="num">${fmt1(r.m/r.n)}-${fmt1(r.t/r.n)}</td>`};
+  const pc=(side,k)=>{if(k==="efg"){const L=withR.filter(x=>x[side].fgm!=null&&x[side].fga!=null&&x[side].tpm!=null);const f=L.reduce((s,x)=>s+x[side].fgm,0),t3=L.reduce((s,x)=>s+x[side].tpm,0),a=L.reduce((s,x)=>s+x[side].fga,0);return L.length?pct(f+.5*t3,a):"–"}
+    const [a,b]={fgp:["fgm","fga"],tpp:["tpm","tpa"],ftp:["ftm","fta"]}[k];const r=pair(side,a,b);return r.n?pct(r.m,r.t):"–"};
+  const rows=[["Points","pts"],["Field goals","fgm/fga"],["FG%","fgp"],["3-pointers","tpm/tpa"],["3P%","tpp"],["Free throws","ftm/fta"],["FT%","ftp"],["eFG%","efg"],["Rebounds","reb"],["Off. rebounds","oreb"],["Def. rebounds","dreb"],["Assists","ast"],["Steals","stl"],["Blocks","blk"],["Turnovers","to"],["Fouls","pf"]];
+  const tr=rows.map(([lab,k])=>{if(["fgp","tpp","ftp","efg"].includes(k))return `<tr><td class="l">${lab}</td><td class="num" colspan="2">${pc("us",k)}</td><td class="num" colspan="2">${pc("them",k)}</td></tr>`;
+    if(k.includes("/")){const [a,b]=k.split("/");return `<tr><td class="l">${lab}</td>${shot("us",a,b)}${shot("them",a,b)}</tr>`}
+    return `<tr><td class="l">${lab}</td>${one("us",k)}${one("them",k)}</tr>`}).join("");
+  const f=(o,a,b)=>o[a]!=null&&o[b]!=null?`${o[a]}-${o[b]}`:"–",v=(o,k)=>o[k]!=null?o[k]:"–";
+  const glog=per.slice().reverse().map(x=>{const g=x.g;return `<tr><td class="l"><a href="#analytics/${esc(g.id)}">${mon(g.d)} ${g.d.getDate()} · ${esc(O(g.opp).name)}</a>${x.has?"":' <span class="small muted">(no report)</span>'}</td><td class="num"><span class="res ${g.res}" style="width:auto;font-size:12px">${g.res}</span> ${x.us.pts}-${x.them.pts}</td><td class="num">${f(x.us,"fgm","fga")}</td><td class="num">${f(x.them,"fgm","fga")}</td><td class="num">${f(x.us,"tpm","tpa")}</td><td class="num">${f(x.them,"tpm","tpa")}</td><td class="num">${v(x.us,"reb")}-${v(x.them,"reb")}</td><td class="num">${v(x.us,"to")}-${v(x.them,"to")}</td></tr>`}).join("");
+  return `<div class="tablewrap"><table><thead><tr><th class="l"></th><th colspan="2">CPC</th><th colspan="2">Opponents</th></tr><tr><th class="l">Stat</th><th>Total</th><th>Per game</th><th>Total</th><th>Per game</th></tr></thead><tbody>${tr}</tbody></table></div>
+  <p class="small muted" style="margin:10px 0 0">${nG} game${nG===1?"":"s"} played. Points come from the final scores. Every other stat comes from the ${withR.length} postgame report${withR.length===1?"":"s"} in <a href="#analytics">Analytics</a>.${noR.length?` No report yet for ${noR.map(x=>esc(O(x.g.opp).name)).join(", ")}.`:""}${star?" * Missing from some reports, so the per-game average uses only the games that have it.":""}</p>
+  <h3 class="section" style="margin-bottom:8px">By game</h3><div class="tablewrap"><table><thead><tr><th class="l">Game</th><th>Score</th><th>FG</th><th>Opp FG</th><th>3P</th><th>Opp 3P</th><th>REB</th><th>TO</th></tr></thead><tbody>${glog}</tbody></table></div>
+  <p class="small muted" style="margin:10px 0 0">REB and TO show CPC first, then the opponent.</p>`}
 function splitRow(line,del){const out=[];let cur="",q=false;for(let i=0;i<line.length;i++){const c=line[i];if(q){if(c==='"'){if(line[i+1]==='"'){cur+='"';i++}else q=false}else cur+=c}else if(c==='"'&&cur.trim()==="")q=true;else if(c===del){out.push(cur.trim());cur=""}else cur+=c}out.push(cur.trim());return out}
 function csvDate(s){s=String(s||"").trim();let m=/^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(s),y,mo,d;if(m){y=+m[1];mo=+m[2];d=+m[3]}else if((m=/^(\d{1,2})\/(\d{1,2})\/(\d{4}|\d{2})$/.exec(s))){mo=+m[1];d=+m[2];y=+m[3]+(m[3].length===2?2000:0)}else return null;
   const iso=y+"-"+String(mo).padStart(2,"0")+"-"+String(d).padStart(2,"0");return realDate(iso)?iso:null}
