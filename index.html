@@ -2387,7 +2387,7 @@ const evs=()=>items("events").filter(e=>e&&realDate(e.date)&&String(e.title||"")
 const evCmp=(a,b)=>(a.date<b.date?-1:a.date>b.date?1:0)||String(a.start||"").localeCompare(String(b.start||""))||String(a.title).localeCompare(String(b.title));
 const evDupKey=e=>e.date+"|"+(e.start||"")+"|"+String(e.title||"").replace(/\s+/g," ").trim().toLowerCase();
 const addDays=(d,n)=>{const x=new Date(d);x.setHours(12,0,0,0);x.setDate(x.getDate()+n);return x};
-const mondayOf=d=>addDays(d,-((d.getDay()+6)%7));
+const sundayOf=d=>addDays(d,-d.getDay());
 let calAnchor=new Date(TODAY),calFilt="all";
 /* One day's rows: events and games, sorted by time (all day first) */
 function calItems(lo,hi){const f=calFilt,lv=calLevel;const out={};const push=(d,x)=>{(out[d]=out[d]||[]).push(x)};
@@ -2413,14 +2413,14 @@ try{localStorage.removeItem("cpc_cal_view")}catch(e){}/* old Week/List preferenc
 let calSel=ymd(TODAY);
 const itemKeys=x=>x.t==="game"?["v"]:x.e.kind==="off"?[]:lvKeys(evTeams(x.e),x.e.who);
 function calMiniMonth(){const first=new Date(calAnchor.getFullYear(),calAnchor.getMonth(),1,12);const last=new Date(first.getFullYear(),first.getMonth()+1,0,12);
-  const g0=mondayOf(first);const n=Math.ceil(((last-g0)/864e5+1)/7)*7;const cells=[...Array(n).keys()].map(i=>addDays(g0,i));
+  const g0=sundayOf(first);const n=Math.ceil(((last-g0)/864e5+1)/7)*7;const cells=[...Array(n).keys()].map(i=>addDays(g0,i));
   const idx=calItems(ymd(cells[0]),ymd(cells[n-1]));const t=ymd(TODAY);const inM=d=>d.getMonth()===first.getMonth();
   if(!realDate(calSel)||D(calSel).getMonth()!==first.getMonth()||D(calSel).getFullYear()!==first.getFullYear())calSel=(t.slice(0,7)===ymd(first).slice(0,7))?t:ymd(first);
   const ORDER=["v","jv","c","all","staff"];
   const cell=d=>{const s=ymd(d);const L=idx[s]||[];const ks=ORDER.filter(k=>L.some(x=>itemKeys(x).includes(k))).slice(0,4);
     return `<button type="button" class="mm-d ${inM(d)?"":"out"} ${s===t?"today":""} ${s===calSel?"sel":""} ${s<t?"past":""}" data-act="calSel" data-d="${s}" aria-pressed="${s===calSel}" aria-label="${esc(longDate(d))}${L.length?", "+plural(L.length,"item"):""}"><span class="n">${d.getDate()}</span><span class="mm-dots">${ks.map(k=>`<i style="background:${lvCol(k)}"></i>`).join("")}</span></button>`};
   const sd=D(calSel);const L=idx[calSel]||[];
-  return `<div class="card mm" id="mm"><div class="mm-wd" aria-hidden="true">${["M","T","W","T","F","S","S"].map(w=>`<span>${w}</span>`).join("")}</div><div class="mm-grid ${calSlide?"slide-"+calSlide:""}" role="grid" aria-label="${esc(first.toLocaleDateString("en-US",{month:"long",year:"numeric"}))}">${cells.map(cell).join("")}</div></div>
+  return `<div class="card mm" id="mm"><div class="mm-wd" aria-hidden="true">${["S","M","T","W","T","F","S"].map(w=>`<span>${w}</span>`).join("")}</div><div class="mm-grid ${calSlide?"slide-"+calSlide:""}" role="grid" aria-label="${esc(first.toLocaleDateString("en-US",{month:"long",year:"numeric"}))}">${cells.map(cell).join("")}</div></div>
   <div class="mm-side"><div class="card mm-agenda" aria-live="polite"><div class="cdh" id="cd-${calSel}"><b>${sd.toLocaleDateString("en-US",{weekday:"long"})}</b><span class="muted">${mon(sd)} ${sd.getDate()}</span>${calSel===t?'<span class="chip gold">Today</span>':""}${isCoach()?`<button class="btn icon edit addday" data-act="addEventOn" data-d="${calSel}" aria-label="Add event on ${esc(longDate(sd))}">${PLUS}</button>`:""}</div><div class="list">${L.map(x=>evRow(x)).join("")||`<p class="muted small cnone">Nothing scheduled</p>`}</div></div>${arbPanel(calLevel)}</div>`}
 let calSlide="";
 function calendarView(){
