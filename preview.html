@@ -988,6 +988,35 @@ button.gset:active{opacity:.7}
 .keyshd{align-items:center}.keyshd .keyspen{width:44px;height:44px;margin:-8px -6px -8px 0;flex:none}
 /* Empty states read as quiet notes, not errors */
 .empty{border-style:dashed;border-color:rgba(154,172,193,.28);background:rgba(255,255,255,.015);font-size:14px}
+/* Team stats (Stats → Team): CPC gold vs Opponents coral, mirrored around a centered label */
+.tswrap{--us:#d4b26e;--op:#ff9a8f;--us-bg:rgba(212,178,110,.14);--op-bg:rgba(255,154,143,.12)}
+.tshero{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;padding:16px;border-radius:var(--r);background:linear-gradient(90deg,var(--us-bg),transparent 45%,transparent 55%,var(--op-bg));border:1px solid var(--line)}
+.tsteam{display:flex;align-items:center;gap:10px}.tsteam.op{justify-content:flex-end;text-align:right}
+.tsdot{width:10px;height:44px;border-radius:6px;flex:none}.tsteam.us .tsdot{background:var(--us)}.tsteam.op .tsdot{background:var(--op)}
+.tsname{font-family:var(--display);font-weight:700;letter-spacing:.06em;text-transform:uppercase;font-size:14px}.tsteam.us .tsname{color:var(--us)}.tsteam.op .tsname{color:var(--op)}
+.tsbig{font-family:var(--display);font-weight:800;font-size:40px;line-height:1}
+.tsmid{text-align:center}.tsrec{font-family:var(--display);font-weight:800;font-size:22px}.tsnet{font-family:var(--display);font-weight:800;font-size:18px}.tsnet.pos{color:var(--good)}.tsnet.neg{color:var(--bad)}
+.tsctl{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:14px 0 6px}
+.tslegend{display:flex;align-items:center;gap:14px;font-weight:700;font-size:13px}.tslegend i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin:0 6px}
+.tslegend .us{color:var(--us)}.tslegend .us i{background:var(--us)}.tslegend .op{color:var(--op)}.tslegend .op i{background:var(--op)}
+.tsgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.tssec{background:var(--surface-2);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px 6px}
+.tssec h3{margin:0 0 4px;font-family:var(--display);letter-spacing:.08em;text-transform:uppercase;font-size:13px;color:var(--gold-ink)}
+.tsrow{display:grid;grid-template-columns:1fr minmax(96px,auto) 1fr;align-items:center;gap:4px 10px;padding:9px 0 10px;border-top:1px solid var(--line)}
+.tssec h3+.tsrow{border-top:0}
+.tsl{text-align:center;font-size:13px;color:var(--muted);font-weight:600;line-height:1.2}.tslow{display:block;font-size:10.5px;font-weight:500;opacity:.75}
+.tsv{display:flex;flex-direction:column;line-height:1.15}.tsv.us{text-align:right;align-items:flex-end}.tsv.op{text-align:left;align-items:flex-start}
+.tsv b{font-family:var(--display);font-weight:800;font-size:24px}.tsv.us b{color:var(--us)}.tsv.op b{color:var(--op)}
+.tsv span{font-size:11px;color:var(--muted)}
+.tsv.lose b{opacity:.55}.tsv.best b{text-shadow:0 0 14px currentColor}
+.tsbar{grid-column:1/-1;display:flex;height:6px;border-radius:4px;overflow:hidden;background:var(--surface-3);gap:2px}
+.tsbar i{display:block;height:100%}.tsbar i.us{background:var(--us)}.tsbar i.op{background:var(--op)}
+.tsnote{margin:12px 2px 0}
+.tslog{margin-top:14px;padding-bottom:12px}
+.tsgl th.tus,.tsgl td.tus{color:var(--us)}.tsgl th.top,.tsgl td.top{color:var(--op)}
+.tsgl thead tr:first-child th[colspan]{text-align:center;border-bottom:1px solid var(--line)}
+.tsgl td.top{border-right:1px solid var(--line)}
+@media (max-width:760px){.tsgrid{grid-template-columns:1fr}.tsbig{font-size:32px}.tshero{padding:12px;gap:6px}.tsdot{height:36px;width:7px}.tsv b{font-size:21px}.tsrow{grid-template-columns:1fr minmax(84px,auto) 1fr}.tslegend .small{display:none}}
 </style>
 </head>
 <body>
@@ -2621,28 +2650,45 @@ function rptTeamStats(html){const ck=html.length+":"+html.slice(-200);if(tsCache
         [["us",c[1]],["them",c[2]]].forEach(([side,v])=>{if(ks.length===2){const mm=String(v||"").match(/^(\d+)\s*[\/-]\s*(\d+)/);if(mm){out[side][ks[0]]=+mm[1];out[side][ks[1]]=+mm[2]}}else{const n=num(v);if(n!=null)out[side][ks[0]]=n}})})}}
   ["us","them"].forEach(sd=>{const o=out[sd];if(o.reb==null&&o.oreb!=null&&o.dreb!=null)o.reb=o.oreb+o.dreb});
   return tsCache[ck]=out}
+let teamMode="avg";
 function teamTabBody(){
   rptAllLoad();const gs=counted();
   if(!gs.length)return '<p class="muted" style="margin:0">Team stats show up after the first varsity game.</p>';
   if(!rptAll)return '<p class="muted" style="margin:0">Loading postgame reports…</p>';
   const per=gs.map(g=>{const h=rptAll[g.id];const st=h?rptTeamStats(h):null;return{g,has:!!h,us:{...(st?st.us:{}),pts:+g.us},them:{...(st?st.them:{}),pts:+g.them}}});
-  const withR=per.filter(x=>x.has),noR=per.filter(x=>!x.has),nG=gs.length;let star=false;
-  const dash='<td class="num muted">–</td>';
-  const one=(side,k)=>{const L=(k==="pts"?per:withR).map(x=>x[side][k]).filter(v=>v!=null&&isFinite(v));if(!L.length)return dash+dash;const t=L.reduce((a,b)=>a+b,0);const mk=L.length<(k==="pts"?nG:withR.length)?(star=true,"*"):"";return `<td class="num">${t}${mk}</td><td class="num">${fmt1(t/L.length)}</td>`};
+  const withR=per.filter(x=>x.has),noR=per.filter(x=>!x.has),nG=gs.length,avg=teamMode==="avg";let star=false;
+  /* one value: {v: number shown, txt, sub, n} */
+  const one=(side,k)=>{const L=(k==="pts"?per:withR).map(x=>x[side][k]).filter(v=>v!=null&&isFinite(v));if(!L.length)return null;const t=L.reduce((a,b)=>a+b,0);const part=L.length<(k==="pts"?nG:withR.length);if(part)star=true;
+    return{v:avg?t/L.length:t,txt:(avg?fmt1(t/L.length):String(t))+(part?"*":""),sub:avg?`${t} total`:`${fmt1(t/L.length)} per game`}};
   const pair=(side,a,b)=>{const L=withR.filter(x=>x[side][a]!=null&&x[side][b]!=null);return{m:L.reduce((s,x)=>s+x[side][a],0),t:L.reduce((s,x)=>s+x[side][b],0),n:L.length}};
-  const shot=(side,a,b)=>{const r=pair(side,a,b);if(!r.n)return dash+dash;const mk=r.n<withR.length?(star=true,"*"):"";return `<td class="num">${r.m}-${r.t}${mk}</td><td class="num">${fmt1(r.m/r.n)}-${fmt1(r.t/r.n)}</td>`};
-  const pc=(side,k)=>{if(k==="efg"){const L=withR.filter(x=>x[side].fgm!=null&&x[side].fga!=null&&x[side].tpm!=null);const f=L.reduce((s,x)=>s+x[side].fgm,0),t3=L.reduce((s,x)=>s+x[side].tpm,0),a=L.reduce((s,x)=>s+x[side].fga,0);return L.length?pct(f+.5*t3,a):"–"}
-    const [a,b]={fgp:["fgm","fga"],tpp:["tpm","tpa"],ftp:["ftm","fta"]}[k];const r=pair(side,a,b);return r.n?pct(r.m,r.t):"–"};
-  const rows=[["Points","pts"],["Field goals","fgm/fga"],["FG%","fgp"],["3-pointers","tpm/tpa"],["3P%","tpp"],["Free throws","ftm/fta"],["FT%","ftp"],["eFG%","efg"],["Rebounds","reb"],["Off. rebounds","oreb"],["Def. rebounds","dreb"],["Assists","ast"],["Steals","stl"],["Blocks","blk"],["Turnovers","to"],["Fouls","pf"]];
-  const tr=rows.map(([lab,k])=>{if(["fgp","tpp","ftp","efg"].includes(k))return `<tr><td class="l">${lab}</td><td class="num" colspan="2">${pc("us",k)}</td><td class="num" colspan="2">${pc("them",k)}</td></tr>`;
-    if(k.includes("/")){const [a,b]=k.split("/");return `<tr><td class="l">${lab}</td>${shot("us",a,b)}${shot("them",a,b)}</tr>`}
-    return `<tr><td class="l">${lab}</td>${one("us",k)}${one("them",k)}</tr>`}).join("");
+  const shot=(side,a,b)=>{const r=pair(side,a,b);if(!r.n||!r.t)return null;const part=r.n<withR.length;if(part)star=true;
+    return{v:r.m/r.t*100,txt:pct(r.m,r.t)+(part?"*":""),sub:avg?`${fmt1(r.m/r.n)}-${fmt1(r.t/r.n)} per game`:`${r.m}-${r.t}`}};
+  const efg=side=>{const L=withR.filter(x=>x[side].fgm!=null&&x[side].fga!=null&&x[side].tpm!=null);const f=L.reduce((s,x)=>s+x[side].fgm,0),t3=L.reduce((s,x)=>s+x[side].tpm,0),a=L.reduce((s,x)=>s+x[side].fga,0);
+    return a?{v:(f+.5*t3)/a*100,txt:pct(f+.5*t3,a),sub:"3s count 1.5×"}:null};
+  /* row: label, us, them, lowBetter */
+  const row=(lab,u,t,low)=>{const a=u?u.v:null,b=t?t.v:null;const tot=(a||0)+(b||0);const ua=tot?Math.round((a||0)/tot*100):50;
+    const win=a==null||b==null||a===b?"":(low?a<b:a>b)?"us":"op";
+    const val=(x,cls,side)=>`<div class="tsv ${cls} ${win===side?"best":win?"lose":""}"><b class="num">${x?esc(x.txt):"–"}</b>${x&&x.sub?`<span class="num">${esc(x.sub)}</span>`:""}</div>`;
+    return `<div class="tsrow">${val(u,"us","us")}<div class="tsl">${lab}${low?'<span class="tslow">lower is better</span>':""}</div>${val(t,"op","op")}<div class="tsbar" aria-hidden="true"><i class="us" style="width:${a==null&&b==null?0:ua}%"></i><i class="op" style="width:${a==null&&b==null?0:100-ua}%"></i></div></div>`};
+  const sec=(title,rows)=>`<section class="tssec"><h3>${title}</h3>${rows}</section>`;
+  const rec=record();const ppgU=per.reduce((a,x)=>a+x.us.pts,0)/nG,ppgT=per.reduce((a,x)=>a+x.them.pts,0)/nG;const net=ppgU-ppgT;
+  const hero=`<div class="tshero"><div class="tsteam us"><span class="tsdot"></span><div><div class="tsname">CPC Eagles</div><div class="tsbig num">${fmt1(ppgU)}</div><div class="small muted">points per game</div></div></div>
+    <div class="tsmid"><div class="tsrec num">${rec.w}–${rec.l}</div><div class="tsnet num ${net>=0?"pos":"neg"}">${net>=0?"+":""}${fmt1(net)}</div><div class="small muted">margin · ${plural(nG,"game")}</div></div>
+    <div class="tsteam op"><div><div class="tsname">Opponents</div><div class="tsbig num">${fmt1(ppgT)}</div><div class="small muted">points per game</div></div><span class="tsdot"></span></div></div>`;
+  const toggle=`<div class="seg tsmode" role="group" aria-label="Show"><button type="button" data-act="teamMode" data-m="avg" class="${avg?"on":""}" aria-pressed="${avg}">Per game</button><button type="button" data-act="teamMode" data-m="tot" class="${avg?"":"on"}" aria-pressed="${!avg}">Season totals</button></div>`;
+  const legend=`<div class="tslegend"><span class="us"><i></i>CPC</span><span class="small muted">Brighter number = better</span><span class="op">Opponents<i></i></span></div>`;
+  const body=[
+    sec("Scoring",row("Points",one("us","pts"),one("them","pts"))),
+    sec("Shooting",row("Field goal %",shot("us","fgm","fga"),shot("them","fgm","fga"))+row("3-point %",shot("us","tpm","tpa"),shot("them","tpm","tpa"))+row("Free throw %",shot("us","ftm","fta"),shot("them","ftm","fta"))+row("Effective FG %",efg("us"),efg("them"))),
+    sec("Rebounding",row("Total rebounds",one("us","reb"),one("them","reb"))+row("Offensive",one("us","oreb"),one("them","oreb"))+row("Defensive",one("us","dreb"),one("them","dreb"))),
+    sec("Ball control &amp; defense",row("Assists",one("us","ast"),one("them","ast"))+row("Turnovers",one("us","to"),one("them","to"),true)+row("Steals",one("us","stl"),one("them","stl"))+row("Blocks",one("us","blk"),one("them","blk"))+row("Fouls",one("us","pf"),one("them","pf"),true))].join("");
   const f=(o,a,b)=>o[a]!=null&&o[b]!=null?`${o[a]}-${o[b]}`:"–",v=(o,k)=>o[k]!=null?o[k]:"–";
-  const glog=per.slice().reverse().map(x=>{const g=x.g;return `<tr><td class="l"><a href="#analytics/${esc(g.id)}">${mon(g.d)} ${g.d.getDate()} · ${esc(O(g.opp).name)}</a>${x.has?"":' <span class="small muted">(no report)</span>'}</td><td class="num"><span class="res ${g.res}" style="width:auto;font-size:12px">${g.res}</span> ${x.us.pts}-${x.them.pts}</td><td class="num">${f(x.us,"fgm","fga")}</td><td class="num">${f(x.them,"fgm","fga")}</td><td class="num">${f(x.us,"tpm","tpa")}</td><td class="num">${f(x.them,"tpm","tpa")}</td><td class="num">${v(x.us,"reb")}-${v(x.them,"reb")}</td><td class="num">${v(x.us,"to")}-${v(x.them,"to")}</td></tr>`}).join("");
-  return `<div class="tablewrap"><table><thead><tr><th class="l"></th><th colspan="2">CPC</th><th colspan="2">Opponents</th></tr><tr><th class="l">Stat</th><th>Total</th><th>Per game</th><th>Total</th><th>Per game</th></tr></thead><tbody>${tr}</tbody></table></div>
-  <p class="small muted" style="margin:10px 0 0">${nG} game${nG===1?"":"s"} played. Points come from the final scores. Every other stat comes from the ${withR.length} postgame report${withR.length===1?"":"s"} in <a href="#analytics">Analytics</a>.${noR.length?` No report yet for ${noR.map(x=>esc(O(x.g.opp).name)).join(", ")}.`:""}${star?" * Missing from some reports, so the per-game average uses only the games that have it.":""}</p>
-  <h3 class="section" style="margin-bottom:8px">By game</h3><div class="tablewrap"><table><thead><tr><th class="l">Game</th><th>Score</th><th>FG</th><th>Opp FG</th><th>3P</th><th>Opp 3P</th><th>REB</th><th>TO</th></tr></thead><tbody>${glog}</tbody></table></div>
-  <p class="small muted" style="margin:10px 0 0">REB and TO show CPC first, then the opponent.</p>`}
+  const glog=per.slice().reverse().map(x=>{const g=x.g;return `<tr><td class="l"><a href="#analytics/${esc(g.id)}">${mon(g.d)} ${g.d.getDate()} · ${esc(O(g.opp).name)}</a>${x.has?"":' <span class="small muted">no report</span>'}</td><td class="num"><span class="chip ${g.res==="W"?"good":"bad"}">${g.res} ${x.us.pts}-${x.them.pts}</span></td>
+    <td class="num tus">${f(x.us,"fgm","fga")}</td><td class="num top">${f(x.them,"fgm","fga")}</td><td class="num tus">${f(x.us,"tpm","tpa")}</td><td class="num top">${f(x.them,"tpm","tpa")}</td><td class="num tus">${v(x.us,"reb")}</td><td class="num top">${v(x.them,"reb")}</td><td class="num tus">${v(x.us,"to")}</td><td class="num top">${v(x.them,"to")}</td></tr>`}).join("");
+  const note=`${nG} game${nG===1?"":"s"} played. Points come from the final scores. Every other stat comes from ${plural(withR.length,"postgame report")} in <a href="#analytics">Analytics</a>.${noR.length?` No report yet for ${noR.map(x=>esc(O(x.g.opp).name)).join(", ")}.`:""}${star?" * Missing from some reports, so it uses only the games that have it.":""}`;
+  return `<div class="tswrap">${hero}<div class="tsctl">${legend}${toggle}</div><div class="tsgrid">${body}</div><p class="small muted tsnote">${note}</p>
+  <section class="tssec tslog"><h3>By game</h3><div class="tablewrap"><table class="tsgl"><thead><tr><th class="l" rowspan="2">Game</th><th rowspan="2">Result</th><th colspan="2">FG</th><th colspan="2">3P</th><th colspan="2">REB</th><th colspan="2">TO</th></tr>
+  <tr>${'<th class="tus">CPC</th><th class="top">Opp</th>'.repeat(4)}</tr></thead><tbody>${glog}</tbody></table></div></section></div>`}
 function splitRow(line,del){const out=[];let cur="",q=false;for(let i=0;i<line.length;i++){const c=line[i];if(q){if(c==='"'){if(line[i+1]==='"'){cur+='"';i++}else q=false}else cur+=c}else if(c==='"'&&cur.trim()==="")q=true;else if(c===del){out.push(cur.trim());cur=""}else cur+=c}out.push(cur.trim());return out}
 function csvDate(s){s=String(s||"").trim();let m=/^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(s),y,mo,d;if(m){y=+m[1];mo=+m[2];d=+m[3]}else if((m=/^(\d{1,2})\/(\d{1,2})\/(\d{4}|\d{2})$/.exec(s))){mo=+m[1];d=+m[2];y=+m[3]+(m[3].length===2?2000:0)}else return null;
   const iso=y+"-"+String(mo).padStart(2,"0")+"-"+String(d).padStart(2,"0");return realDate(iso)?iso:null}
@@ -3775,6 +3821,7 @@ const ACT={...GS_ACT,
   addPlayer(d){playerSheet(null,d&&d.lv)},editPlayer(d){playerSheet(P(d.id))},
   rosterTab(d){rosterTab=["V","JV","C","staff"].includes(d.v)?d.v:"V";LS.set("cpc_roster_tab",rosterTab);render()},
   standLv(d){if(["V","JV","C"].includes(d.lv)){standLv=d.lv;render()}},
+  teamMode(d){if(d.m==="avg"||d.m==="tot"){teamMode=d.m;render()}},
   addLvGame(d){if(isCoach()&&["JV","C"].includes(d.lv))eventSheet(null,{kind:"game",teams:[d.lv],who:"all",allday:false,date:ymd(TODAY)})},
   evOpen(d){const e=get("events",d.id);if(!e)return;if(isCoach())return eventSheet(e);const i=e.kind==="game"?lvGameInfo(e):{name:e.title,site:"",exh:""};const dd=D(e.date);
     listSheet(e.kind==="game"?evTeams(e).map(lvName).join(" & ")+" game":e.title,`<h3 style="font-size:22px;margin:0 0 6px">${esc(i.name)}</h3><p class="muted" style="margin:0">${esc(longDate(dd))}${e.start?" · "+esc(fmtTime(e.start))+(e.end?" – "+esc(fmtTime(e.end)):""):""}${i.site?" · "+esc(i.site):""}</p>${i.exh?`<p style="margin:8px 0 0"><span class="chip gold">${esc(i.exh)}</span></p>`:""}${e.note?`<p style="margin:10px 0 0;white-space:pre-wrap">${esc(e.note)}</p>`:""}${e.kind==="game"?'<p class="small muted" style="margin:12px 0 0">Results and stats are tracked for varsity only.</p>':""}<div style="margin-top:14px">${icsBtn("icsEvent",e.id,"btn")}</div>`)},
