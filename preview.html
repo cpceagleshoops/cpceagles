@@ -2665,7 +2665,7 @@ function teamTabBody(){
     return{v:r.m/r.t*100,txt:pct(r.m,r.t)+(part?"*":""),sub:avg?`${fmt1(r.m/r.n)}-${fmt1(r.t/r.n)}`:`${r.m}-${r.t}`}};
   const efg=side=>{const L=withR.filter(x=>x[side].fgm!=null&&x[side].fga!=null&&x[side].tpm!=null);const f=L.reduce((s,x)=>s+x[side].fgm,0),t3=L.reduce((s,x)=>s+x[side].tpm,0),a=L.reduce((s,x)=>s+x[side].fga,0);
     return a?{v:(f+.5*t3)/a*100,txt:pct(f+.5*t3,a),sub:"3s count 1.5×"}:null};
-  const ato=side=>{const L=withR.filter(x=>x[side].ast!=null&&x[side].to!=null);const a=L.reduce((s,x)=>s+x[side].ast,0),t=L.reduce((s,x)=>s+x[side].to,0);return t?{v:a/t,txt:(a/t).toFixed(2),sub:"assists per turnover"}:null};
+  const ato=side=>{const L=withR.filter(x=>x[side].ast!=null&&x[side].to!=null);const a=L.reduce((s,x)=>s+x[side].ast,0),t=L.reduce((s,x)=>s+x[side].to,0);return t?{v:a/t,txt:(a/t).toFixed(2),sub:""}:null};
   /* row: label, us, them, lowBetter */
   const row=(lab,u,t,low)=>{const a=u?u.v:null,b=t?t.v:null;const tot=(a||0)+(b||0);const ua=tot?Math.round((a||0)/tot*100):50;
     const win=a==null||b==null||a===b?"":(low?a<b:a>b)?"us":"op";
