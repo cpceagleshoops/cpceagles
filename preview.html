@@ -2743,7 +2743,7 @@ function scoutingView(){
   const divOf=x=>{const st=get("stand",x.o.id);return x.o.league?(st&&st.div)||"":null};
   const divs=[CONFIG.division,...CONFIG.divisions.filter(d=>d!==CONFIG.division)];
   const groups=[...divs.map(d=>[`${d} Division`,d===CONFIG.division?"League · our division":"League",rest.filter(x=>divOf(x)===d)]),
-    ["League","Other league opponents",rest.filter(x=>divOf(x)!==null&&!divs.includes(divOf(x)))],
+    ["Other league teams",rest.some(x=>divOf(x)!==null&&!divs.includes(divOf(x))&&games().some(g=>g.opp===x.o.id))?"":"Not on our schedule",rest.filter(x=>divOf(x)!==null&&!divs.includes(divOf(x)))],
     ["Non-league","",rest.filter(x=>divOf(x)===null)]].filter(g=>g[2].length);
   const grp=(title,sub,L,cls)=>`<section class="scgroup ${cls||""}"><div class="schd"><h2>${esc(title)}</h2><span class="small muted">${sub?esc(sub)+" · ":""}${plural(L.length,"team")}</span></div><div class="grid g3">${L.map(oppCard).join("")}</div></section>`;
   return `<div class="head"><div><h1>Varsity scouting</h1></div><div class="row">${abtn("addOpp","","Add opponent")}</div></div>
