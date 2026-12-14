@@ -1018,10 +1018,16 @@ button.gset:active{opacity:.7}
 .tsgl td.top{border-right:1px solid var(--line)}
 @media (max-width:760px){.tsgrid{column-count:1}.tsbig{font-size:32px}.tshero{padding:12px;gap:6px}.tsdot{height:36px;width:7px}.tsv b{font-size:21px}.tsrow{grid-template-columns:1fr minmax(84px,auto) 1fr}.tslegend .small{display:none}}
 .fpair{align-items:start}.fpair .hint{order:2}
+
+/* v67: iPhone Home Screen app bug: after the keyboard closes, the screen stays shrunk and the tab bar floats. A full-height element is re-laid-out to make iOS re-measure. */
+#vpheal{position:fixed;top:0;left:0;width:1px;height:100vh;height:100lvh;visibility:hidden;pointer-events:none;z-index:-1}
+/* v67: Game Tracker home tiles grow to fill the screen down to the tab bar on phones */
+@media (max-width:767px) and (min-height:701px){.gsgrid .gsbig{min-height:max(112px,calc((100vh - 240px - var(--safe-t) - var(--safe-b)) / 3));min-height:max(112px,calc((100dvh - 240px - var(--safe-t) - var(--safe-b)) / 3));padding:16px 16px 14px}.gsgrid .gsbig .gsbt b{font-size:19px}.gsgrid .gsbig>.gsbn{font-size:17px}.gsgrid .gsbig>.gsbn b{font-size:22px}.gsgrid .gsbig .gsbsub{font-size:13.5px}}
 </style>
 </head>
 <body>
 <div id="app"></div>
+<div id="vpheal" aria-hidden="true"></div>
 <div id="sheetroot"></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
@@ -4577,6 +4583,12 @@ Object.assign(ACT,{
 });
 render();initDb();
 })();
+
+/* v67: heal the iOS standalone viewport after the keyboard closes */
+(function(){const sa=matchMedia("(display-mode: standalone)").matches||navigator.standalone;if(!sa)return;const mx={};const key=()=>innerWidth>innerHeight?"l":"p";const note=()=>{const k=key();mx[k]=Math.max(mx[k]||0,innerHeight)};note();
+const typing=()=>{const a=document.activeElement;return a&&(a.tagName==="INPUT"||a.tagName==="TEXTAREA"||a.isContentEditable)};
+const heal=()=>{if(typing())return;const k=key();if(!mx[k]||innerHeight>=mx[k]-4)return;const el=document.getElementById("vpheal");if(!el)return;const y=scrollY;el.style.display="none";void el.offsetHeight;el.style.display="";void el.offsetHeight;document.documentElement.style.height="auto";void document.body.offsetHeight;document.documentElement.style.height="";scrollTo(0,y)};
+addEventListener("resize",note);addEventListener("focusout",()=>setTimeout(heal,160));addEventListener("pageshow",()=>setTimeout(heal,60));document.addEventListener("visibilitychange",()=>{if(!document.hidden)setTimeout(heal,60)});addEventListener("hashchange",()=>setTimeout(heal,60));if(window.visualViewport)visualViewport.addEventListener("resize",()=>setTimeout(heal,200))})();
 </script>
 </body>
 </html>
