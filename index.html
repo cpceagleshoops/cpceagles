@@ -2177,11 +2177,15 @@ function lvGameInfo(e){let t=String(e.title||"").replace(/^(JV|C-?Team|C)\s*:\s*
   const exh=EXH_RE.test(t+" "+(e.note||""))?((t+" "+(e.note||"")).match(/jamboree/i)?"Jamboree":"Exhibition"):"";
   return{name:t,site,exh}}
 const lvGames=lv=>evs().filter(e=>e.kind==="game"&&evTeams(e).includes(lv)).sort(evCmp);
+const lvScored=e=>e&&e.us!=null&&e.them!=null&&e.us!==""&&e.them!==""&&e.cancelled!==true;
+const lvRes=e=>+e.us>+e.them?"W":"L";
+function lvRecord(lv){const L=lvGames(lv).filter(e=>lvScored(e)&&!lvGameInfo(e).exh);const w=L.filter(e=>lvRes(e)==="W").length;const n=L.length;
+  return{w,l:n-w,n,ppg:n?L.reduce((a,e)=>a+ +e.us,0)/n:0,opp:n?L.reduce((a,e)=>a+ +e.them,0)/n:0,games:L}}
 function lvGameRow(e,isNext){const d=D(e.date);const i=lvGameInfo(e);
   const note=String(e.note||"").trim();const showNote=note&&note.toLowerCase()!==i.exh.toLowerCase();
-  return `<div class="li lvx ${isNext?"upnext":""}" style="${evLvStyle(e)}"><div class="date">${mon(d)}<b>${d.getDate()}</b></div><div><button type="button" class="opp linkish" data-act="evOpen" data-id="${esc(e.id)}">${esc(i.name)}</button><div class="small muted">${parts(dow(d),i.site,i.exh)}${e.who==="coaches"&&isCoach()?' · <span class="chip">Coaches only</span>':""}${showNote?`<div class="lvnote">${esc(note)}</div>`:""}</div>${arbBadges("events",e.id)}</div><div class="right">${isNext?`<span class="nextcell"><span class="chip gold">Up next</span>${e.start?`<span class="muted small num">${esc(fmtTime(e.start))}</span>`:""}</span>`:`<span class="muted small num">${e.start?esc(fmtTime(e.start)):"TBA"}</span>`}${isCoach()?`<button class="btn icon edit" data-act="editEvent" data-id="${esc(e.id)}" aria-label="Edit game">${PEN}</button>`:""}</div></div>`}
+  return `<div class="li lvx ${isNext?"upnext":""}" style="${evLvStyle(e)}"><div class="date">${mon(d)}<b>${d.getDate()}</b></div><div><button type="button" class="opp linkish" data-act="evOpen" data-id="${esc(e.id)}">${esc(i.name)}</button><div class="small muted">${parts(dow(d),i.site,i.exh)}${e.who==="coaches"&&isCoach()?' · <span class="chip">Coaches only</span>':""}${showNote?`<div class="lvnote">${esc(note)}</div>`:""}</div>${arbBadges("events",e.id)}</div><div class="right">${lvScored(e)?`<span class="num gres"><span class="res ${lvRes(e)}">${lvRes(e)}</span><b>${N(e.us)}–${N(e.them)}</b></span>`:isNext?`<span class="nextcell"><span class="chip gold">Up next</span>${e.start?`<span class="muted small num">${esc(fmtTime(e.start))}</span>`:""}</span>`:`<span class="muted small num">${e.start?esc(fmtTime(e.start)):"TBA"}</span>`}${isCoach()?`<button class="btn icon edit" data-act="editEvent" data-id="${esc(e.id)}" aria-label="Edit game">${PEN}</button>`:""}</div></div>`}
 function levelSchedule(lv,seg){const nm=lvName(lv);const t=ymd(TODAY);const L=lvGames(lv);const now=L.filter(e=>e.date>=t),past=L.filter(e=>e.date<t).reverse();const next=now.find(e=>e.cancelled!==true);
-  return `<div class="head"><div><h1>Game schedule</h1><p class="small muted">${plural(L.length,"game")} · results tracked for varsity only</p></div><div class="row">${abtn("addLvGame",`data-lv="${lv}"`,"Add game")}</div></div>${seg}
+  return `<div class="head"><div><h1>Game schedule</h1><p class="small muted">${(r=>r.n?`${r.w}–${r.l} · `:"")(lvRecord(lv))}${plural(L.length,"game")}</p></div><div class="row">${abtn("addLvGame",`data-lv="${lv}"`,"Add game")}</div></div>${seg}
   ${schedSplit(lv,`<div class="card"><h2 style="margin-bottom:6px">Upcoming</h2><div class="list">${now.map(e=>lvGameRow(e,e===next)).join("")||`<p class="muted">No upcoming ${esc(nm)} games.${isCoach()?" Tap Add game to add one.":""}</p>`}</div></div>
   ${past.length?`<div class="section">${panel("past-"+lv,`Past games (${past.length})`,"Newest first",`<div class="list">${past.map(e=>lvGameRow(e,false)).join("")}</div>`)}</div>`:""}`)}`}
 function varsitySchedule(seg){
@@ -2436,6 +2440,7 @@ function eventSheet(e,preset){
       {key:"teams",label:"Levels",type:"checks",options:EV_LEVELS,hint:"Pick at least one, unless it's coaches only"},
       {key:"who",label:"Who sees it",type:"seg",req:true,options:[["all","Everyone"],["coaches","Coaches only"]]},
       {key:"note",label:"Note",type:"textarea",max:300,hint:"Optional, up to 300 characters"},
+      {key:"us",label:"CPC score",type:"number",int:true,half:true,hint:"JV and C-Team final score",when:["kind","game"]},{key:"them",label:"Opponent score",type:"number",int:true,half:true,when:["kind","game"]},
       ...(e?[{key:"cancelled",label:"Cancelled",type:"check",hint:"Stays on the calendar marked Cancelled"}]:[]),
       ...(e?[]:[{key:"until",label:"Repeat weekly until",type:"date",hint:"Optional. Adds the same event every week through this date"}])],
     value,saved:e?(e.kind==="game"?"Game saved":"Event saved"):gameMode?"Game added":"Event added",del:e?["event",e.id]:null,
@@ -2448,6 +2453,9 @@ function eventSheet(e,preset){
       if(v.kind==="game"&&start&&(start<"09:00"||start>"21:30")&&oddOk!==start){oddOk=start;bad("start","Tip-off looks wrong. Did you mean PM? Press Save again to keep "+fmtTime(start)+".")}
       if((v.title||"").length>80)bad("title","Title must be 80 characters or fewer");if((v.note||"").length>300)bad("note","Note must be 300 characters or fewer");
       let obj;try{obj=cleanEvent({date:v.date,start,end,title:v.title,kind:v.kind,who:v.who,note:v.note,teams:v.teams||[]})}catch(err){bad("title",err.message.replace(/^.*?: /,""))}
+      {const sc=x=>x===""||x==null||!isFinite(parseInt(x,10))?null:Math.max(0,parseInt(x,10));const us=v.kind==="game"?sc(v.us):null,them=v.kind==="game"?sc(v.them):null;
+        if((us==null)!==(them==null))bad(us==null?"us":"them","Enter both scores, or leave both blank");if(us!=null&&us===them)bad("them","Scores can't be tied");
+        if(us!=null&&v.date>ymd(TODAY))bad("us","That game hasn't been played yet");obj.us=us;obj.them=them}
       const others=evs().filter(x=>!e||x.id!==e.id);const keys=new Set(others.map(evDupKey));
       if(e){if(keys.has(evDupKey(obj)))bad("title","That event is already on the calendar");await saveDoc("events",e.id,{...obj,...(v.cancelled===true?{cancelled:true}:e.cancelled===undefined?{}:{cancelled:false}),author:e.author||user.cid||"coach",ts:e.ts||Date.now(),edited:Date.now()});calAnchor=D(obj.date);return}
       const dates=[obj.date];if(v.until){if(!realDate(v.until)||!inSeason(v.until))bad("until","Pick a repeat date in the "+CONFIG.season+" season");if(v.until<=obj.date)bad("until","Repeat until must be after the event date");
@@ -2757,7 +2765,19 @@ function reportHTML(id,forPlayers){
 }
 
 /* ================= League ================= */
+let standLv="V";
+function standSeg(){return `<div class="seg rtabs" role="group" aria-label="Level">${PLV.map(([k,l])=>`<button type="button" data-act="standLv" data-lv="${k}" class="${standLv===k?"on":""}" aria-pressed="${standLv===k}">${l}</button>`).join("")}</div>`}
+function lvStandView(lv){const nm=lvName(lv);const r=lvRecord(lv);const t=ymd(TODAY);
+  const all=lvGames(lv).filter(e=>e.cancelled!==true);const past=all.filter(e=>e.date<=t).reverse();const exh=past.filter(e=>lvGameInfo(e).exh&&lvScored(e));
+  const need=past.filter(e=>!lvScored(e)&&e.date<t);let streak="";{const L=r.games;if(L.length){const last=lvRes(L[L.length-1]);let n=0;for(let i=L.length-1;i>=0&&lvRes(L[i])===last;i--)n++;streak=last+n}}
+  const row=e=>{const d=D(e.date);const i=lvGameInfo(e);return `<div class="li lvx" style="${evLvStyle(e)}"><div class="date">${mon(d)}<b>${d.getDate()}</b></div><div><div class="opp">${esc(i.name)}</div><div class="small muted">${parts(dow(d),i.site,i.exh)}</div></div><div class="right">${lvScored(e)?`<span class="num gres"><span class="res ${lvRes(e)}">${lvRes(e)}</span><b>${N(e.us)}–${N(e.them)}</b></span>`:`<span class="small muted">${e.date<t?"No score":"Today"}</span>`}${isCoach()?`<button class="btn icon edit" data-act="editEvent" data-id="${esc(e.id)}" aria-label="Enter or edit score">${PEN}</button>`:""}</div></div>`};
+  const kv=[["Record",r.n?`${r.w}–${r.l}`:"0–0"],["PPG",r.n?fmt1(r.ppg):"–"],["Opp PPG",r.n?fmt1(r.opp):"–"],["Net",r.n?(r.ppg>=r.opp?"+":"")+fmt1(r.ppg-r.opp):"–"],["Streak",streak||"–"]];
+  return `<div class="head"><div><h1>Standings</h1><p class="small muted">${esc(nm)} · overall record</p></div>${standSeg()}</div>
+  <div class="grid split"><div class="card"><h2 style="margin-bottom:8px">CPC ${esc(nm)}</h2><div class="kv">${kv.map(([k,v])=>`<div><div class="k">${k}</div><div class="v num">${v}</div></div>`).join("")}</div>
+  <p class="small muted" style="margin:10px 0 0">Counts games with a final score${exh.length?`. Exhibitions (${exh.length}) aren't counted`:""}.${isCoach()?" Tap the pencil on a game to enter its score.":""}</p>${need.length&&isCoach()?`<p class="small" style="margin:6px 0 0"><span class="chip warn">${need.length===1?"1 game needs":need.length+" games need"} a final score</span></p>`:""}</div>
+  <div class="card"><h2 style="margin-bottom:6px">Results</h2><div class="list">${past.map(row).join("")||`<p class="muted" style="margin:0">No ${esc(nm)} games played yet.</p>`}</div></div></div>`}
 function leagueView(){
+  if(standLv!=="V")return lvStandView(standLv);
   const rec=record();const all=[{id:"cpc",div:CONFIG.division,lw:rec.lw,ll:rec.ll,w:rec.w,l:rec.l},...items("stand").filter(x=>x.id!=="cpc").map(x=>({...x,lw:+x.lw||0,ll:+x.ll||0,w:+x.w||0,l:+x.l||0}))];
   const order=[CONFIG.division,...CONFIG.divisions.filter(d=>d!==CONFIG.division)];const divs=[...order.filter(d=>all.some(s=>s.div===d)),...(all.some(s=>!order.includes(s.div))?[""]:[])];
   const sortS=a=>a.sort((a,b)=>(b.lw-b.ll)-(a.lw-a.ll)||b.lw-a.lw||(b.w-b.l)-(a.w-a.l));
@@ -2765,7 +2785,7 @@ function leagueView(){
   ${S.map((s,i)=>{const gb=top?((top.lw-s.lw)+(s.ll-top.ll))/2:0;const n=s.lw+s.ll;return `<tr class="${s.id==="cpc"?"me-row":""}"><td class="l num">${i+1}</td><td class="l">${s.id==="cpc"?"<b>CPC Eagles</b> <span class=\"muted small c-lv\">Varsity</span>":`<a href="#opp-${esc(s.id)}">${esc(oppName(s.id))}</a>`}</td><td class="num">${s.lw}–${s.ll}</td><td class="num c-pct">${n?(s.lw/n).toFixed(3).replace(/^0/,""):"–"}</td><td class="num">${s.w}–${s.l}</td><td class="num c-gb">${gb?gb.toFixed(1):"–"}</td>${isCoach()?`<td>${s.id==="cpc"?"":`<button class="btn icon edit" data-act="editStand" data-id="${esc(s.id)}" aria-label="Edit row">${PEN}</button>`}</td>`:""}</tr>`}).join("")}</tbody></table></div></div>`};
   const R=items("lres").filter(r=>r.a!=="cpc"&&r.b!=="cpc").sort((a,b)=>b.date.localeCompare(a.date));
   const tables=divs.length>1||divs[0]?divs.map(d=>table(sortS(all.filter(s=>d?s.div===d:!order.includes(s.div))),d?d+" Division":"Other")).join(""):table(sortS(all),"");
-  return `<div class="head"><div><h1>Standings</h1><p class="small muted">Varsity · ${esc(CONFIG.league)}</p></div><div class="row">${abtn("addStand","","Add team")}${abtn("addLres","","Add result")}</div></div>
+  return `<div class="head"><div><h1>Standings</h1><p class="small muted">Varsity · ${esc(CONFIG.league)}</p></div><div class="row">${standSeg()}${abtn("addStand","","Add team")}${abtn("addLres","","Add result")}</div></div>
   <div class="grid split"><div class="standstack">${tables}</div>
   <div class="card"><h2 style="margin-bottom:6px">Recent results</h2>${R.map(r=>`<div class="spread" style="padding:8px 0;border-top:1px solid var(--line)"><span class="small muted" style="width:44px">${mon(D(r.date))} ${D(r.date).getDate()}</span><span style="flex:1">${r.a==="cpc"?"<b>CPC</b>":esc(oppName(r.a))} <b class="num">${N(r.as)}</b>, ${r.b==="cpc"?"<b>CPC</b>":esc(oppName(r.b))} <span class="num">${N(r.bs)}</span></span>${isCoach()?`<button class="btn icon edit" data-act="editLres" data-id="${esc(r.id)}" aria-label="Edit result">${PEN}</button>`:""}</div>`).join("")||'<p class="muted">No results yet.</p>'}</div></div>`;
 }
@@ -3754,6 +3774,7 @@ const ACT={...GS_ACT,
   /* players */
   addPlayer(d){playerSheet(null,d&&d.lv)},editPlayer(d){playerSheet(P(d.id))},
   rosterTab(d){rosterTab=["V","JV","C","staff"].includes(d.v)?d.v:"V";LS.set("cpc_roster_tab",rosterTab);render()},
+  standLv(d){if(["V","JV","C"].includes(d.lv)){standLv=d.lv;render()}},
   addLvGame(d){if(isCoach()&&["JV","C"].includes(d.lv))eventSheet(null,{kind:"game",teams:[d.lv],who:"all",allday:false,date:ymd(TODAY)})},
   evOpen(d){const e=get("events",d.id);if(!e)return;if(isCoach())return eventSheet(e);const i=e.kind==="game"?lvGameInfo(e):{name:e.title,site:"",exh:""};const dd=D(e.date);
     listSheet(e.kind==="game"?evTeams(e).map(lvName).join(" & ")+" game":e.title,`<h3 style="font-size:22px;margin:0 0 6px">${esc(i.name)}</h3><p class="muted" style="margin:0">${esc(longDate(dd))}${e.start?" · "+esc(fmtTime(e.start))+(e.end?" – "+esc(fmtTime(e.end)):""):""}${i.site?" · "+esc(i.site):""}</p>${i.exh?`<p style="margin:8px 0 0"><span class="chip gold">${esc(i.exh)}</span></p>`:""}${e.note?`<p style="margin:10px 0 0;white-space:pre-wrap">${esc(e.note)}</p>`:""}${e.kind==="game"?'<p class="small muted" style="margin:12px 0 0">Results and stats are tracked for varsity only.</p>':""}<div style="margin-top:14px">${icsBtn("icsEvent",e.id,"btn")}</div>`)},
