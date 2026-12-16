@@ -47,8 +47,9 @@ insert into docs (coll, id, data) values ${FIX.map(([c, id, d]) => `('${c}','${i
 const canon = x => Array.isArray(x) ? x.map(canon) : x && typeof x === 'object' ? Object.fromEntries(Object.keys(x).sort().map(k => [k, canon(x[k])])) : x;
 const same = (a, b) => JSON.stringify(canon(a)) === JSON.stringify(canon(b));
 const without = (o, ...ks) => Object.fromEntries(Object.entries(o || {}).filter(([k]) => !ks.includes(k)));
-// Undo brings a document back as it was; a bookmark gets a new ts, because coming back is its latest edit.
-const undone = (now, was) => was.ref ? same(without(now, 'ts'), without(was, 'ts')) && !!now && now.ts > was.ts : same(now, was);
+// The same bookmark with a later ts, which every edit sets. Undo of a delete counts as an edit too; other documents come back exactly.
+const newer = (now, was) => !!now && same(without(now, 'ts'), without(was, 'ts')) && now.ts > was.ts;
+const undone = (now, was) => was.ref ? newer(now, was) : same(now, was);
 const marksOf = id => { const r = sql(`select json_build_object('id', id, 'data', data) from docs where coll='film' and data->'ref'->>'id'='${id}' order by id`); return r ? r.split('\n').map(l => JSON.parse(l)) : []; };
 const count = (coll = 'film') => +sql(`select count(*) from docs where coll='${coll}'`);
 const ords = (coll, ids) => ids.map(i => (doc(coll, i) || {}).ord);
@@ -243,7 +244,7 @@ await step('edit', async () => {
   check('edit: the sheet opens with the saved values', form === '20:10||2|6:02|||def|Late help|', form);
   await fill(page, { note: 'Late help, again', clock: '' }); await submit(page); await saved(page); await page.waitForTimeout(400);
   const d = doc('film', 'fb');
-  check('edit: untouched fields survive, with the drawing and a field the form does not know', same(d, { ...without(before, 'clock'), note: 'Late help, again' }) && same(d.draw, DRAW) && same(d.zz_extra, { keep: ['me', 7] }), JSON.stringify(d));
+  check('edit: untouched fields survive, with the drawing and a field the form does not know', newer(d, { ...without(before, 'clock'), note: 'Late help, again' }) && same(d.draw, DRAW) && same(d.zz_extra, { keep: ['me', 7] }), JSON.stringify(d));
   check('edit: the row shows the change', (await toasts(page)).includes('Bookmark saved') && /Late help, again/.test(await text(page, '.filmlist .clip[data-id="fb"]')));
 });
 
