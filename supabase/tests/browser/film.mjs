@@ -20,7 +20,7 @@ const FIX = [
   ['games', 'gbox', game('bl', -10, { us: 61, them: 55 })],
   ['statgames', day(-10), { lines: [{ id: 'p1', min: 20, pts: 12, reb: 3, ast: 2, stl: 1, blk: 0, to: 1, fgm: 5, fga: 9, tpm: 1, tpa: 3, ftm: 1, fta: 2, pf: 2, pm: 6 }] }],
   ['games', 'gzeb', game('ze', -7, { us: 50, them: 41 })],
-  ['games', 'glink', game('me', -5, { us: 40, them: 52, site: 'away', home: false, watch: 'https://example.test/film/glink' })],
+  ['games', 'glink', game('me', -5, { us: 40, them: 52, site: 'away', home: false, watch: 'https://www.nfhsnetwork.com/events/cpc/gamfilmglink' })],
   ['games', 'gcan', game('li', -3, { cancelled: true })],
   ['games', 'gtoday', game('li', 0)],
   ['games', 'gfut', game('me', 4)],
@@ -63,6 +63,13 @@ const focused = page => page.evaluate(() => { const a = document.activeElement; 
 const watchBtn = page => page.evaluate(() => { const a = document.querySelector('.head .row a.btn.gold'); return a && { label: a.textContent.trim(), href: a.href }; });
 const filmLinks = page => page.evaluate(() => [...document.querySelectorAll('a,button')].filter(e => /Review game film/.test(e.textContent)).map(e => e.getAttribute('href') || e.dataset.act));
 const until = async (fn, ms = 6000) => { const end = Date.now() + ms; for (;;) { if (await fn()) return true; if (Date.now() > end) return false; await new Promise(r => setTimeout(r, 150)); } };
+const NFHS = 'https://www.nfhsnetwork.com/events/cpc/gamfilm'; // + a game's id: its film page, with the film key at the end
+// Bookmarks are made by the browser add-on only, so the suite adds one the way the add-on does: by a message to the page.
+const addonSave = (page, key, row) => page.evaluate(([k, r]) => new Promise(res => {
+  const on = e => { const m = e.data; if (!m || m.nestFilm !== 'page' || m.req !== 1) return; window.removeEventListener('message', on); res(m); };
+  window.addEventListener('message', on); setTimeout(() => res(null), 8000);
+  window.postMessage({ nestFilm: 'addon', type: 'save', req: 1, key: k, row: r, seen: null }, location.origin);
+}), ['gamfilm' + key, row]);
 const NOTE = 'Run the lane <b>wide</b> ' + Date.now().toString(36);
 const SELECTS = ['period'];
 const tagBtn = (page, t) => page.locator(`#sheetform .tagbtn[data-tag="${t}"]`);
@@ -159,11 +166,13 @@ await step('review screen', async () => {
   let w = await watchBtn(page);
   check('review: without a saved film link the button reads "Watch on NFHS" and the shortcut shows', w.label === 'Watch on NFHS' && /nfhsnetwork\.com\/schools\//.test(w.href) && await page.locator('.linkbtn', { hasText: "Add this game's film link" }).count() === 1, JSON.stringify(w));
   await go(page, 'film-g-glink'); w = await watchBtn(page);
-  check('review: with a saved film link the button reads "Watch game film" and the shortcut is gone', w.label === 'Watch game film' && w.href === 'https://example.test/film/glink' && await page.locator('.linkbtn').count() === 0, JSON.stringify(w));
+  check('review: with a saved film link the button reads "Watch game film" and the shortcut is gone', w.label === 'Watch game film' && w.href === NFHS + 'glink' && await page.locator('.linkbtn').count() === 0, JSON.stringify(w));
+  const em = await page.evaluate(() => { const e = document.querySelector('.card .empty'), a = e.querySelector('a'); return { t: e.textContent, links: e.querySelectorAll('a').length, label: a && a.textContent, href: a && a.href }; });
+  check('review: without bookmarks it says the add-on makes them, with the NFHS link', /No bookmarks yet/.test(em.t) && /NFHS page with the Game Film add-on/.test(em.t) && em.links === 1 && em.label === 'Watch on NFHS' && em.href === NFHS + 'glink', JSON.stringify(em));
   await go(page, 'film-e-jpast'); const j = await text(page, '.head');
   check('review: a JV game', /JV ·/i.test(j) && /@ Lions W 44–39/i.test(j) && (await order(page)).join() === 'fj' && await page.locator('.cliphandle').count() === 0, j);
   await go(page, 'film-e-cpast'); const c = await text(page, '.head');
-  check('review: a C-Team game without bookmarks offers Add and no Present', /C-Team ·/i.test(c) && /vs Lions/i.test(c) && /No bookmarks yet/.test(await text(page, 'main .empty, .empty')) && await page.locator('[data-act="addFilm"]').count() === 1 && await page.locator('[data-act="filmPresent"]').count() === 0, c);
+  check('review: a C-Team game without bookmarks or a film link has no Present, no link in the message, and no way to add one here', /C-Team ·/i.test(c) && /vs Lions/i.test(c) && /No bookmarks yet/.test(await text(page, 'main .empty, .empty')) && await page.locator('.card .empty a').count() === 0 && !/Add bookmark/i.test(await page.evaluate(() => document.querySelector('main').innerText)) && await page.locator('[data-act="filmPresent"]').count() === 0, c);
   await go(page, 'film-g-nosuch');
   check('review: an unknown game says so', /Game not found/i.test(await page.evaluate(() => document.body.innerText)));
 });
@@ -182,35 +191,34 @@ await step('film link', async () => {
     const r = [];
     for (const bad of ['example.test/film', 'javascript:alert(1)', 'https://exa mple.test/x']) { await page.fill('#sf-watch', bad); r.push(await refused(page, /Watch link must start with https/)); }
     check(`film link: a ${lv} game event refuses a bad watch link`, r.every(x => x.ok) && same(doc('events', id), before), r.map(x => x.got).join(' '));
-    await page.fill('#sf-watch', 'https://example.test/film/' + id); await submit(page); await saved(page); await page.waitForTimeout(400);
+    await page.fill('#sf-watch', NFHS + id); await submit(page); await saved(page); await page.waitForTimeout(400);
     w = await watchBtn(page); const d = doc('events', id);
-    check(`film link: a ${lv} game event saves its watch link and keeps its score`, d.watch === 'https://example.test/film/' + id && (d.us ?? null) === (before.us ?? null) && (d.them ?? null) === (before.them ?? null) && w.label === 'Watch game film' && w.href === d.watch, JSON.stringify(d));
+    check(`film link: a ${lv} game event saves its watch link and keeps its score`, d.watch === NFHS + id && (d.us ?? null) === (before.us ?? null) && (d.them ?? null) === (before.them ?? null) && w.label === 'Watch game film' && w.href === d.watch, JSON.stringify(d));
   }
   await openEvent(page, 'prac', -1).catch(async () => { await showAllLevels(page); await openEvent(page, 'prac', -1); });
   check('film link: a practice has no watch field', await page.locator('#sf-watch').isHidden());
   await dropSheet(page);
 });
 
-await step('add a bookmark', async () => {
+await step('a bookmark from the add-on', async () => {
   await go(page, 'film-g-glink');
-  await page.click('[data-act="addFilm"]'); await page.waitForSelector('#sheetform');
-  const all = { t: '12:34', end: '12:50', period: '2', clock: '3:21', us: '20', them: '18', tags: ['Transition'], note: NOTE, clip: 'https://example.test/clip/new?x=1&y=2' };
-  await fill(page, all); const t0 = Date.now(); await submit(page); await saved(page); await page.waitForTimeout(400);
+  const all = { t: '12:34', end: '12:50', period: '2', clock: '3:21', us: 20, them: 18, tags: ['Transition'], note: NOTE, clip: 'https://example.test/clip/new?x=1&y=2' };
+  const t0 = Date.now(), r1 = await addonSave(page, 'glink', { id: 'fnew1', ...all, ts: t0 }); await page.waitForTimeout(400);
   const m = marksOf('glink'), d = (m[0] || {}).data || {};
-  check('add: every field is saved under the varsity game', m.length === 1 && same(without(d, 'author', 'ts'), { ...all, us: 20, them: 18, ref: { kind: 'game', id: 'glink' }, level: 'V' }) && !!d.author && Math.abs(d.ts - t0) < 60000, JSON.stringify(d));
+  check('add: every field is saved under the varsity game', r1?.ok === true && m.length === 1 && same(without(d, 'author', 'ts'), { ...all, ref: { kind: 'game', id: 'glink' }, level: 'V' }) && !!d.author && Math.abs(d.ts - t0) < 60000, JSON.stringify(d));
   const row = await text(page, '.filmlist .clip');
-  check('add: the row shows it without a reload', (await toasts(page)).includes('Bookmark added') && /12:34 to 12:50/.test(row) && /Transition/i.test(row) && /Q2 3:21 · 20–18/.test(row) && row.includes(NOTE), row);
+  check('add: the row shows it without a reload', /12:34 to 12:50/.test(row) && /Transition/i.test(row) && /Q2 3:21 · 20–18/.test(row) && row.includes(NOTE), row);
   await go(page, 'film-e-cpast');
-  await page.click('[data-act="addFilm"]'); await page.waitForSelector('#sheetform');
-  await fill(page, { t: '1:02:03', clip: 'example.test/clip/c' }); await submit(page); await saved(page); await page.waitForTimeout(400);
+  await addonSave(page, 'cpast', { id: 'fnew2', t: '1:02:03', end: '', clip: 'https://example.test/clip/c', ts: Date.now() }); await page.waitForTimeout(400);
   const c = (marksOf('cpast')[0] || {}).data || {};
   check('add: a C-Team bookmark points at the event and leaves out blank fields', same(without(c, 'author', 'ts'), { ref: { kind: 'event', id: 'cpast' }, level: 'C', t: '1:02:03', clip: 'https://example.test/clip/c' }), JSON.stringify(c));
 });
 
 await step('validation', async () => {
-  const n = count();
-  await go(page, 'film-e-jtoday');
-  await page.click('[data-act="addFilm"]'); await page.waitForSelector('#sheetform');
+  sql(`insert into docs (coll, id, data) values ('film','ftoday','${JSON.stringify(mark('event', 'jtoday', 'JV', '5:00', 3000))}')`);
+  const n = count(), was = doc('film', 'ftoday');
+  await go(page, 'film-e-jtoday'); await until(async () => (await order(page)).join() === 'ftoday');
+  await page.click('[data-act="editFilm"][data-id="ftoday"]'); await page.waitForSelector('#sheetform');
   const blank = { t: '5:00', end: '', period: '', clock: '', us: '', them: '', note: '', clip: '' };
   const bad = async (name, msg, cases) => {
     const r = [];
@@ -231,10 +239,10 @@ await step('validation', async () => {
   await page.evaluate(() => { document.querySelector('#sf-note').value = 'x'.repeat(601); }); // past the field's own limit
   const long = await refused(page, /Note must be 600 characters or fewer/);
   check('validation: a longer note is refused', long.ok, long.got);
-  check('validation: nothing refused was saved', count() === n, `${count()} of ${n}`);
-  await fill(page, { ...blank, us: '0', them: '0', note: 'x'.repeat(600) }); await submit(page); await saved(page);
+  check('validation: nothing refused was saved', count() === n && same(doc('film', 'ftoday'), was), `${count()} of ${n}`);
+  await fill(page, { ...blank, us: '0', them: '0', note: 'x'.repeat(600), clip: 'example.test/clip/c' }); await submit(page); await saved(page);
   const d = (marksOf('jtoday')[0] || {}).data || {};
-  check('validation: a 600-character note and a 0–0 score are accepted', d.us === 0 && d.them === 0 && (d.note || '').length === 600 && d.level === 'JV', JSON.stringify(without(d, 'note')));
+  check('validation: a 600-character note, a 0–0 score and a clip link without https:// are accepted', d.clip === 'https://example.test/clip/c' && d.us === 0 && d.them === 0 && (d.note || '').length === 600 && d.level === 'JV', JSON.stringify(without(d, 'note')));
 });
 
 await step('edit', async () => {
