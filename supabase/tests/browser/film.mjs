@@ -303,6 +303,21 @@ await step('reorder', async () => {
   check('order: moving and sorting kept the drawing and the unknown field', same(doc('film', 'fb').draw, DRAW) && same(doc('film', 'fb').zz_extra, { keep: ['me', 7] }));
 });
 
+await step('bookmarks in the same second', async () => {
+  // By ts alone, or by t alone, the order would be another one. eb has an exact time that does not fit its t, so it counts as 5:00.
+  const ids = ['ed', 'eb', 'ec', 'ea'], at = { ea: ['5:00', 300.9, 1], eb: ['5:00', 250, 2], ec: ['5:00', 300.25, 3], ed: ['4:59', 299.99, 4] }, exact = () => ids.map(i => doc('film', i)?.ts0).join();
+  sql(`insert into docs (coll, id, data) values ${Object.entries(at).map(([id, [t, ts0, ts]]) => `('film','${id}','${JSON.stringify(mark('game', 'gtoday', 'V', t, ts, { ts0 }))}')`).join(',')}`);
+  await go(page, 'film-g-gtoday'); await until(async () => (await order(page)).length === 4);
+  await checkNums(page, 'bookmarks in the same second are in film order', ids);
+  await page.focus('.filmlist .clip[data-id="ed"] .cliphandle'); await page.keyboard.press('ArrowDown');
+  await until(() => ords('film', ids).join() === '1,0,2,3'); await page.waitForTimeout(1500);
+  const moved = (await order(page)).join(), kept = exact();
+  await page.click('[data-act="filmTimeOrder"]'); await until(() => ids.every(i => !('ord' in doc('film', i)))); await page.waitForTimeout(500);
+  check('exact time: moving a bookmark keeps it', moved === 'eb,ed,ec,ea' && kept === '299.99,250,300.25,300.9', moved + ' ' + kept);
+  check('exact time: "Sort by film time" goes by it and keeps it', (await order(page)).join() === ids.join() && exact() === kept, (await order(page)).join() + ' ' + exact());
+  sql(`delete from docs where coll='film' and id in ('ea','eb','ec','ed')`); await until(async () => (await order(page)).length === 0);
+});
+
 await step('presentation', async () => {
   await go(page, 'film-g-gbox');
   const start = async () => { await page.click('[data-act="filmPresent"]'); await page.waitForSelector('.filmpres #fpbody .fptime'); await page.waitForTimeout(250); };

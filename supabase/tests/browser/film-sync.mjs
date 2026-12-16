@@ -126,7 +126,7 @@ await step('signed out and player', async () => {
 await step('coach: hello', async () => {
   await login(page, 'coach'); await go(page, 'film-e-fsync-jv'); await page.waitForTimeout(600);
   check('coach: the page sends nothing until the add-on says hello', (await got(page)).length === 0, J(await got(page)));
-  check('coach: hello is answered with ready, which carries no data', await hello(page) && same((await got(page))[0], { nestFilm: 'page', type: 'ready' }), J(await got(page)));
+  check('coach: hello is answered with ready, which carries no data and says exact film times are kept', await hello(page) && same((await got(page))[0], { nestFilm: 'page', type: 'ready', exact: true }), J(await got(page)));
   await clear(page); await hello(page);
   check('coach: a second hello is answered again', (await got(page)).filter(m => m.type === 'ready').length === 1);
 });
@@ -241,6 +241,33 @@ await step('film time of a stroke', async () => {
   const u = await rowOf(page, 'fsync-at'), none = moved.map(({ a, ...k }) => k), s3 = await save(page, { ...u, draw: none, ts: Date.now() }, u.ts);
   check('stroke time: taking it off is an edit too', s3.ok && same(doc('film', 'fsync-at').draw, none));
   await ask(page, 'remove', { key: K.jv, id: 'fsync-at', seen: s3.ts });
+});
+
+await step('exact film time', async () => {
+  // y is made after z but lies before it in the film, in the same second
+  const sz = await save(page, { id: 'fsync-tz', t: '4:35', ts0: 275.8, ts: 100 }, null), sy = await save(page, { id: 'fsync-ty', t: '4:35', ts0: 275.15, ts: 200 }, null), p = await ask(page, 'pull', { keys: [K.jv], pages: {} });
+  const mine = p.games[K.jv].rows.filter(r => /^fsync-t[yz]$/.test(r.id));
+  check('exact: kept and sent back, and the pull says so', sz.ok && sy.ok && p.exact === true && doc('film', 'fsync-tz').ts0 === 275.8 && same(mine.map(r => [r.id, r.ts0]), [['fsync-ty', 275.15], ['fsync-tz', 275.8]]), J(mine));
+  check('exact: a bookmark without one is sent without the field', !p.games[K.jv].rows.some(r => 'ts0' in r && !/^fsync-t/.test(r.id)));
+  let r = await rowOf(page, 'fsync-ty'); const { ts0, ...old } = r, st = all(), e = await save(page, { ...old, ts: Date.now() }, r.ts);
+  check('exact: an older add-on sending the bookmark back without it changes nothing', e.ok && e.ts === r.ts && all() === st, J(e));
+  const s1 = await save(page, { ...old, note: 'Older add-on', ts: Date.now() }, r.ts), d1 = doc('film', 'fsync-ty');
+  check('exact: nor does its edit of something else take it off', s1.ok && d1.ts0 === 275.15 && d1.note === 'Older add-on', J(d1));
+  const bad = [null, '275.2', {}, true, NaN, Infinity, -0.5, 86400.5, 275.123, 274.99, 276], wrong = [];
+  for (const [i, x] of bad.entries()) { r = await rowOf(page, 'fsync-ty'); const a = await save(page, { ...r, ts0: x, note: 'Bad ' + i, ts: Date.now() }, r.ts), b = await save(page, { id: 'fsync-tb' + i, t: '4:35', ts0: x, ts: 5 }, null), d = doc('film', 'fsync-ty'), n = doc('film', 'fsync-tb' + i);
+    if (!a.ok || d.note !== 'Bad ' + i || d.ts0 !== 275.15 || !b.ok || !n || 'ts0' in n) wrong.push(String(x) + ' ' + J([a, d, b, n])); await ask(page, 'remove', { key: K.jv, id: 'fsync-tb' + i, seen: 5 }); }
+  check(`exact: ${bad.length} kinds that do not fit are dropped, and the bookmark is saved`, !wrong.length, wrong.join('; '));
+  r = await rowOf(page, 'fsync-ty'); const s2 = await save(page, { ...r, ts0: 275.9, ts: Date.now() }, r.ts), d2 = doc('film', 'fsync-ty'), s3 = await save(page, { ...r, ts0: 275.9, ts: Date.now() }, s2.ts);
+  check('exact: changing only that is an edit, sending it again is not', s2.ok && s2.ts > r.ts && d2.ts0 === 275.9 && s3.ts === s2.ts, J([s2, s3]));
+  await until(async () => (await order(page)).includes('fsync-tz,fsync-ty'));
+  await form(page, 'fsync-ty'); await page.fill('#sf-note', 'On the page'); await submit(page); await shut(page); const d3 = doc('film', 'fsync-ty');
+  await del(page, 'fsync-ty'); const gone = doc('film', 'fsync-ty') === null; await undo(page);
+  check('exact: an edit of the note on the page keeps it, and so does Undo of a delete', d3.note === 'On the page' && d3.ts0 === 275.9 && gone && (await rowOf(page, 'fsync-ty'))?.ts0 === 275.9, J(d3));
+  await form(page, 'fsync-ty'); await page.fill('#sf-t', '4:36'); await submit(page); await shut(page); const d4 = doc('film', 'fsync-ty'), r4 = await rowOf(page, 'fsync-ty');
+  check('exact: changing the film time on the page drops it', d4.t === '4:36' && !('ts0' in d4) && !('ts0' in r4), J(d4));
+  const z = await rowOf(page, 'fsync-tz'), { ts0: was, ...bare } = z, s5 = await save(page, { ...bare, t: '4:40', ts: Date.now() }, z.ts);
+  check('exact: so does an older add-on changing the film time', was === 275.8 && s5.ok && !('ts0' in doc('film', 'fsync-tz')), J(doc('film', 'fsync-tz')));
+  for (const id of ['fsync-ty', 'fsync-tz']) await ask(page, 'remove', { key: K.jv, id, seen: (await rowOf(page, id)).ts });
 });
 
 await step('other senders', async () => {

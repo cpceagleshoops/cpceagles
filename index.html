@@ -1105,10 +1105,11 @@ button.gset:active{opacity:.7}
                 Only the author (by = my email) or an admin can change or delete one (database rule).
        gscout_conf {n, reset, ot}  id = "timeouts": default timeout rules; a session can override with gscout.to
        film     {ref:{kind:"game|event", id}, level:"V|JV|C", t:"m:ss or h:mm:ss" (film time, start), end?, period?:"1|2|3|4|OT", clock?:"m:ss",
-                 us?, them?, tags?:["Offense", …] (1 to 8, see filmTag), note? (max 600), clip?:"https://…" (NFHS clip link), draw?, author, ord?, ts}
+                 us?, them?, tags?:["Offense", …] (1 to 8, see filmTag), note? (max 600), clip?:"https://…" (NFHS clip link), draw?, author, ord?, ts0?, ts}
                 Game film bookmarks (coaches only; players never read them, by the database rule and by the page). ref points at a varsity
                 game ("game", games id) or a JV/C-Team game event ("event", events id). ord is set once a coach reorders; without it the
-                order is film time. draw belongs to the browser add-on (strokes {c:"#rrggbb", w, p:[[x,y],…], a?}; a is the film time in seconds
+                order is film time. ts0 is that time exactly, in seconds with at most two decimals, from the browser add-on: it only orders
+                bookmarks made in the same second, always lies in the second t shows, and goes when t is changed. draw belongs to the browser add-on (strokes {c:"#rrggbb", w, p:[[x,y],…], a?}; a is the film time in seconds
                 the stroke belongs to, where the add-on pauses the film; without it, the bookmark's start): the page only marks that there is
                 one, and never edits or drops it. Bookmarks from before tags have cat:"off|def|trans|press|inb|other" instead: it reads as
                 the matching tag, and the next edit replaces it with tags. ts is the last edit of the bookmark itself (not of its place in the order).
@@ -2679,9 +2680,12 @@ const FILM_PERIODS=[["1","Q1"],["2","Q2"],["3","Q3"],["4","Q4"],["OT","OT"]];
 const FILM_T=/^\d{1,2}(:[0-5]\d){1,2}$/;/* m:ss or h:mm:ss */
 const FILM_GRIP='<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><g fill="currentColor"><circle cx="5" cy="3" r="1.3"/><circle cx="9" cy="3" r="1.3"/><circle cx="5" cy="7" r="1.3"/><circle cx="9" cy="7" r="1.3"/><circle cx="5" cy="11" r="1.3"/><circle cx="9" cy="11" r="1.3"/></g></svg>';
 const filmSecs=t=>FILM_T.test(String(t||""))?String(t).split(":").reduce((a,x)=>a*60+ +x,0):null;
+/* The exact film time of a bookmark (ts0), or null when it has none that fits its t */
+const filmExact=b=>typeof b.ts0==="number"&&b.ts0>=0&&b.ts0<=86400&&Math.round(b.ts0*100)/100===b.ts0&&Math.floor(b.ts0)===filmSecs(b.t)?b.ts0:null;
+const filmAt=b=>filmExact(b)??filmSecs(b.t)??1e9;
 const filmAll=()=>isCoach()?items("film").filter(b=>b&&b.ref):[];
 /* One game's bookmarks. A saved manual order (ord) wins; bookmarks without one follow in film-time order. */
-function filmFor(kind,id){return filmAll().filter(b=>b.ref.kind===kind&&b.ref.id===id).sort((a,b)=>((a.ord??1e9)-(b.ord??1e9))||((filmSecs(a.t)??1e9)-(filmSecs(b.t)??1e9))||((a.ts||0)-(b.ts||0))||String(a.id).localeCompare(String(b.id)))}
+function filmFor(kind,id){return filmAll().filter(b=>b.ref.kind===kind&&b.ref.id===id).sort((a,b)=>((a.ord??1e9)-(b.ord??1e9))||(filmAt(a)-filmAt(b))||((a.ts||0)-(b.ts||0))||String(a.id).localeCompare(String(b.id)))}
 /* A row's number is its place in that order, as the presentation counts it ("3 of 33"). It is never saved. After a move the rows are
    counted again as they stand: the number shown, and the one in each button's label. */
 function filmRenumber(list){[...list.querySelectorAll(".clip")].forEach((r,i)=>{r.querySelector(".fbn b").textContent=i+1;r.querySelectorAll("[aria-label]").forEach(e=>e.setAttribute("aria-label",e.getAttribute("aria-label").replace(/bookmark \d+/,"bookmark "+(i+1))))})}
@@ -2770,6 +2774,7 @@ function filmDoc(b,g,v,bad){
   const doc={...b,ref:{kind:g.kind,id:g.id},level:g.levels.includes(b.level)?b.level:g.levels.includes(filmLevel)?filmLevel:g.levels[0],t:v.t,author:b.author||user.cid||"coach",ts:filmStamp(b)};
   const opt=(k,x)=>{if(x==null||x==="")delete doc[k];else doc[k]=x};
   opt("end",v.end);opt("period",v.period);opt("clock",v.clock);opt("us",v.us);opt("them",v.them);opt("tags",v.tags.length?v.tags:null);delete doc.cat;opt("note",v.note);opt("clip",clip);
+  if(filmExact(doc)==null)delete doc.ts0;/* the film time was changed */
   return doc}
 function filmSheet(b){if(!isCoach()||!b||!b.ref)return;const g=filmGame(b.ref.kind,b.ref.id);if(!g)return;
   openSheet({title:"Edit bookmark",intro:esc(g.title)+" · "+esc(shortDate(g.date))+". Film time is where the moment starts in the film.",
@@ -2804,13 +2809,15 @@ document.addEventListener("keydown",e=>{if(!$("#sheetroot .filmpres")||$("#cfmro
    Nothing is answered unless a coach or admin is signed in and the data is loaded; until the add-on says hello the page sends nothing.
    Everything that arrives is untrusted: filmIn/filmDraw check each field with the form's rules, and unknown fields are ignored.
      add-on → page  {nestFilm:"addon", type:"hello"} | {…, req, type:"pull", keys, pages} | {type:"save", key, row, seen} | {type:"remove", key, id, seen} | {type:"link", key, url, ref, replace}
-     page → add-on  {nestFilm:"page", type:"ready"} (signed in, or data changed) | {type:"off"} | {type:"reply", req, ok, …}
+     page → add-on  {nestFilm:"page", type:"ready", exact:true} (the answer to hello, signed in, or data changed) | {type:"off"} | {type:"reply", req, ok, …}
    tags is a list of 1 to 8 tags as filmTag keeps them, no two alike but for case; leave it out when there are none. cat, the old single category
    (off, def, trans, press, inb, other), is still taken from a row without tags and kept as the matching tag; the page only ever sends tags.
+   ts0 is the exact film time in seconds (0 to 86400, at most two decimals), in the same whole second as t. It is optional, and one that doesn't fit is
+   ignored, not refused. A save without it keeps the stored one while t stays in that second. exact:true in ready and in a pull's reply says this page keeps it.
    draw is a list of strokes {c:"#rrggbb", w, p:[[x,y],…], a?}: w up to 40, x and y from 0 to 1, a the film time in seconds (0 to 86400, at most two
    decimals; left out means the bookmark's start). At most 200 strokes, 4000 points in one and 20000 in all. One bad stroke refuses the whole save.
    seen is the ts of the copy the add-on last got from here, null if it never had one. Replies:
-     pull   {ok:true, games:{key: {state:"linked", ref, rows:[{id, ts, …the form's fields, draw}]} | {state:"double"} | {state:"none", choices:[{kind, id, label, watch}]}}}
+     pull   {ok:true, exact:true, games:{key: {state:"linked", ref, rows:[{id, ts, …the form's fields, ts0, draw}]} | {state:"double"} | {state:"none", choices:[{kind, id, label, watch}]}}}
             rows is the whole list: a row the add-on had that is gone from it was deleted, and one that is back was restored. A new ref means the film was linked to another game.
      save   {ok:true, ts} with the ts it is stored under: the row's own, unless that was ahead of the clock or not later than the copy it replaces
      other  {ok:true}
@@ -2837,7 +2844,7 @@ function filmIn(row){const v={};for(const f of FILM_FIELDS){if(f.type==="tags"){
     if(num?!(Number.isInteger(x)&&x>=f.lo&&x<=f.hi):f.type==="select"?!f.options.some(o=>o[0]===x):!(typeof x==="string"&&x.length<=f.max))filmNo("That bookmark's "+f.label.toLowerCase()+" isn't valid");
     v[f.key]=typeof x==="string"?x.trim():x}
   return v}
-const filmOut=b=>{const o={id:b.id,ts:+b.ts||0};for(const f of FILM_FIELDS)if(f.type==="tags"){const t=filmTags(b);if(t.length)o.tags=t}else if(b[f.key]!=null&&b[f.key]!=="")o[f.key]=b[f.key];const d=filmDraw(b.draw);if(d)o.draw=d;return o};
+const filmOut=b=>{const o={id:b.id,ts:+b.ts||0};for(const f of FILM_FIELDS)if(f.type==="tags"){const t=filmTags(b);if(t.length)o.tags=t}else if(b[f.key]!=null&&b[f.key]!=="")o[f.key]=b[f.key];const x=filmExact(b);if(x!=null)o.ts0=x;const d=filmDraw(b.draw);if(d)o.draw=d;return o};
 /* Every game with its own film link: film key (any whole part of the address) → the games whose link has it */
 function filmKeys(){const m=new Map();const add=(kind,x)=>{if(filmOwnLink(x))new Set(String(x.watch).split(/[^A-Za-z0-9]+/)).forEach(k=>{if(FILM_KEY.test(k)){if(!m.has(k))m.set(k,[]);m.get(k).push({kind,id:x.id})}})};
   items("games").forEach(g=>add("game",g));items("events").filter(e=>e.kind==="game").forEach(e=>add("event",e));return m}
@@ -2858,7 +2865,7 @@ async function filmServe(m){
     const n=new Set(filmAll().map(b=>filmRefKey(b.ref)));map.forEach((gs,k)=>{if(gs.some(r=>n.has(filmRefKey(r))&&new RegExp("^https?://[^/]*\\bnfhsnetwork\\.com/events/[^/]+/"+k+"\\b","i").test(get(r.kind==="game"?"games":"events",r.id).watch)))want.add(k)});
     want.forEach(k=>{const gs=map.get(k)||[];out[k]=gs.length>1?{state:"double"}:gs.length?{state:"linked",ref:filmRefKey(gs[0]),rows:filmFor(gs[0].kind,gs[0].id).filter(b=>filmIdOk(b.id)).map(filmOut)}
       :{state:"none",choices:Object.hasOwn(pages,k)&&typeof pages[k]==="string"?filmChoices(pages[k]):[]}});
-    return{ok:true,games:out}}
+    return{ok:true,exact:true,games:out}}
   if(typeof m.key!=="string"||!FILM_KEY.test(m.key))filmNo("That isn't a film key");
   /* a delete has no version guard of its own, so look at the server's copy first: a newer edit there must win */
   if(m.type==="remove"&&SB&&filmIdOk(m.id))await sbRefetchDoc("film",m.id);
@@ -2882,6 +2889,7 @@ async function filmServe(m){
   const row=m.row,v=filmIn(row),at=Number.isFinite(row.ts)&&row.ts>0?Math.min(row.ts,Date.now()):Date.now();
   const draw=row.draw==null?null:filmDraw(row.draw)||filmNo("That drawing isn't valid");
   const doc=filmDoc(cur||{},g,v,(k,t)=>filmNo(t));if(draw)doc.draw=draw;else if(filmDraw(doc.draw))delete doc.draw;
+  const exact=filmExact({t:v.t,ts0:row.ts0});if(exact!=null)doc.ts0=exact;/* else filmDoc kept the stored one if it still fits */
   const same=cur&&JSON.stringify({...filmOut(doc),ts:0})===JSON.stringify({...filmOut(cur),ts:0});
   if(here&&same)return{ok:true,ts:+cur.ts||0};/* nothing new (an echo, or a save whose reply got lost): no write, so nothing to announce */
   if(here&&stale||!cur&&m.seen!==null)return{ok:false,changed:true};
@@ -2900,7 +2908,7 @@ function filmPing(){if(!filmLink.on)return;clearTimeout(filmLink.t);filmLink.t=s
   /* only what a pull depends on, in a fixed order: the server's echo of a save has its fields in another order and is not a change */
   const list=(c,f)=>Object.entries(store[c]).filter(x=>x[1]).map(([id,x])=>JSON.stringify([id,...f(x)])).sort();
   const sig=JSON.stringify([list("film",b=>[b.ts,b.ord,b.ref&&filmRefKey(b.ref)]),list("games",g=>[g.date,g.opp,g.watch,g.cancelled]),list("events",e=>e.kind==="game"?[e.date,e.title,e.teams,e.watch,e.cancelled]:[])]);
-  if(!L.ready||sig!==L.sig){L.ready=true;L.sig=sig;filmTell({type:"ready"})}},150)}
+  if(!L.ready||sig!==L.sig){L.ready=true;L.sig=sig;filmTell({type:"ready",exact:true})}},150)}
 window.addEventListener("message",e=>{if(e.source!==window||location.origin==="null"||e.origin!==location.origin)return;const m=e.data;if(!m||typeof m!=="object"||m.nestFilm!=="addon")return;
   if(m.type==="hello"){filmLink.on=true;filmLink.ready=false;filmPing();return}
   if(!filmReady()||!Number.isSafeInteger(m.req))return;
