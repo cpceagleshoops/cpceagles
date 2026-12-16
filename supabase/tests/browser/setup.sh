@@ -11,6 +11,7 @@ W="$HERE/.work"; mkdir -p "$W/site" "$W/feeds"
 SUPABASE=${SUPABASE_CLI:-supabase}; DOCKER=${DOCKER:-docker}; DENO=${DENO:-deno}
 DB_CONTAINER=${DB_CONTAINER:-supabase_db_cpceagles}
 PASS=local-test-pass-123; TEAM_PASS=local-team-pass-123
+PAGE_PORT=${PAGE_PORT:-8090}
 
 (cd "$ROOT" && "$SUPABASE" status -o env) > "$W/status.env"
 . "$W/status.env"
@@ -22,6 +23,7 @@ export ARBITER_SYNC_TOKEN="local-browser-tests-worker-token-0000"
 export PUBLISHABLE_KEY="${PUBLISHABLE_KEY:-$ANON_KEY}"
 export DOCKER="$DOCKER"
 export DB_CONTAINER="$DB_CONTAINER"
+export PAGE_PORT="$PAGE_PORT"
 ENV
 . "$W/env.sh"
 
@@ -43,6 +45,10 @@ do $$ declare l text; v_id uuid; begin
   end loop; end $$;
 SQL
 
+# Game film bookmarks are coach-only. A stack started before that migration existed lacks the rule,
+# so it is applied here; the file sets the whole read policy and is safe to run again.
+"$DOCKER" exec -i "$DB_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 -q < "$ROOT/supabase/migrations/20261216000001_film_coach_only.sql"
+
 # A local certificate authority and server certificate for the fixture feed server.
 if [ ! -f "$W/cert.pem" ] || ! openssl x509 -checkend 86400 -noout -in "$W/cert.pem" >/dev/null 2>&1; then
   printf 'subjectAltName=IP:127.0.0.1\nbasicConstraints=critical,CA:FALSE\nkeyUsage=critical,digitalSignature,keyEncipherment\nextendedKeyUsage=serverAuth\n' > "$W/ext.cnf"
@@ -58,16 +64,16 @@ sed -E -e "s#https://[a-z0-9]+\.supabase\.co#$API_URL#g" -e "s#sb_publishable_[A
 
 sh "$HERE/gen-feeds.sh" 3
 pkill -f "$HERE/feed-server.py" 2>/dev/null || true
-pkill -f "http.server 8090 --bind 127.0.0.1 --directory $W/site" 2>/dev/null || true
+pkill -f "http.server $PAGE_PORT --bind 127.0.0.1 --directory $W/site" 2>/dev/null || true
 pkill -f "arbiter-sync/index.ts" 2>/dev/null || true
 sleep 1
-for port in 8443 8090 8000; do
+for port in 8443 $PAGE_PORT 8000; do
   if lsof -nP -iTCP:$port -sTCP:LISTEN >/dev/null 2>&1; then echo "Port $port is in use by another process; stop it and run setup.sh again"; exit 1; fi
 done
 nohup python3 "$HERE/feed-server.py" > "$W/feed-server.log" 2>&1 < /dev/null &
-nohup python3 -m http.server 8090 --bind 127.0.0.1 --directory "$W/site" > "$W/site.log" 2>&1 < /dev/null &
+nohup python3 -m http.server $PAGE_PORT --bind 127.0.0.1 --directory "$W/site" > "$W/site.log" 2>&1 < /dev/null &
 cd "$ROOT"
 DENO_NO_UPDATE_CHECK=1 DENO_CERT="$W/ca.pem" nohup "$DENO" run --allow-net --allow-env --allow-read=supabase/functions/arbiter-sync supabase/functions/arbiter-sync/index.ts > "$W/worker.log" 2>&1 < /dev/null &
 cd "$HERE"
 sleep 6
-echo "feed server: $(curl -s -m 5 --cacert "$W/ca.pem" -o /dev/null -w '%{http_code}' https://127.0.0.1:8443/v.ics)  page: $(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8090/index.html)  worker: $(sh "$HERE/sync.sh" | cut -c1-60)"
+echo "feed server: $(curl -s -m 5 --cacert "$W/ca.pem" -o /dev/null -w '%{http_code}' https://127.0.0.1:8443/v.ics)  page: $(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:$PAGE_PORT/index.html)  worker: $(sh "$HERE/sync.sh" | cut -c1-60)"
