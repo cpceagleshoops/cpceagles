@@ -204,6 +204,32 @@ await step('film link', async () => {
   await dropSheet(page);
 });
 
+await step('a bookmark opens its film', async () => {
+  const film = NFHS + 'open?from=share', rows = { 'fo a#1': ['2:00', 1, { note: 'Skip pass', end: '2:10', clip: 'https://example.test/clip/fo' }], fo2: ['3:00', 2, { note: 'Box out' }] };
+  sql(`insert into docs (coll, id, data) values ${[['events', 'jopen', event('JV', 'JV: vs Cranes', -1, { watch: film + '#old' })], ['events', 'jelse', event('JV', 'JV: vs Wrens', -1, { watch: 'https://example.test/film' })], ['film', 'fo3', mark('event', 'jelse', 'JV', '1:00', 1)],
+    ...Object.entries(rows).map(([id, [t, ts, x]]) => ['film', id, mark('event', 'jopen', 'JV', t, ts, x)])].map(([c, id, d]) => `('${c}','${id}','${JSON.stringify(d)}')`).join(',')}`);
+  const links = () => page.evaluate(() => [...document.querySelectorAll('.filmlist .clip')].map(c => { const a = c.querySelector('.fbgo a'); return a ? [a.getAttribute('href'), a.getAttribute('aria-label'), a.target, a.rel].join(' ') : '-'; }));
+  const hints = () => page.locator('.fbhint').count(), want = [['fo%20a%231', 1, '2:00'], ['fo2', 2, '3:00']].map(([id, n, t]) => `${film}#nest=${id} Watch bookmark ${n} at ${t} on NFHS _blank noopener`);
+  await go(page, 'film-e-jelse'); await until(async () => (await order(page)).join() === 'fo3');
+  check('open: a film on another site has no row links and no hint', (await links()).join() === '-' && await hints() === 0);
+  await go(page, 'film-g-gbox'); check('open: nor has a game without a film link', (await links()).join() === '-,-,-' && await hints() === 0);
+  await go(page, 'film-e-jopen'); await until(async () => (await order(page)).length === 2); const got = await links();
+  check('open: each row links to the film at its bookmark, keeping the query and replacing the fragment', got.join() === want.join(), got.join());
+  check('open: one hint says what the add-on adds', await hints() === 1 && /Opens at that moment if the Game Film add-on is installed/.test(await text(page, '.fbhint')));
+  const ctx = page.context(); await ctx.route(/nfhsnetwork\.com|example\.test/, r => r.fulfill({ contentType: 'text/html', body: 'film' }));
+  const opens = async (sel, at) => { const [p] = await Promise.all([ctx.waitForEvent('page'), page.click(sel, at)]); await p.waitForLoadState(); const r = [p.url(), await p.evaluate(() => window.opener === null)]; await p.close(); return r.join(' '); };
+  const a = '.clip[data-id="fo2"] ', o = [await opens(a + '.ts'), await opens(a + '.fbb', { position: { x: 150, y: 8 }, force: true }), await opens('.clip[data-id="fo a#1"] .playic')];
+  check('open: the time and the note area open the film, which gets no handle on this page; Play clip still opens the clip', o.join() === [film + '#nest=fo2 true', film + '#nest=fo2 true', 'https://example.test/clip/fo true'].join(), o.join());
+  await page.click(a + '[data-act="editFilm"]'); await page.waitForSelector('#sheetform'); const edit = await page.inputValue('#sf-t') === '3:00' && ctx.pages().length === 1; await dropSheet(page);
+  await page.focus(a + '.cliphandle'); await page.keyboard.press('ArrowUp'); const moved = await links(); await until(() => ords('film', ['fo2', 'fo a#1']).join() === '0,1'); await page.waitForTimeout(1500);
+  check('open: Edit and reordering work as before, and the link label takes the new number', edit && moved[0] === want[1].replace('bookmark 2', 'bookmark 1') && (await links()).join() === moved.join(), moved.join());
+  await page.click('[data-act="filmPresent"]'); await page.waitForSelector('#fpbody .fpwatch'); const now = () => page.evaluate(() => { const e = document.querySelector('#fpbody .fpwatch'); return [e.getAttribute('href'), e.getAttribute('aria-label'), e.target, e.rel].join(' '); });
+  const p1 = await now(), po = await opens('.fpwatch'); await page.click('#fpnext'); const p2 = await now(); await page.keyboard.press('Escape'); await page.waitForSelector('.filmpres', { state: 'detached' });
+  check('open: Present has the link of the bookmark it shows', [p1, p2].join() === moved.join() && po === film + '#nest=fo2 true', [p1, p2, po].join());
+  await ctx.unroute(/nfhsnetwork\.com|example\.test/);
+  sql(`delete from docs where (coll='film' or coll='events') and id in ('jopen','jelse','fo3','fo2','fo a#1')`); await page.waitForTimeout(600);
+});
+
 await step('a bookmark from the add-on', async () => {
   await go(page, 'film-g-glink');
   const all = { t: '12:34', end: '12:50', period: '2', clock: '3:21', us: 20, them: 18, tags: ['Transition'], note: NOTE, clip: 'https://example.test/clip/new?x=1&y=2' };
