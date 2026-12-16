@@ -1023,7 +1023,9 @@ button.gset:active{opacity:.7}
 @media (max-width:600px){.filmrow .right{flex-direction:column;align-items:flex-end;gap:4px}}
 .filmgo{margin-left:10px}
 .filmtools{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}.filmtools h2{margin:0}
-.clip.fb{grid-template-columns:auto minmax(0,1fr) auto;align-items:start}.clip.fb.re{grid-template-columns:auto auto minmax(0,1fr) auto}.clip.fb .cliphandle{align-self:center}
+.clip.fb{grid-template-columns:auto auto minmax(0,1fr) auto;align-items:start}.clip.fb.re{grid-template-columns:auto auto auto minmax(0,1fr) auto}.clip.fb .cliphandle{align-self:center}
+.fbn{min-width:calc(var(--fbn,2)*1.2ch);/* equal-width figures are a little wider than 1ch */text-align:right;font-family:var(--display);font-size:17px;color:var(--muted)}.fbn b{font-weight:600}
+@media (max-width:600px){.clip.fb{column-gap:9px}}
 .fbt{display:flex;flex-direction:column;min-width:48px}.fbt .ts{font-size:17px}
 .fbmeta{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}.fbmeta .fbsb{font-weight:600;color:var(--ink)}
 /* tags: on/off buttons in the bookmark form and above the presentation */
@@ -2645,6 +2647,7 @@ async function rptSave(id,html,name,edited){if(!isCoach())return;const doc={html
 let clipDrag=null;
 function clipsFor(opp){return items("clips").filter(x=>x.opp===opp).map((c,i)=>[c,i]).sort((a,b)=>((a[0].ord??1e9)-(b[0].ord??1e9))||(a[1]-b[1])).map(x=>x[0])}
 async function clipSaveOrder(list){const ids=[...list.querySelectorAll(".clip[data-id]")].map(r=>r.dataset.id);const coll=list.dataset.coll==="film"?"film":"clips";/* game film bookmarks reorder with the same handles */const cur=new Map(items(coll).map(c=>[c.id,c]));
+  if(coll==="film")filmRenumber(list);/* at once: saving a long list takes a moment */
   const todo=ids.map((id,i)=>[id,i]).filter(([id,i])=>cur.get(id)&&cur.get(id).ord!==i);
   try{await Promise.all(todo.map(([id,i])=>{const c={...cur.get(id)};c.ord=i;return saveDoc(coll,id,c)}));if(todo.length)toast(coll==="film"?"Bookmark order saved":"Film order saved")}catch(e){toast("Couldn't save the new order",true)}
   clipDrag=null;flushRender();render()}
@@ -2679,6 +2682,9 @@ const filmSecs=t=>FILM_T.test(String(t||""))?String(t).split(":").reduce((a,x)=>
 const filmAll=()=>isCoach()?items("film").filter(b=>b&&b.ref):[];
 /* One game's bookmarks. A saved manual order (ord) wins; bookmarks without one follow in film-time order. */
 function filmFor(kind,id){return filmAll().filter(b=>b.ref.kind===kind&&b.ref.id===id).sort((a,b)=>((a.ord??1e9)-(b.ord??1e9))||((filmSecs(a.t)??1e9)-(filmSecs(b.t)??1e9))||((a.ts||0)-(b.ts||0))||String(a.id).localeCompare(String(b.id)))}
+/* A row's number is its place in that order, as the presentation counts it ("3 of 33"). It is never saved. After a move the rows are
+   counted again as they stand: the number shown, and the one in each button's label. */
+function filmRenumber(list){[...list.querySelectorAll(".clip")].forEach((r,i)=>{r.querySelector(".fbn b").textContent=i+1;r.querySelectorAll("[aria-label]").forEach(e=>e.setAttribute("aria-label",e.getAttribute("aria-label").replace(/bookmark \d+/,"bookmark "+(i+1))))})}
 /* Deleting a game takes its bookmarks with it */
 async function filmDrop(kind,id){for(const b of items("film").filter(x=>x&&x.ref&&x.ref.kind===kind&&x.ref.id===id))await removeDoc("film",b.id)}
 const filmHref=(kind,id)=>"#film-"+(kind==="game"?"g":"e")+"-"+id;
@@ -2739,12 +2745,12 @@ function filmView(slug){
   <div class="card">${L.length?`<div class="list">${L.map(filmRow).join("")}</div>`:`<p class="muted" style="margin:0">No ${esc(lvName(lv))} games to review yet. A game shows up here once it has been played.</p>`}</div>`}
 function filmGameView(kind,id){const g=filmGame(kind,id);if(!g)return notFound("Game not found","That game isn't on the schedule any more.","#film","Game Film");
   const lv=g.levels.includes(filmLevel)?filmLevel:g.levels[0];const L=filmFor(kind,id);const re=L.length>1;const ref=`data-k="${kind}" data-id="${esc(id)}"`;
-  const rows=L.map(b=>{const sb=filmSb(b),tags=filmTags(b),cl=filmClip(b);const lab=esc(b.t)+(b.note?" "+esc(snip(b.note,40)):"");
-    return `<div class="clip fb${re?" re":""}" data-id="${esc(b.id)}">${re?`<button class="cliphandle" aria-label="Reorder: ${lab}. Drag, or use the arrow keys" title="Drag to reorder">${FILM_GRIP}</button>`:""}<div class="fbt"><span class="ts num">${esc(b.t)}</span>${b.end?`<span class="small muted num">to ${esc(b.end)}</span>`:""}</div><div class="fbb">${tags.length||sb||filmDrawn(b)?`<div class="fbmeta">${tags.map(t=>`<span class="chip">${esc(t)}</span>`).join("")}${sb?`<span class="small num fbsb">${esc(sb)}</span>`:""}${filmDrawn(b)?'<span class="chip fbdraw">Drawing</span>':""}</div>`:""}${b.note?`<p class="fbnote">${esc(b.note)}</p>`:""}</div><div class="fba">${cl?`<a class="playic" href="${esc(cl)}" target="_blank" rel="noopener" aria-label="Play clip: ${lab}" title="Play clip"><svg width="11" height="11" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 1.5v9l7-4.5z" fill="currentColor"/></svg></a>`:""}<button class="btn icon edit" data-act="editFilm" data-id="${esc(b.id)}" aria-label="Edit bookmark at ${esc(b.t)}">${PEN}</button></div></div>`}).join("");
+  const rows=L.map((b,i)=>{const sb=filmSb(b),tags=filmTags(b),cl=filmClip(b);const lab=`bookmark ${i+1}, `+esc(b.t)+(b.note?" "+esc(snip(b.note,40)):"");
+    return `<div class="clip fb${re?" re":""}" data-id="${esc(b.id)}"><div class="fbn num"><span class="sr">Bookmark </span><b>${i+1}</b></div>${re?`<button class="cliphandle" aria-label="Reorder ${lab}. Drag, or use the arrow keys" title="Drag to reorder">${FILM_GRIP}</button>`:""}<div class="fbt"><span class="ts num">${esc(b.t)}</span>${b.end?`<span class="small muted num">to ${esc(b.end)}</span>`:""}</div><div class="fbb">${tags.length||sb||filmDrawn(b)?`<div class="fbmeta">${tags.map(t=>`<span class="chip">${esc(t)}</span>`).join("")}${sb?`<span class="small num fbsb">${esc(sb)}</span>`:""}${filmDrawn(b)?'<span class="chip fbdraw">Drawing</span>':""}</div>`:""}${b.note?`<p class="fbnote">${esc(b.note)}</p>`:""}</div><div class="fba">${cl?`<a class="playic" href="${esc(cl)}" target="_blank" rel="noopener" aria-label="Play clip, ${lab}" title="Play clip"><svg width="11" height="11" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 1.5v9l7-4.5z" fill="currentColor"/></svg></a>`:""}<button class="btn icon edit" data-act="editFilm" data-id="${esc(b.id)}" aria-label="Edit bookmark ${i+1} at ${esc(b.t)}">${PEN}</button></div></div>`}).join("");
   return `<a class="backlink" href="#film/${lv.toLowerCase()}">‹ Game Film</a><div class="head"><div><div class="eyebrow">${esc(g.levels.map(lvName).join(" & "))} · ${esc(longDate(g.d))}${g.exh?" · "+esc(g.exh):""}</div><h1>${esc(g.title)}${g.scored?` <span class="res ${g.res}" style="font-size:30px;width:auto">${g.res}</span> <span class="num">${esc(g.score)}</span>`:""}</h1>${g.own?"":`<p class="small muted">No film link is saved for this game, so the button opens the school's NFHS page. <button type="button" class="linkbtn" data-act="${kind==="game"?"editGame":"editEvent"}" data-id="${esc(id)}">Add this game's film link</button></p>`}</div>
   <div class="row"><a class="btn gold" href="${esc(g.link)}" target="_blank" rel="noopener">${g.own?"Watch game film":"Watch on NFHS"}</a>${L.length?`<button class="btn" data-act="filmPresent" ${ref}>Present</button>`:""}</div></div>
   <div class="card"><div class="filmtools"><h2>Bookmarks${L.length?` <span class="chip num">${L.length}</span>`:""}</h2>${L.some(b=>b.ord!=null)?`<div class="row"><button class="btn sm" data-act="filmTimeOrder" ${ref}>Sort by film time</button></div>`:""}</div>
-  ${L.length?`<div class="cliplist filmlist" data-coll="film">${rows}</div>`:`<div class="empty">No bookmarks yet. They are made on the game's NFHS page with the Game Film add-on, and show up here.${filmNfhs(g)?` <a href="${esc(g.link)}" target="_blank" rel="noopener">Watch on NFHS</a>`:""}</div>`}</div>`}
+  ${L.length?`<div class="cliplist filmlist" data-coll="film" style="--fbn:${Math.max(2,String(L.length).length)}">${rows}</div>`:`<div class="empty">No bookmarks yet. They are made on the game's NFHS page with the Game Film add-on, and show up here.${filmNfhs(g)?` <a href="${esc(g.link)}" target="_blank" rel="noopener">Watch on NFHS</a>`:""}</div>`}</div>`}
 const FILM_FIELDS=[{key:"t",label:"Film time",req:true,half:true,max:8,hint:"Like 4:35 or 1:05:30"},{key:"end",label:"End",half:true,max:8,hint:"Optional"},
   {key:"period",label:"Period",type:"select",options:FILM_PERIODS,half:true},{key:"clock",label:"Game clock",half:true,max:5,hint:"Optional. Like 0:25"},
   {key:"us",label:"Our score",type:"number",int:true,half:true,lo:0,hi:200},{key:"them",label:"Their score",type:"number",int:true,half:true,lo:0,hi:200},
