@@ -3,8 +3,10 @@
 // two-week window, updating or keeping a game on the same day, linked games that differ, and a game Arbiter dropped.
 import { open, login, reload, go, sql, doc, sync, reset, toasts, cardTexts, hasCard, openDlg, dlg, closeDlg, settleCard,
   showAllLevels, flagList, checker } from './lib.mjs';
+import { day, monthDay } from './dates.mjs';
 
 const { check, step, done } = checker();
+const shows = (text, ymd) => new RegExp(monthDay(ymd) + '\\b').test(text);
 const linkOf = uid => sql(`select doc_id from arbiter_sync_links where source_uid='${uid}'`);
 const linked = id => sql(`select count(*) from arbiter_sync_links where doc_id='${id}'`) === '1';
 const state = (id, field) => sql(`select case when acknowledged ? '${field}' then 'kept' else 'none' end from arbiter_sync_links where doc_id='${id}'`);
@@ -22,9 +24,9 @@ update docs set data = data || '{"title":"vs Bears Prep"}', updated_at=clock_tim
 update docs set data = data || '{"time":"6:00 PM"}', updated_at=clock_timestamp() where id='${g3}';                  -- varsity tip-off
 update docs set data = data || '{"time":"8:15 PM"}', updated_at=clock_timestamp() where id='g1';                     -- linked, differs
 update docs set data = data || '{"start":"17:00","end":"18:30"}', updated_at=clock_timestamp() where id='${c2}';    -- linked, differs
-insert into docs(coll,id,data) values ('events','t-gone','{"kind":"game","who":"all","teams":["C"],"title":"vs Dropped","date":"2027-02-20","start":"16:00","end":"17:30"}');
+insert into docs(coll,id,data) values ('events','t-gone','{"kind":"game","who":"all","teams":["C"],"title":"vs Dropped","date":"${day('2027-02-20')}","start":"16:00","end":"17:30"}');
 insert into arbiter_sync_links(source_level,source_uid,doc_coll,doc_id,source_snapshot) values
-  ('C','T-GONE','events','t-gone','{"date":"2027-02-20","start":"16:00","end":"17:30","cancelled":false}');`);
+  ('C','T-GONE','events','t-gone','{"date":"${day('2027-02-20')}","start":"16:00","end":"17:30","cancelled":false}');`);
 const r0 = sync();
 console.log('staged:', r0.status, flagList());
 
@@ -39,7 +41,7 @@ await step('add on an open day', async () => {
   check('selecting a card marks only that card and enables Update', (await page.locator('.arbdlg button.arbev.on').count()) === 1 && (await dlg(page)).updateOff === false);
   await page.click('.arbdlg [data-act="arbApply"]'); await page.waitForTimeout(2000);
   const id = linkOf('E-2'); const x = id ? doc('events', id) : null;
-  check('Arbiter card + Update adds the game, linked', !!x && x.date === '2026-12-12' && x.start === '18:30' && !(await hasCard(page, 'E-2')) && /Added to the schedule/.test(await last(page)), await last(page));
+  check('Arbiter card + Update adds the game, linked', !!x && x.date === day('2026-12-12') && x.start === '18:30' && !(await hasCard(page, 'E-2')) && /Added to the schedule/.test(await last(page)), await last(page));
 });
 
 await step('moved game and the two-week window', async () => {
@@ -47,12 +49,12 @@ await step('moved game and the two-week window', async () => {
     insert into docs(coll,id,data) values ('games','t-moved','{"date":"${date}","time":"6:00 PM","opp":"ea","site":"home","home":true,"lg":false}')
       on conflict (coll,id) do update set data=excluded.data, updated_at=clock_timestamp()`); await reload(page); await showAllLevels(page); };
   const look = async () => { await openDlg(page, 'G-2'); const d = await dlg(page); await closeDlg(page); return d; };
-  await put('2026-12-12'); let d = await look();
-  check('the same opponent two days away is shown beside the update, with Arbiter\'s date highlighted', /December 12/.test(d.text) && /December 10/.test(d.hot.join()) && JSON.stringify(d.picks) === '["reject","accept"]', `hot=${JSON.stringify(d.hot)} acts=${JSON.stringify(d.acts)}`);
-  await put('2026-12-24'); d = await look();
-  check('14 days away is still offered', /December 24/.test(d.text));
-  await put('2026-12-25'); d = await look();
-  check('15 days away is not offered', !/December 25/.test(d.text) && /Nothing for Varsity that day/.test(d.text));
+  await put(day('2026-12-12')); let d = await look();
+  check('the same opponent two days away is shown beside the update, with Arbiter\'s date highlighted', shows(d.text, '2026-12-12') && shows(d.hot.join(), '2026-12-10') && JSON.stringify(d.picks) === '["reject","accept"]', `hot=${JSON.stringify(d.hot)} acts=${JSON.stringify(d.acts)}`);
+  await put(day('2026-12-24')); d = await look();
+  check('14 days away is still offered', shows(d.text, '2026-12-24'));
+  await put(day('2026-12-25')); d = await look();
+  check('15 days away is not offered', !shows(d.text, '2026-12-25') && /Nothing for Varsity that day/.test(d.text));
   sql(`delete from docs where coll='games' and id='t-moved'`); await reload(page); await showAllLevels(page);
 });
 
@@ -63,14 +65,14 @@ await step('drop an update', async () => {
   check('a dropped update stays away on the next run', r.status === 'ok' && !(await hasCard(page, 'G-2')) && !/G-2/.test(flagList()), flagList());
   sql(`update arbiter_sync_links set source_snapshot = source_snapshot || '{"time":"09:00"}' where source_uid='G-2'`);
   r = sync(); await page.waitForTimeout(2500);
-  check('when Arbiter\'s details differ from what was dropped it returns for review, and is not added', r.status === 'ok' && (await hasCard(page, 'G-2')) && sql(`select count(*) from docs where coll='games' and data->>'date'='2026-12-10'`) === '0', flagList());
+  check('when Arbiter\'s details differ from what was dropped it returns for review, and is not added', r.status === 'ok' && (await hasCard(page, 'G-2')) && sql(`select count(*) from docs where coll='games' and data->>'date'='${day('2026-12-10')}'`) === '0', flagList());
 });
 
 await step('move a game', async () => {
-  sql(`insert into docs(coll,id,data) values ('games','t-moved','{"date":"2026-12-12","time":"6:00 PM","opp":"ea","site":"home","home":true,"lg":false}')`);
+  sql(`insert into docs(coll,id,data) values ('games','t-moved','{"date":"${day('2026-12-12')}","time":"6:00 PM","opp":"ea","site":"home","home":true,"lg":false}')`);
   await reload(page); await showAllLevels(page);
   await settleCard(page, 'G-2', 'accept');
-  check('Arbiter card + Update moves the game to Arbiter\'s date; one game remains', doc('games', 't-moved').date === '2026-12-10' && linked('t-moved') && sql(`select count(*) from docs where coll='games' and data->>'opp'='ea'`) === '1', doc('games', 't-moved').date);
+  check('Arbiter card + Update moves the game to Arbiter\'s date; one game remains', doc('games', 't-moved').date === day('2026-12-10') && linked('t-moved') && sql(`select count(*) from docs where coll='games' and data->>'opp'='ea'`) === '1', doc('games', 't-moved').date);
 });
 
 await step('update or keep a game on the same day', async () => {
@@ -85,7 +87,9 @@ await step('update or keep a game on the same day', async () => {
   await settleCard(page, 'C-1', 'reject');
   x = doc('events', e2);
   check('schedule card + Update leaves the game alone, links it, and marks the difference kept', x.end === '17:45' && linked(e2) && state(e2, 'end') === 'kept' && !(await hasCard(page, 'C-1')) && /Schedule kept as is/.test(await last(page)), `${x.end} ${state(e2, 'end')}`);
-  await settleCard(page, 'E-3', 'reject');
+  await openDlg(page, 'E-3'); await page.click('.arbdlg button.arbev[data-v="reject"]'); d = await dlg(page);
+  check('name-only difference: Update waits until the coach confirms it is the same game', d.updateOff === true && /Different opponent/i.test(d.text) && /Arbiter has Bears\b/.test(d.text) && /The schedule has Bears Prep/.test(d.text), d.text.slice(-200));
+  await page.check('#arbsame'); await page.click('.arbdlg [data-act="arbApply"]'); await page.waitForTimeout(2000);
   check('name-only difference: the game links and keeps its title', doc('events', e3).title === 'vs Bears Prep' && linked(e3));
   await settleCard(page, 'G-3', 'accept');
   check('varsity: Arbiter card writes the tip-off', doc('games', g3).time === '19:00' && linked(g3), doc('games', g3).time);

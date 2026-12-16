@@ -27,12 +27,17 @@ file is never edited. Run it again after changing `index.html`. It also starts t
 and `DB_CONTAINER`, and the page's port with `PAGE_PORT` when 8090 is taken. It also applies the Game Film read
 rule (`20261216000001_film_coach_only.sql`) to the local database, for a stack started before that migration existed.
 
+## Dates
+
+The suites depend on which games are past and which are still to come. Fixture dates are written as of late November 2026,
+when the suites were made, and `dates.mjs` moves them all along with today, so the gaps between them never change.
+
 ## Suites
 
 | File | Covers | Checks |
 |---|---|---|
 | `flows.mjs` | Edit warning, Kept and its reopening, varsity date moves and the box-score guard, permissions, saves and undo, cancelled games, player view, games Arbiter drops, admin switch | 40 |
-| `dialog.mjs` | The review dialog: add on an open day, drop and return, a moved game and the two-week window, update or keep on the same day, linked games that differ, a game Arbiter dropped | 25 |
+| `dialog.mjs` | The review dialog: add on an open day, drop and return, a moved game and the two-week window, update or keep on the same day, linked games that differ, a different opponent name to confirm, a game Arbiter dropped | 26 |
 | `merge.mjs` | Quick saves to one item, the varsity row with its badge, every menu page, the Home banner | 6 |
 | `nodb.mjs` | The page when the sync tables and functions do not exist yet (simulated) | 9 |
 | `review.mjs` | A sheet opened before someone else's change cannot overwrite it and reopens refreshed; cancelled games in Next game, the final-score check and the calendar export; one unreadable Arbiter event and a game of another sport; varsity games against an opponent the schedule does not have; the worker's own secret | 30 |
