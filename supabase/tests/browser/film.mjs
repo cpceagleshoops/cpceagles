@@ -47,6 +47,8 @@ insert into docs (coll, id, data) values ${FIX.map(([c, id, d]) => `('${c}','${i
 const canon = x => Array.isArray(x) ? x.map(canon) : x && typeof x === 'object' ? Object.fromEntries(Object.keys(x).sort().map(k => [k, canon(x[k])])) : x;
 const same = (a, b) => JSON.stringify(canon(a)) === JSON.stringify(canon(b));
 const without = (o, ...ks) => Object.fromEntries(Object.entries(o || {}).filter(([k]) => !ks.includes(k)));
+// Undo brings a document back as it was; a bookmark gets a new ts, because coming back is its latest edit.
+const undone = (now, was) => was.ref ? same(without(now, 'ts'), without(was, 'ts')) && !!now && now.ts > was.ts : same(now, was);
 const marksOf = id => { const r = sql(`select json_build_object('id', id, 'data', data) from docs where coll='film' and data->'ref'->>'id'='${id}' order by id`); return r ? r.split('\n').map(l => JSON.parse(l)) : []; };
 const count = (coll = 'film') => +sql(`select count(*) from docs where coll='${coll}'`);
 const ords = (coll, ids) => ids.map(i => (doc(coll, i) || {}).ord);
@@ -258,7 +260,7 @@ await step('delete and Undo', async () => {
   const gone = doc('film', 'fb') === null, list = (await order(page)).join();
   check('delete: confirming removes it', gone && list === 'fa,fc', list);
   await undo(page); await page.waitForTimeout(300);
-  check('delete: Undo brings it back whole', same(doc('film', 'fb'), before) && (await order(page)).join() === 'fa,fb,fc', (await order(page)).join());
+  check('delete: Undo brings it back whole', undone(doc('film', 'fb'), before) && (await order(page)).join() === 'fa,fb,fc', (await order(page)).join());
 });
 
 await step('reorder', async () => {
@@ -345,7 +347,7 @@ await step('deletes take bookmarks along', async () => {
     check(`cascade: deleting ${label} removes its bookmarks and no others`, after.every(x => x === null) && count() === others && before.every(Boolean), `${after.filter(Boolean).length} left, ${count()} of ${others} others`);
     await undo(page);
     const back = snap(all);
-    check(`cascade: Undo restores ${label} with its bookmarks`, back.every((x, i) => same(x, before[i])), back.map((x, i) => same(x, before[i]) ? '' : all[i].join('/')).filter(Boolean).join(' '));
+    check(`cascade: Undo restores ${label} with its bookmarks`, back.every((x, i) => undone(x, before[i])), back.map((x, i) => undone(x, before[i]) ? '' : all[i].join('/')).filter(Boolean).join(' '));
   };
   await run('a varsity game', 'gbox', [['games', 'gbox'], ['statgames', day(-10)]], '3 game film bookmarks', async () => { await go(page, 'game-gbox'); await page.click('[data-act="del"][data-k="game"][data-id="gbox"]'); });
   await go(page, 'film-g-gbox');
