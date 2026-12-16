@@ -136,7 +136,7 @@ await step('pull', async () => {
   const r = await ask(page, 'pull', { keys: [K.jv, K.dup, K.free, 'constructor', '../x', 7, null], pages: { [K.free]: "Cedar Park Christian vs Narwhals - Boys Freshman Basketball 3/12/2031", [K.none]: 'x' } });
   const g = r.games, a = g[K.jv].rows.find(x => x.id === 'fsync-a');
   check('pull: the game whose link holds the key, with extra parts in the address', g[K.jv].state === 'linked' && g[K.jv].ref === 'event|fsync-jv');
-  check('pull: a bookmark carries its fields and drawing, nothing else', same(a, { id: 'fsync-a', ts: 1001, t: '4:35', end: '4:50', period: '1', clock: '0:25', us: 5, them: 8, cat: 'off', note: 'Back cut', clip: 'https://example.test/clip/a', draw: [LINE] }), J(a));
+  check('pull: a bookmark carries its fields and drawing, an old category as its tag, nothing else', same(a, { id: 'fsync-a', ts: 1001, t: '4:35', end: '4:50', period: '1', clock: '0:25', us: 5, them: 8, tags: ['Offense'], note: 'Back cut', clip: 'https://example.test/clip/a', draw: [LINE] }), J(a));
   check('pull: bookmarks come in the coach\'s order', g[K.jv].rows.map(x => x.id).join() === 'fsync-b,fsync-a');
   check('pull: a drawing in a form the add-on does not write is not sent', !('draw' in g[K.jv].rows.find(x => x.id === 'fsync-b')));
   check('pull: a film linked to two games is reported, not guessed', same(g[K.dup], { state: 'double' }), J(g[K.dup]));
@@ -156,10 +156,10 @@ await step('pull', async () => {
 // ---------------- saves ----------------
 await step('save from the add-on', async () => {
   const before = all();
-  const row = { id: 'fsync-n1', t: '12:34', end: '12:50', period: 'OT', clock: '3:21', us: 20, them: 18, cat: 'trans', note: ' Lane <img src=x onerror="window.__xss=1"> wide ', clip: 'https://example.test/c?x=1&y=2', ts: Date.now() - 5000,
+  const row = { id: 'fsync-n1', t: '12:34', end: '12:50', period: 'OT', clock: '3:21', us: 20, them: 18, tags: ['Transition', '  Zone   look ', '2-3'], cat: 'off', note: ' Lane <img src=x onerror="window.__xss=1"> wide ', clip: 'https://example.test/c?x=1&y=2', ts: Date.now() - 5000,
     draw: [{ ...LINE, c: '#FF5A4D', evil: 1, p: [[0.123456, 1], [0, 0.5]] }], ord: 3, author: 'x', ref: { kind: 'game', id: 'fsync-va' }, level: 'V', hidden: { a: 1 } };
   const r = await save(page, row, null), d = doc('film', 'fsync-n1');
-  check('save: a new bookmark lands under the linked game with checked values only', r.ok === true && same(d, { ref: { kind: 'event', id: 'fsync-jv' }, level: 'JV', author: 'coach', t: '12:34', end: '12:50', period: 'OT', clock: '3:21', us: 20, them: 18, cat: 'trans',
+  check('save: a new bookmark lands under the linked game with checked values only', r.ok === true && same(d, { ref: { kind: 'event', id: 'fsync-jv' }, level: 'JV', author: 'coach', t: '12:34', end: '12:50', period: 'OT', clock: '3:21', us: 20, them: 18, tags: ['Transition', 'Zone look', '2-3'],
     note: row.note.trim(), clip: row.clip, ts: row.ts, draw: [{ c: '#ff5a4d', w: 5, p: [[0.1235, 1], [0, 0.5]] }] }), J(d));
   check('save: the reply says the ts it is stored under', r.ts === row.ts);
   await until(async () => (await order(page)).includes('fsync-n1'));
@@ -185,6 +185,8 @@ await step('refused saves', async () => {
   const before = all(), ok = { id: 'fsync-bad', t: '1:00', ts: 5 }, line = n => ({ ...LINE, p: Array.from({ length: n }, () => [0.5, 0.5]) });
   const bad = { 'no film time': { t: undefined }, 'film time': { t: '4.35' }, 'film time type': { t: 435 }, 'end before start': { end: '0:30' }, 'end': { end: 'x' }, period: { period: '5' }, 'period type': { period: 1 }, clock: { clock: '7:99' },
     'one score': { us: 3 }, 'score range': { us: 201, them: 1 }, 'score type': { us: '3', them: 1 }, 'score fraction': { us: 3.5, them: 1 }, 'score sign': { us: -1, them: 1 }, 'score NaN': { us: NaN, them: 1 }, category: { cat: 'dunk' }, 'category type': { cat: {} },
+    'tags type': { tags: 'Press' }, 'tag type': { tags: ['Press', 5] }, 'tag null': { tags: [null] }, 'tag empty': { tags: [''] }, 'tag blank': { tags: ['  '] }, 'tag length': { tags: ['x'.repeat(25)] }, 'huge tag': { tags: ['x'.repeat(3e6)] }, 'tag comma': { tags: ['a,b'] }, 'tag markup': { tags: ['<b>'] }, 'tag control': { tags: ['a\u0007b'] }, 'tag line break': { tags: ['a\nb'] }, 'tag half character': { tags: ['a\ud800'] },
+    'nine tags': { tags: [1, 2, 3, 4, 5, 6, 7, 8, 9].map(String) }, 'same tag twice': { tags: ['Press', 'press'] }, 'bad tags with a good category': { tags: ['a,b'], cat: 'off' },
     'long note': { note: 'x'.repeat(601) }, 'huge note': { note: 'x'.repeat(3e6) }, 'note type': { note: ['x'] }, 'clip scheme': { clip: 'javascript:alert(1)//a.b' }, 'http clip': { clip: 'http://example.test/x' }, 'clip data': { clip: 'data:text/html,x' }, 'clip space': { clip: 'https://example.test/a b' }, 'clip length': { clip: 'https://example.test/' + 'x'.repeat(500) },
     'draw type': { draw: 'x' }, 'draw empty': { draw: [] }, 'draw color': { draw: [{ ...LINE, c: 'red' }] }, 'draw color code': { draw: [{ ...LINE, c: '#fff"onx' }] }, 'draw width': { draw: [{ ...LINE, w: 41 }] }, 'draw width zero': { draw: [{ ...LINE, w: 0 }] }, 'draw width NaN': { draw: [{ ...LINE, w: NaN }] },
     'draw range': { draw: [{ ...LINE, p: [[0, 0], [1.01, 0]] }] }, 'draw point': { draw: [{ ...LINE, p: [[0, 0], [1]] }] }, 'draw text point': { draw: [{ ...LINE, p: [[0, 0], ['1', 0]] }] }, 'one point': { draw: [line(1)] }, 'too many strokes': { draw: Array.from({ length: 201 }, () => LINE) },
@@ -206,6 +208,23 @@ await step('refused saves', async () => {
   const most = await save(page, { ...ok, id: 'fsync-most', note: 'y'.repeat(600), draw: Array.from({ length: 5 }, () => line(4000)) }, null);
   check('save: the largest allowed bookmark is accepted', most.ok === true && doc('film', 'fsync-most')?.draw.length === 5);
   await ask(page, 'remove', { key: K.jv, id: 'fsync-most', seen: 5 });
+});
+
+await step('tags', async () => {
+  const s1 = await save(page, { id: 'fsync-tg', t: '6:00', cat: 'inb', ts: 100 }, null), d1 = doc('film', 'fsync-tg');
+  check('tags: an older add-on\'s category is kept as the matching tag', s1.ok && same(d1.tags, ['Inbounds']) && !('cat' in d1), J(d1));
+  const eight = ['Défense', '2-3', 'a', 'b', 'c', 'd', 'e', 'x'.repeat(24)], s2 = await save(page, { id: 'fsync-tg', t: '6:00', tags: eight, ts: Date.now() }, 100), r = await rowOf(page, 'fsync-tg');
+  check('tags: eight tags go in and come back in the same order', s2.ok && same(doc('film', 'fsync-tg').tags, eight) && same(r.tags, eight) && !('cat' in r), J(r));
+  const st = all(), e = await save(page, { ...r, ts: Date.now() }, r.ts); check('tags: sending them back is not an edit', e.ok && e.ts === r.ts && all() === st);
+  await until(async () => (await order(page)).includes('fsync-tg')); await form(page, 'fsync-tg'); await page.fill('#sf-note', 'Mine');
+  const s3 = await save(page, { ...r, tags: ['Press'], ts: Date.now() }, r.ts); await submit(page); await shut(page); const d3 = doc('film', 'fsync-tg');
+  check('tags: changed by the add-on while the form is open, they are kept', s3.ok && same(d3.tags, ['Press']) && d3.note === 'Mine', J(d3));
+  const r4 = await rowOf(page, 'fsync-tg'); await form(page, 'fsync-tg'); await page.click('#sheetform .tagbtn[data-tag="Defense"]');
+  await save(page, { ...r4, tags: ['Other'], note: 'Theirs', ts: Date.now() }, r4.ts); await submit(page); await shut(page); const d4 = doc('film', 'fsync-tg');
+  check('tags: changed on both sides, the list saved last wins as a whole', same(d4.tags, ['Press', 'Defense']) && d4.note === 'Theirs', J(d4));
+  const r5 = await rowOf(page, 'fsync-tg'), { tags, ...none } = r5, s5 = await save(page, { ...none, ts: Date.now() }, r5.ts);
+  check('tags: none left removes the field', s5.ok && !('tags' in doc('film', 'fsync-tg')));
+  await ask(page, 'remove', { key: K.jv, id: 'fsync-tg', seen: s5.ts });
 });
 
 await step('film time of a stroke', async () => {

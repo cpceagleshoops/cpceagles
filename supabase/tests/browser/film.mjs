@@ -64,8 +64,9 @@ const watchBtn = page => page.evaluate(() => { const a = document.querySelector(
 const filmLinks = page => page.evaluate(() => [...document.querySelectorAll('a,button')].filter(e => /Review game film/.test(e.textContent)).map(e => e.getAttribute('href') || e.dataset.act));
 const until = async (fn, ms = 6000) => { const end = Date.now() + ms; for (;;) { if (await fn()) return true; if (Date.now() > end) return false; await new Promise(r => setTimeout(r, 150)); } };
 const NOTE = 'Run the lane <b>wide</b> ' + Date.now().toString(36);
-const SELECTS = ['period', 'cat'];
-const fill = async (page, f) => { for (const [k, v] of Object.entries(f)) await (SELECTS.includes(k) ? page.selectOption('#sf-' + k, v) : page.fill('#sf-' + k, v)); };
+const SELECTS = ['period'];
+const tagBtn = (page, t) => page.locator(`#sheetform .tagbtn[data-tag="${t}"]`);
+const fill = async (page, f) => { for (const [k, v] of Object.entries(f)) if (k === 'tags') for (const t of v) await tagBtn(page, t).click(); else await (SELECTS.includes(k) ? page.selectOption('#sf-' + k, v) : page.fill('#sf-' + k, v)); };
 const submit = page => page.click('#sheetroot button.btn.gold');
 const saved = page => page.waitForSelector('#sheetform', { state: 'detached', timeout: 8000 });
 // Leaves an open sheet without saving, answering "Discard changes?" if it is asked.
@@ -193,7 +194,7 @@ await step('film link', async () => {
 await step('add a bookmark', async () => {
   await go(page, 'film-g-glink');
   await page.click('[data-act="addFilm"]'); await page.waitForSelector('#sheetform');
-  const all = { t: '12:34', end: '12:50', period: '2', clock: '3:21', us: '20', them: '18', cat: 'trans', note: NOTE, clip: 'https://example.test/clip/new?x=1&y=2' };
+  const all = { t: '12:34', end: '12:50', period: '2', clock: '3:21', us: '20', them: '18', tags: ['Transition'], note: NOTE, clip: 'https://example.test/clip/new?x=1&y=2' };
   await fill(page, all); const t0 = Date.now(); await submit(page); await saved(page); await page.waitForTimeout(400);
   const m = marksOf('glink'), d = (m[0] || {}).data || {};
   check('add: every field is saved under the varsity game', m.length === 1 && same(without(d, 'author', 'ts'), { ...all, us: 20, them: 18, ref: { kind: 'game', id: 'glink' }, level: 'V' }) && !!d.author && Math.abs(d.ts - t0) < 60000, JSON.stringify(d));
@@ -210,7 +211,7 @@ await step('validation', async () => {
   const n = count();
   await go(page, 'film-e-jtoday');
   await page.click('[data-act="addFilm"]'); await page.waitForSelector('#sheetform');
-  const blank = { t: '5:00', end: '', period: '', clock: '', us: '', them: '', cat: '', note: '', clip: '' };
+  const blank = { t: '5:00', end: '', period: '', clock: '', us: '', them: '', note: '', clip: '' };
   const bad = async (name, msg, cases) => {
     const r = [];
     for (const c of cases) { await fill(page, { ...blank, ...c }); r.push({ c: JSON.stringify(c).slice(0, 60), ...await refused(page, msg) }); }
@@ -240,11 +241,11 @@ await step('edit', async () => {
   const before = doc('film', 'fb');
   await go(page, 'film-g-gbox');
   await page.click('[data-act="editFilm"][data-id="fb"]'); await page.waitForSelector('#sheetform');
-  const form = await page.evaluate(() => ['t', 'end', 'period', 'clock', 'us', 'them', 'cat', 'note', 'clip'].map(k => document.querySelector('#sf-' + k).value).join('|'));
-  check('edit: the sheet opens with the saved values', form === '20:10||2|6:02|||def|Late help|', form);
+  const form = await page.evaluate(() => ['t', 'end', 'period', 'clock', 'us', 'them', 'tags', 'note', 'clip'].map(k => document.querySelector('#sf-' + k).value).join('|'));
+  check('edit: the sheet opens with the saved values', form === '20:10||2|6:02|||["Defense"]|Late help|', form);
   await fill(page, { note: 'Late help, again', clock: '' }); await submit(page); await saved(page); await page.waitForTimeout(400);
   const d = doc('film', 'fb');
-  check('edit: untouched fields survive, with the drawing and a field the form does not know', newer(d, { ...without(before, 'clock'), note: 'Late help, again' }) && same(d.draw, DRAW) && same(d.zz_extra, { keep: ['me', 7] }), JSON.stringify(d));
+  check('edit: untouched fields survive, with the drawing and a field the form does not know; the old category becomes a tag', newer(d, { ...without(before, 'clock', 'cat'), tags: ['Defense'], note: 'Late help, again' }) && same(d.draw, DRAW) && same(d.zz_extra, { keep: ['me', 7] }), JSON.stringify(d));
   check('edit: the row shows the change', (await toasts(page)).includes('Bookmark saved') && /Late help, again/.test(await text(page, '.filmlist .clip[data-id="fb"]')));
 });
 
@@ -294,7 +295,7 @@ await step('presentation', async () => {
   const closed = async () => { await page.waitForSelector('.filmpres', { state: 'detached', timeout: 4000 }); await page.waitForTimeout(350); const f = await focused(page); return { ok: await hash(page) === '#film-g-gbox' && f.act === 'filmPresent', d: await hash(page) + ' focus ' + JSON.stringify(f) }; };
   await start();
   let s = await at(); const size = await page.evaluate(() => { const r = document.querySelector('.filmpres').getBoundingClientRect(); return [r.width, r.height, innerWidth, innerHeight].map(Math.round).join(); });
-  check('present: the first bookmark with time, category, scoreboard and note', /4:35/.test(s.body) && /to 4:50/.test(s.body) && /Offense/i.test(s.body) && /Q1 0:25 · 5–8/.test(s.body) && /Back cut is open/.test(s.body) && /vs Blaine/i.test(await text(page, '#fp-title')), s.body);
+  check('present: the first bookmark with time, tag, scoreboard and note', /4:35/.test(s.body) && /to 4:50/.test(s.body) && /Offense/i.test(s.body) && /Q1 0:25 · 5–8/.test(s.body) && /Back cut is open/.test(s.body) && /vs Blaine/i.test(await text(page, '#fp-title')), s.body);
   check('present: it fills the screen and focus starts on Next', size === '1280,900,1280,900' && (await focused(page)).id === 'fpnext', size);
   check('present: position text, with Previous off at the start', s.pos === '1 of 3' && s.prevOff === 'true' && s.nextOff === 'false', JSON.stringify(s));
   check('present: Play clip opens the clip link', s.play === 'https://example.test/clip/fa', String(s.play));
@@ -313,6 +314,75 @@ await step('presentation', async () => {
   check('present: Close leaves and focus returns to Present', c.ok, c.d);
   await start(); await page.goBack(); c = await closed();
   check('present: Back leaves, stays on the game, and focus returns to Present', c.ok, c.d);
+});
+
+await step('tags in the form', async () => {
+  await go(page, 'film-g-gbox'); const before = doc('film', 'fa');
+  const form = async id => { await page.click(`[data-act="editFilm"][data-id="${id}"]`); await page.waitForSelector('#sheetform'); };
+  const on = () => page.evaluate(() => [...document.querySelectorAll('#sheetform .tagbtn[aria-pressed="true"]')].map(b => b.dataset.tag).join());
+  const names = () => page.evaluate(() => [...document.querySelectorAll('#sheetform .tagbtn')].map(b => b.dataset.tag).join());
+  const typed = async (t, how = 'Enter') => { await page.fill('#sf-tags-new', t); if (how === 'Enter') await page.press('#sf-tags-new', 'Enter'); else await page.click('#sf-tags-add'); };
+  await form('fa');
+  check('tags: the form offers the starters, with the old category on', await names() === 'Offense,Defense,Transition,Press,Inbounds,Other' && await on() === 'Offense', await names() + ' on ' + await on());
+  const aria = await page.evaluate(() => { const g = document.querySelector('#sf-tags').closest('[role="group"]'); return [document.getElementById(g.getAttribute('aria-labelledby')).textContent, document.querySelector('#sf-tags-new').getAttribute('aria-label'), document.querySelector('#sf-tags-st').getAttribute('role')].join(); });
+  check('tags: the group, the box and what was added have names for a screen reader', aria === 'Tags,New tag,status', aria);
+  await typed('  Zone   look ');
+  check('tags: Enter adds a tag, turns it on and leaves the form open', await on() === 'Offense,Zone look' && await page.inputValue('#sf-tags-new') === '' && await page.textContent('#sf-tags-st') === 'Zone look is on', await on());
+  await typed('defense', 'button'); await typed('ZONE LOOK');
+  check('tags: a tag typed in other letters is the one already there', await on() === 'Offense,Defense,Zone look' && (await names()).split(',').length === 7, await names());
+  await tagBtn(page, 'Offense').focus(); await page.keyboard.press('Space');
+  check('tags: the keyboard turns one off', await on() === 'Defense,Zone look', await on());
+  const no = []; for (const t of ['a,b', '<b>x', 'x>y']) { await page.evaluate(() => { window.__toasts.length = 0; document.querySelector('#toast').textContent = ''; }); await typed(t); no.push((await toasts(page)).some(x => /without commas or angle brackets/.test(x))); }
+  check('tags: commas and angle brackets are refused with a message', no.every(Boolean) && await on() === 'Defense,Zone look', no.join());
+  await page.fill('#sf-tags-new', 'x'.repeat(40)); check('tags: typing stops at 24 characters', (await page.inputValue('#sf-tags-new')).length === 24);
+  for (const t of ['T3', 'T4', 'T5', 'T6', 'T7', 'T8']) await typed(t);
+  await typed('T9'); const nine = await on();
+  check('tags: the ninth is refused', nine === 'Defense,Zone look,T3,T4,T5,T6,T7,T8' && (await toasts(page)).some(x => /Up to 8 tags/.test(x)), nine);
+  await page.fill('#sf-tags-new', ''); for (const t of ['T3', 'T4', 'T5', 'T6', 'T7', 'T8']) await tagBtn(page, t).click();
+  await page.fill('#sf-tags-new', 'Set play'); await submit(page); await saved(page); await page.waitForTimeout(300);
+  const d = doc('film', 'fa');
+  check('tags: Save keeps them in the order chosen, with one still in the box, and drops the old category', newer(d, { ...without(before, 'cat'), tags: ['Zone look', 'Defense', 'Set play'] }), JSON.stringify(d.tags));
+  const chips = await page.evaluate(() => [...document.querySelectorAll('.filmlist .clip[data-id="fa"] .chip')].map(c => c.textContent).join());
+  check('tags: the review list shows a chip for each', chips === d.tags.join(), chips);
+  await form('fc');
+  check('tags: another bookmark is offered the tags already in use, with none on', await names() === 'Offense,Defense,Transition,Press,Inbounds,Other,Set play,Zone look' && await on() === '', await names());
+  await tagBtn(page, 'Press').click(); await page.locator('#sheetroot button', { hasText: /^Cancel$/ }).click(); await page.waitForTimeout(200);
+  check('tags: closing after a change asks first', await page.locator('#dc-go').count() === 1); await page.click('#dc-go'); await saved(page); await page.waitForTimeout(300);
+  await form('fa'); for (const t of d.tags) await tagBtn(page, t).click(); await submit(page); await saved(page); await page.waitForTimeout(300);
+  check('tags: with none on, the bookmark has no tags at all', !('tags' in doc('film', 'fa')) && !('cat' in doc('film', 'fa')));
+});
+
+await step('tags in the presentation', async () => {
+  const put = (id, t, more) => ['film', id, mark('game', 'gbox', 'V', t, 2000, more)], q = d => JSON.stringify(d).replace(/'/g, "''");
+  sql(`update docs set data = data || '{"tags":["Offense","Zone"]}', updated_at = clock_timestamp() where id = 'fa';` + [put('ft1', '1:10:00', { tags: ['zone', 'Press'], note: 'One' }), put('ft2', '1:20:00', { cat: 'off' })].map(([c, id, d]) => `insert into docs (coll, id, data) values ('${c}','${id}','${q(d)}');`).join(''));
+  await go(page, 'film-g-gbox'); await until(async () => (await order(page)).join() === 'fa,fb,fc,ft1,ft2'); await page.waitForTimeout(600);
+  const snap = () => sql("select string_agg(id || data::text || updated_at::text, '' order by id) from docs where coll='film'"), st = snap();
+  const start = async () => { await page.click('[data-act="filmPresent"]'); await page.waitForSelector('.filmpres #fpbody .fptime'); await page.waitForTimeout(250); };
+  const bar = () => page.evaluate(() => [...document.querySelectorAll('#fptags button')].map(b => b.textContent.replace(/\s+/g, ' ').trim() + (b.getAttribute('aria-pressed') === 'true' ? '*' : '')).join(', '));
+  const at = () => page.evaluate(() => [document.querySelector('#fppos').textContent, document.querySelector('.fptime').firstChild.textContent, document.querySelector('#fpprev').getAttribute('aria-disabled'), document.querySelector('#fpnext').getAttribute('aria-disabled')].join('|'));
+  const pick = k => page.click(`#fptags button[data-v="${k}"]`), is = async (name, want) => { const g = await at(); check(name, g === want, g); };
+  await start();
+  check('filter: it lists only this game\'s tags with counts, and starts at All', await bar() === 'All 5*, Defense 1, Offense 2, Press 1, Zone 2', await bar());
+  await pick('zone'); check('filter: a tag turns on and All off, and the button keeps the focus', await bar() === 'All 5, Defense 1, Offense 2, Press 1, Zone 2*' && await page.evaluate(() => document.activeElement.dataset.v) === 'zone', await bar());
+  await is('filter: the position counts within it', '1 of 2|4:35|true|false');
+  await page.keyboard.press('ArrowRight'); await is('filter: arrows skip what is not in it', '2 of 2|1:10:00|false|true');
+  await page.keyboard.press('PageDown'); await is('filter: and stop at its end', '2 of 2|1:10:00|false|true');
+  await page.keyboard.press('PageUp'); await is('filter: PageUp too', '1 of 2|4:35|true|false');
+  await page.click('#fpnext'); await is('filter: and the buttons', '2 of 2|1:10:00|false|true');
+  await pick('defense'); await is('filter: several tags show bookmarks with any of them', '3 of 3|1:10:00|false|true');
+  await page.click('#fpprev'); await is('filter: in film order', '2 of 3|20:10|false|false');
+  await pick(''); await is('filter: All clears it and stays on the same bookmark', '2 of 5|20:10|false|false');
+  await page.click('#fpnext'); await pick('offense'); await is('filter: when the bookmark drops out it goes to the next match', '2 of 2|1:20:00|false|true');
+  await pick('defense'); await pick('offense'); await is('filter: or to the last one when none follows', '1 of 1|20:10|true|true');
+  check('filter: nothing was saved', snap() === st);
+  await page.keyboard.press('Escape'); await page.waitForSelector('.filmpres', { state: 'detached' }); await page.waitForTimeout(350); await start();
+  check('filter: the next presentation starts at All again', /^All 5\*/.test(await bar()) && /^1 of 5/.test(await at()), await bar());
+  await pick('zone'); sql("update docs set data = data - 'tags', updated_at = clock_timestamp() where id in ('fa','ft1')"); await page.waitForTimeout(1500); await page.keyboard.press('ArrowRight');
+  check('filter: a tag that nobody uses any more goes away, and All is back', await bar() === 'All 5*, Defense 1, Offense 1' && /of 5/.test(await at()), await bar() + ' ' + await at());
+  await page.keyboard.press('Escape'); await page.waitForSelector('.filmpres', { state: 'detached' }); await page.waitForTimeout(350);
+  await go(page, 'film-g-gzeb'); await start(); check('filter: a game without tags has no filter', !(await page.locator('#fptags').isVisible()));
+  await page.keyboard.press('Escape'); await page.waitForSelector('.filmpres', { state: 'detached' });
+  sql("delete from docs where id in ('ft1','ft2')"); await go(page, 'film-g-gbox'); await until(async () => (await order(page)).join() === 'fa,fb,fc');
 });
 
 await step('entry points', async () => {
@@ -428,8 +498,8 @@ await step('change log', async () => {
   await ap.waitForFunction(() => { const b = document.querySelector('[data-act="admMore"]'); if (b && !b.disabled) b.click(); return !b; }, null, { timeout: 15000, polling: 400 });
   const all = await ap.evaluate(() => [...document.querySelectorAll('.logrow')].map(r => r.querySelector('.what').innerText.replace(/\s+/g, ' ')));
   const by = sql(`select name from staff where email='coach.test@example.test'`) + ' · Game Film';
-  const want = `Bookmark at 12:34: “${NOTE}” (@ Meridian · ${short(day(-5))})`;
-  check('change log: an added bookmark shows its time, note, game and coach', all.some(x => x.includes(want) && x.endsWith(by)), all.find(x => x.includes(NOTE)) || 'not found');
+  const want = `Bookmark at 12:34 · Transition: “${NOTE}” (@ Meridian · ${short(day(-5))})`;
+  check('change log: an added bookmark shows its time, tags, note, game and coach', all.some(x => x.includes(want) && x.endsWith(by)), all.find(x => x.includes(NOTE)) || 'not found');
 });
 check('no page errors in the admin session', A.errors.length === 0, A.errors.join(' | ').slice(0, 300));
 await A.browser.close();

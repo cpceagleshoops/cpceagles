@@ -1026,12 +1026,17 @@ button.gset:active{opacity:.7}
 .clip.fb{grid-template-columns:auto minmax(0,1fr) auto;align-items:start}.clip.fb.re{grid-template-columns:auto auto minmax(0,1fr) auto}.clip.fb .cliphandle{align-self:center}
 .fbt{display:flex;flex-direction:column;min-width:48px}.fbt .ts{font-size:17px}
 .fbmeta{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}.fbmeta .fbsb{font-weight:600;color:var(--ink)}
+/* tags: on/off buttons in the bookmark form and above the presentation */
+.tagrow{display:flex;flex-wrap:wrap;gap:6px}.tagbtn{border-radius:999px}.tagbtn .num{opacity:.75}
+.tagbtn[aria-pressed=true]{background:var(--gold-bg);color:var(--accent-text);border-color:var(--gold-2)}.tagbtn[aria-pressed=true]::before{content:"✓";content:"✓"/""}
+.tagadd{display:flex;gap:8px;align-items:center;margin-top:2px}.tagadd input{flex:1;min-width:0}
 .fbnote{margin:4px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
 .fba{display:flex;align-items:center;gap:8px}
 .sheet.filmpres{left:0;right:0;top:0;bottom:0;margin:0;transform:none;width:100%;height:100%;max-height:none;border:0;border-radius:0;background:var(--bg);box-shadow:none;animation:fadein .15s ease;touch-action:auto}
 .sheet.filmpres::before{display:none}.sheet-ghost .sheet.filmpres{animation:fadeout .15s ease forwards}
 .fphead{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:calc(14px + var(--safe-t)) 20px 14px;border-bottom:1px solid var(--line)}
 .fphead h2{font-size:clamp(20px,2.6vw,34px);text-transform:uppercase;overflow-wrap:anywhere}.fphead .btn.icon{width:44px;height:44px;flex:none}
+.fptags{display:flex;align-items:center;gap:10px;padding:10px 20px;border-bottom:1px solid var(--line);max-height:30vh;overflow:auto;flex:none}.fptags[hidden]{display:none}.fptags .eyebrow{flex:none}@media(max-width:820px){.fptags .tagrow{flex-wrap:nowrap}}.fptags .btn{min-height:40px;padding:6px 14px;font-size:15px}
 .fpbody{flex:1;min-height:0;overflow:auto;display:flex;padding:24px clamp(18px,6vw,96px)}
 .fpin{margin:auto;display:flex;flex-direction:column;align-items:center;text-align:center;gap:clamp(12px,2.4vh,28px);max-width:100%}
 .fptime{font-family:var(--display);font-weight:700;font-size:clamp(64px,16vw,200px);line-height:.95;color:var(--accent-text)}
@@ -1098,12 +1103,13 @@ button.gset:active{opacity:.7}
                 Only the author (by = my email) or an admin can change or delete one (database rule).
        gscout_conf {n, reset, ot}  id = "timeouts": default timeout rules; a session can override with gscout.to
        film     {ref:{kind:"game|event", id}, level:"V|JV|C", t:"m:ss or h:mm:ss" (film time, start), end?, period?:"1|2|3|4|OT", clock?:"m:ss",
-                 us?, them?, cat?:"off|def|trans|press|inb|other", note? (max 600), clip?:"https://…" (NFHS clip link), draw?, author, ord?, ts}
+                 us?, them?, tags?:["Offense", …] (1 to 8, see filmTag), note? (max 600), clip?:"https://…" (NFHS clip link), draw?, author, ord?, ts}
                 Game film bookmarks (coaches only; players never read them, by the database rule and by the page). ref points at a varsity
                 game ("game", games id) or a JV/C-Team game event ("event", events id). ord is set once a coach reorders; without it the
                 order is film time. draw belongs to the browser add-on (strokes {c:"#rrggbb", w, p:[[x,y],…], a?}; a is the film time in seconds
                 the stroke belongs to, where the add-on pauses the film; without it, the bookmark's start): the page only marks that there is
-                one, and never edits or drops it. ts is the last edit of the bookmark itself (not of its place in the order).
+                one, and never edits or drops it. Bookmarks from before tags have cat:"off|def|trans|press|inb|other" instead: it reads as
+                the matching tag, and the next edit replaces it with tags. ts is the last edit of the bookmark itself (not of its place in the order).
        accounts {salt, hash, setAt}  id = "coach" or "player" (one shared login each; stored only as salted hashes)
    - On the live site (GitHub Pages) the same collections live in Supabase table public.docs
      as rows {coll:"<name>", id, data:{...}}; logins are Supabase users (CONFIG.supabase).
@@ -2093,6 +2099,7 @@ function openSheet(cfg){
   const field0=f=>{const id="sf-"+f.key;const val=v[f.key];const req=f.req?"required":"";const hint=f.hint?`<span class="hint">${esc(f.hint)}</span>`:"";
     if(f.type==="password")return `<label class="f pw" for="${id}">${esc(f.label)}${hint}<input type="password" id="${id}" ${req} autocomplete="new-password"><button type="button" class="eye" data-eye="${id}" aria-label="Show password" aria-pressed="false">${EYE}</button></label>`;
     if(f.type==="checks"){const on=Array.isArray(val)?val:[];return `<div class="f" role="group" aria-labelledby="${id}-l"><span id="${id}-l">${esc(f.label)}</span>${hint}<div class="checks">${f.options.map(([ov,ol])=>`<label class="check" for="${id}-${esc(ov)}"><input type="checkbox" id="${id}-${esc(ov)}" data-of="${id}" value="${esc(ov)}" ${on.includes(ov)?"checked":""}>${esc(ol)}</label>`).join("")}</div><input type="hidden" id="${id}" value=""></div>`}
+    if(f.type==="tags")return tagField(f,id,val);
     if(f.type==="check")return `<label class="check" for="${id}"><input type="checkbox" id="${id}" ${val?"checked":""}>${esc(f.label)}</label>`;
     if(f.type==="height"){const ph=parseHt(val);const opt=(n,u,sel)=>`<option value="${n}" ${sel?"selected":""}>${n} ${u}</option>`;
       return `<div class="grid g2" style="gap:10px"><label class="f" for="${id}">${esc(f.label)} (feet)${val&&!ph?`<span class="hint">Now “${esc(val)}”. Pick feet and inches to replace it.</span>`:""}<select id="${id}"><option value="">—</option>${[4,5,6,7].map(n=>opt(n,"ft",ph&&ph[0]===n)).join("")}</select></label><label class="f" for="${id}-in">${esc(f.label)} (inches)<select id="${id}-in"><option value="">—</option>${[...Array(12).keys()].map(n=>opt(n,"in",ph&&ph[1]===n)).join("")}</select></label></div>`}
@@ -2113,6 +2120,7 @@ function openSheet(cfg){
       if(f.type==="time"&&$("#sf-"+f.key+"-tba")&&$("#sf-"+f.key+"-tba").checked){out[f.key]="TBA";continue}
       if(f.type==="height"){const a=el.value,b=$("#"+el.id+"-in").value,orig=v[f.key];if(!a&&!b){out[f.key]=orig&&!parseHt(orig)?orig:"";continue}if(!a||!b){(a?$("#"+el.id+"-in"):el).focus();toast("Pick both feet and inches for "+f.label.toLowerCase(),true);return}out[f.key]=`${a}'${b}"`;continue}
       if(f.type==="checks"){out[f.key]=$$(`#sheetform [data-of="${el.id}"]`).filter(c=>c.checked).map(c=>c.value);continue}
+      if(f.type==="tags"){const t=el._take();if(!t)return;out[f.key]=t;continue}
       if(f.type==="check")val=el.checked;else if(f.type==="number")val=el.value.trim()===""?null:Number(el.value);else if(f.type==="list")val=lines(el.value);else val=el.value.trim();
       if(f.req&&(val===""||val==null)){el.focus();toast(f.label+" is required",true);return}if(f.type==="number"&&val!=null&&!isFinite(val)){el.focus();toast(f.label+" must be a number",true);return}
       if(f.type==="number"&&val!=null){if(f.int&&!Number.isInteger(val)){el.focus();toast(f.label+" must be a whole number",true);return}if((f.lo!=null&&val<f.lo)||(f.hi!=null&&val>f.hi)){el.focus();toast(`${f.label} must be from ${f.lo} to ${f.hi}`,true);return}}
@@ -2121,6 +2129,7 @@ function openSheet(cfg){
     try{sheetSaving=cfg;try{await cfg.onSave(out)}finally{sheetSaving=null}closeSheet();toast(cfg.saved||"Saved")}catch(err){btn.disabled=false;toast(err.message||"Couldn't save",true);if(err.stale&&sheetCfg===cfg)sheetStale(cfg)}};
   const sync=()=>{$$("#sheetform [data-when]").forEach(w=>{const c=$("#sf-"+w.dataset.when);w.hidden=!c||(c.type==="checkbox"?String(c.checked):c.value)!==w.dataset.eq});$$('#sheetform input[id$="-tba"]').forEach(c=>{const t=$("#"+c.id.slice(0,-4));if(t){t.disabled=c.checked;if(c.checked)t.value=""}})};
   $$("#sheetform [data-seg]").forEach(b=>b.onclick=()=>{$("#"+b.dataset.seg).value=b.dataset.v;$$(`#sheetform [data-seg="${b.dataset.seg}"]`).forEach(x=>{const on=x===b;x.classList.toggle("on",on);x.setAttribute("aria-pressed",on)});sync()});
+  F.filter(f=>f.type==="tags").forEach(tagFieldBind);
   $("#sheetform").addEventListener("change",sync);$("#sheetform").addEventListener("input",sync);sync();
   sheetInit=formState();
   setTimeout(()=>{const f=$("#sheetform input:not([type=hidden]),#sheetform textarea,#sheetform select");if(f&&window.innerWidth>820)f.focus();else{const h=$(".sheet .btn.icon");h&&h.focus()}},50);
@@ -2660,7 +2669,8 @@ document.addEventListener("keydown",e=>{const h=e.target.closest&&e.target.close
    Coaches watch a game on NFHS in another tab and save bookmarks under that game, then present them to the team.
    film docs point at a game by ref: {kind:"game", id:<games id>} (varsity) or {kind:"event", id:<events id>} (JV / C-Team game event),
    the same way the Game Tracker does. Players never get any of it: no menu entry, no routes, and filmAll() is empty for them. */
-const FILM_CATS=[["off","Offense"],["def","Defense"],["trans","Transition"],["press","Press"],["inb","Inbounds"],["other","Other"]];
+const FILM_CATS=[["off","Offense"],["def","Defense"],["trans","Transition"],["press","Press"],["inb","Inbounds"],["other","Other"]];/* the starter tags; the codes are the old cat values */
+const FILM_TAGS=8,FILM_TAG=24;/* most tags on a bookmark, most characters in one */
 const FILM_PERIODS=[["1","Q1"],["2","Q2"],["3","Q3"],["4","Q4"],["OT","OT"]];
 const FILM_T=/^\d{1,2}(:[0-5]\d){1,2}$/;/* m:ss or h:mm:ss */
 const FILM_GRIP='<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><g fill="currentColor"><circle cx="5" cy="3" r="1.3"/><circle cx="9" cy="3" r="1.3"/><circle cx="5" cy="7" r="1.3"/><circle cx="9" cy="7" r="1.3"/><circle cx="5" cy="11" r="1.3"/><circle cx="9" cy="11" r="1.3"/></g></svg>';
@@ -2673,6 +2683,31 @@ async function filmDrop(kind,id){for(const b of items("film").filter(x=>x&&x.ref
 const filmHref=(kind,id)=>"#film-"+(kind==="game"?"g":"e")+"-"+id;
 const filmPd=p=>(FILM_PERIODS.find(x=>x[0]===String(p))||[])[1]||"";
 const filmCat=c=>(FILM_CATS.find(x=>x[0]===c)||[])[1]||"";
+/* A tag as it is kept: trimmed, single spaces, 1 to 24 characters, no control characters, commas or angle brackets. "" when it can't be one. */
+const filmTag=x=>{if(typeof x!=="string"||x.length>200||/[\p{Cc}\p{Cs},<>]/u.test(x))return"";x=x.trim().replace(/\s+/g," ");return x.length<=FILM_TAG?x:""};
+const tagKey=t=>t.toLowerCase();/* "defense" and "Defense" are one tag */
+/* A bookmark's tags; an old one has a cat instead */
+function filmTags(b){const seen=new Set();return(Array.isArray(b.tags)?b.tags:[filmCat(b.cat)]).map(filmTag).filter(t=>t&&!seen.has(tagKey(t))&&seen.add(tagKey(t))).slice(0,FILM_TAGS)}
+/* What the form offers: the starters, then every other tag in use */
+function filmKnownTags(){const m=new Map(FILM_CATS.map(([,l])=>[tagKey(l),l]));const own=new Map();filmAll().forEach(b=>filmTags(b).forEach(t=>{const k=tagKey(t);if(!m.has(k)&&!own.has(k))own.set(k,t)}));
+  return[...m.values(),...[...own.values()].sort((a,b)=>a.localeCompare(b))]}
+/* The tags field of a sheet: a button per tag to turn on and off, and a box for a new one. The hidden input holds the list. */
+const tagBtn=(t,on)=>`<button type="button" class="btn sm tagbtn" data-tag="${esc(t)}" aria-pressed="${on}">${esc(t)}</button>`;
+function tagField(f,id,val){const cur=val||[],on=new Set(cur.map(tagKey)),known=f.known(),has=new Set(known.map(tagKey));
+  return `<div class="f" role="group" aria-labelledby="${id}-l"><span id="${id}-l">${esc(f.label)}</span><span class="hint">${esc(f.hint)}</span><div class="tagrow" id="${id}-row">${[...known,...cur.filter(t=>!has.has(tagKey(t)))].map(t=>tagBtn(t,on.has(tagKey(t)))).join("")}</div>
+   <div class="tagadd"><input type="text" id="${id}-new" maxlength="${FILM_TAG}" autocomplete="off" aria-label="New tag" placeholder="Your own tag"><button type="button" class="btn sm" id="${id}-add">Add tag</button></div><span class="sr" role="status" id="${id}-st"></span><input type="hidden" id="${id}" value="${esc(JSON.stringify(cur))}"></div>`}
+function tagFieldBind(f){const el=$("#sf-"+f.key),row=$("#"+el.id+"-row"),box=$("#"+el.id+"-new"),say=m=>{$("#"+el.id+"-st").textContent=m};let cur=JSON.parse(el.value);
+  const put=(b,on)=>{if(on&&cur.length>=FILM_TAGS){toast(`Up to ${FILM_TAGS} tags on one bookmark`,true);return false}
+    cur=on?[...cur,b.dataset.tag]:cur.filter(t=>tagKey(t)!==tagKey(b.dataset.tag));b.setAttribute("aria-pressed",on);el.value=JSON.stringify(cur);return true};
+  /* Adds what is typed in the box, under the spelling a tag already has. True when the box is dealt with. */
+  const add=()=>{const raw=box.value;if(!raw.trim())return true;const t=filmTag(raw);if(!t){box.focus();toast(`A tag is 1 to ${FILM_TAG} characters, without commas or angle brackets`,true);return false}
+    let b=[...row.children].find(x=>tagKey(x.dataset.tag)===tagKey(t));const isNew=!b;if(isNew){row.insertAdjacentHTML("beforeend",tagBtn(t,false));b=row.lastElementChild}
+    if(b.getAttribute("aria-pressed")!=="true"&&!put(b,true)){if(isNew)b.remove();box.focus();return false}
+    box.value="";say(b.dataset.tag+" is on");return true};
+  row.addEventListener("click",e=>{const b=e.target.closest("[data-tag]");if(b)put(b,b.getAttribute("aria-pressed")!=="true")});
+  $("#"+el.id+"-add").onclick=()=>{add();box.focus()};
+  box.onkeydown=e=>{if(e.key==="Enter"&&!e.isComposing){e.preventDefault();add()}};
+  el._take=()=>add()?cur.slice():null}
 /* "Q1 0:25 · 5–8": what the scoreboard showed */
 const filmSb=b=>[[filmPd(b.period),b.clock].filter(Boolean).join(" "),b.us!=null&&b.them!=null&&b.us!==""&&b.them!==""?`${N(b.us)}–${N(b.them)}`:""].filter(Boolean).join(" · ");
 const filmClip=b=>/^https:\/\/\S+$/i.test(String(b.clip||""))?b.clip:"";
@@ -2701,8 +2736,8 @@ function filmView(slug){
   <div class="card">${L.length?`<div class="list">${L.map(filmRow).join("")}</div>`:`<p class="muted" style="margin:0">No ${esc(lvName(lv))} games to review yet. A game shows up here once it has been played.</p>`}</div>`}
 function filmGameView(kind,id){const g=filmGame(kind,id);if(!g)return notFound("Game not found","That game isn't on the schedule any more.","#film","Game Film");
   const lv=g.levels.includes(filmLevel)?filmLevel:g.levels[0];const L=filmFor(kind,id);const re=L.length>1;const ref=`data-k="${kind}" data-id="${esc(id)}"`;
-  const rows=L.map(b=>{const sb=filmSb(b),cat=filmCat(b.cat),cl=filmClip(b);const lab=esc(b.t)+(b.note?" "+esc(snip(b.note,40)):"");
-    return `<div class="clip fb${re?" re":""}" data-id="${esc(b.id)}">${re?`<button class="cliphandle" aria-label="Reorder: ${lab}. Drag, or use the arrow keys" title="Drag to reorder">${FILM_GRIP}</button>`:""}<div class="fbt"><span class="ts num">${esc(b.t)}</span>${b.end?`<span class="small muted num">to ${esc(b.end)}</span>`:""}</div><div class="fbb">${cat||sb||filmDrawn(b)?`<div class="fbmeta">${cat?`<span class="chip">${esc(cat)}</span>`:""}${sb?`<span class="small num fbsb">${esc(sb)}</span>`:""}${filmDrawn(b)?'<span class="chip fbdraw">Drawing</span>':""}</div>`:""}${b.note?`<p class="fbnote">${esc(b.note)}</p>`:""}</div><div class="fba">${cl?`<a class="playic" href="${esc(cl)}" target="_blank" rel="noopener" aria-label="Play clip: ${lab}" title="Play clip"><svg width="11" height="11" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 1.5v9l7-4.5z" fill="currentColor"/></svg></a>`:""}<button class="btn icon edit" data-act="editFilm" data-id="${esc(b.id)}" aria-label="Edit bookmark at ${esc(b.t)}">${PEN}</button></div></div>`}).join("");
+  const rows=L.map(b=>{const sb=filmSb(b),tags=filmTags(b),cl=filmClip(b);const lab=esc(b.t)+(b.note?" "+esc(snip(b.note,40)):"");
+    return `<div class="clip fb${re?" re":""}" data-id="${esc(b.id)}">${re?`<button class="cliphandle" aria-label="Reorder: ${lab}. Drag, or use the arrow keys" title="Drag to reorder">${FILM_GRIP}</button>`:""}<div class="fbt"><span class="ts num">${esc(b.t)}</span>${b.end?`<span class="small muted num">to ${esc(b.end)}</span>`:""}</div><div class="fbb">${tags.length||sb||filmDrawn(b)?`<div class="fbmeta">${tags.map(t=>`<span class="chip">${esc(t)}</span>`).join("")}${sb?`<span class="small num fbsb">${esc(sb)}</span>`:""}${filmDrawn(b)?'<span class="chip fbdraw">Drawing</span>':""}</div>`:""}${b.note?`<p class="fbnote">${esc(b.note)}</p>`:""}</div><div class="fba">${cl?`<a class="playic" href="${esc(cl)}" target="_blank" rel="noopener" aria-label="Play clip: ${lab}" title="Play clip"><svg width="11" height="11" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 1.5v9l7-4.5z" fill="currentColor"/></svg></a>`:""}<button class="btn icon edit" data-act="editFilm" data-id="${esc(b.id)}" aria-label="Edit bookmark at ${esc(b.t)}">${PEN}</button></div></div>`}).join("");
   return `<a class="backlink" href="#film/${lv.toLowerCase()}">‹ Game Film</a><div class="head"><div><div class="eyebrow">${esc(g.levels.map(lvName).join(" & "))} · ${esc(longDate(g.d))}${g.exh?" · "+esc(g.exh):""}</div><h1>${esc(g.title)}${g.scored?` <span class="res ${g.res}" style="font-size:30px;width:auto">${g.res}</span> <span class="num">${esc(g.score)}</span>`:""}</h1>${g.own?"":`<p class="small muted">No film link is saved for this game, so the button opens the school's NFHS page. <button type="button" class="linkbtn" data-act="${kind==="game"?"editGame":"editEvent"}" data-id="${esc(id)}">Add this game's film link</button></p>`}</div>
   <div class="row"><a class="btn gold" href="${esc(g.link)}" target="_blank" rel="noopener">${g.own?"Watch game film":"Watch on NFHS"}</a>${L.length?`<button class="btn" data-act="filmPresent" ${ref}>Present</button>`:""}</div></div>
   <div class="card"><div class="filmtools"><h2>Bookmarks${L.length?` <span class="chip num">${L.length}</span>`:""}</h2><div class="row">${L.some(b=>b.ord!=null)?`<button class="btn sm" data-act="filmTimeOrder" ${ref}>Sort by film time</button>`:""}${abtn("addFilm",ref,"Add bookmark")}</div></div>
@@ -2710,7 +2745,7 @@ function filmGameView(kind,id){const g=filmGame(kind,id);if(!g)return notFound("
 const FILM_FIELDS=[{key:"t",label:"Film time",req:true,half:true,max:8,hint:"Like 4:35 or 1:05:30"},{key:"end",label:"End",half:true,max:8,hint:"Optional"},
   {key:"period",label:"Period",type:"select",options:FILM_PERIODS,half:true},{key:"clock",label:"Game clock",half:true,max:5,hint:"Optional. Like 0:25"},
   {key:"us",label:"Our score",type:"number",int:true,half:true,lo:0,hi:200},{key:"them",label:"Their score",type:"number",int:true,half:true,lo:0,hi:200},
-  {key:"cat",label:"Category",type:"select",options:FILM_CATS},
+  {key:"tags",label:"Tags",type:"tags",known:filmKnownTags,hint:`Up to ${FILM_TAGS}. Tap to turn one on or off, or add your own`},
   {key:"note",label:"Note",type:"textarea",max:600,hint:"Optional, up to 600 characters"},
   {key:"clip",label:"NFHS clip link",type:"url",max:500,hint:"Optional. Paste the link from the Clip button on NFHS"}];
 /* The rules for a bookmark, from the form or from the browser add-on. v holds the fields above; bad(field,message) must throw.
@@ -2725,21 +2760,33 @@ function filmDoc(b,g,v,bad){
   if(clip){let u=null;try{u=new URL(clip)}catch(e){}if(!u||u.protocol!=="https:"||!u.hostname.includes(".")||/\s/.test(clip)||clip.length>500)bad("clip","That link doesn't look right. Paste the full https:// address of the clip.")}
   const doc={...b,ref:{kind:g.kind,id:g.id},level:g.levels.includes(b.level)?b.level:g.levels.includes(filmLevel)?filmLevel:g.levels[0],t:v.t,author:b.author||user.cid||"coach",ts:filmStamp(b)};
   const opt=(k,x)=>{if(x==null||x==="")delete doc[k];else doc[k]=x};
-  opt("end",v.end);opt("period",v.period);opt("clock",v.clock);opt("us",v.us);opt("them",v.them);opt("cat",v.cat);opt("note",v.note);opt("clip",clip);
+  opt("end",v.end);opt("period",v.period);opt("clock",v.clock);opt("us",v.us);opt("them",v.them);opt("tags",v.tags.length?v.tags:null);delete doc.cat;opt("note",v.note);opt("clip",clip);
   return doc}
 function filmSheet(b,isNew){if(!isCoach()||!b||!b.ref)return;const g=filmGame(b.ref.kind,b.ref.id);if(!g)return;
   openSheet({title:isNew?"Add bookmark":"Edit bookmark",intro:esc(g.title)+" · "+esc(shortDate(g.date))+". Film time is where the moment starts in the film.",
-    fields:FILM_FIELDS,value:{...b},saved:isNew?"Bookmark added":"Bookmark saved",
+    fields:FILM_FIELDS,value:{...b,tags:filmTags(b)},saved:isNew?"Bookmark added":"Bookmark saved",
     /* the add-on may have saved this bookmark while the form was open: what the coach left alone in the form keeps the latest saved value */
     onSave:v=>{const now=isNew?null:get("film",b.id);if(!isNew&&!now)throw Object.assign(new Error("This bookmark was deleted while you were editing it."),{stale:true});
-      if(now)FILM_FIELDS.forEach(f=>{if((v[f.key]??"")===(b[f.key]??""))v[f.key]=now[f.key]??(f.type==="number"?null:"")});
+      if(now)FILM_FIELDS.forEach(f=>{if(f.type==="tags"){if(JSON.stringify(v.tags)===JSON.stringify(filmTags(b)))v.tags=filmTags(now)}else if((v[f.key]??"")===(b[f.key]??""))v[f.key]=now[f.key]??(f.type==="number"?null:"")});
       return saveDoc("film",isNew?uid("f"):b.id,filmDoc(now||b,(now&&now.ref&&filmGame(now.ref.kind,now.ref.id))||g,v,(k,m)=>{const el=$("#sf-"+k);el&&el.focus();throw new Error(m)}))},
     del:isNew?null:["film",b.id]})}
 /* Presentation: one bookmark at a time, big enough for a projector. It lives in #sheetroot, so Back, Escape, focus trap and focus return work like any sheet. */
 let filmPres=null;
-function filmPresPaint(){const box=$("#fpbody");if(!filmPres||!box)return;const L=filmFor(filmPres.k,filmPres.id);if(!L.length){closeSheet();return}
-  let i=L.findIndex(b=>b.id===filmPres.cur);if(i<0)i=Math.min(filmPres.i||0,L.length-1);filmPres.cur=L[i].id;filmPres.i=i;const b=L[i];const sb=filmSb(b),cat=filmCat(b.cat),cl=filmClip(b);
-  box.innerHTML=`<div class="fpin"><div><div class="eyebrow">Film time</div><div class="fptime num">${esc(b.t)}${b.end?`<span class="fpend">to ${esc(b.end)}</span>`:""}</div></div>${cat||sb?`<div class="fpmeta">${cat?`<span class="chip gold">${esc(cat)}</span>`:""}${sb?`<span class="fpsb num">${esc(sb)}</span>`:""}</div>`:""}${b.note?`<p class="fpnote">${esc(b.note)}</p>`:""}${cl?`<a class="btn gold fpplay" href="${esc(cl)}" target="_blank" rel="noopener"><svg width="14" height="14" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 1.5v9l7-4.5z" fill="currentColor"/></svg>Play clip</a>`:""}</div>`;
+/* The bookmarks being presented: all of the game's, or with tags chosen, those that have any of them. Only a view: nothing is saved. */
+function filmPresList(){const all=filmFor(filmPres.k,filmPres.id),on=filmPres.tags,n=new Map();all.forEach(b=>filmTags(b).forEach(t=>{const k=tagKey(t),x=n.get(k);if(x)x.n++;else n.set(k,{k,t,n:1})}));
+  on.forEach(k=>{if(!n.has(k))on.delete(k)});/* the last bookmark with it is gone */
+  return{all,tags:[...n.values()].sort((a,b)=>a.t.localeCompare(b.t)),L:on.size?all.filter(b=>filmTags(b).some(t=>on.has(tagKey(t)))):all}}
+function filmPresTags(tags,total){const bar=$("#fptags"),on=filmPres.tags,sig=JSON.stringify([tags,total]);bar.hidden=!tags.length;
+  if(bar.dataset.sig!==sig){const a=document.activeElement,had=a&&bar.contains(a)?a.dataset.v:null;bar.dataset.sig=sig;
+    const btn=(v,t,n)=>`<button type="button" class="btn sm tagbtn" data-act="filmTagPick" data-v="${esc(v)}" aria-label="${esc(t)}, ${plural(n,"bookmark")}">${esc(t)} <span class="num">${n}</span></button>`;
+    bar.innerHTML=`<span class="eyebrow" id="fptags-l">Tags</span><div class="tagrow">${btn("","All",total)}${tags.map(x=>btn(x.k,x.t,x.n)).join("")}</div>`;
+    if(had!==null){const b=[...bar.querySelectorAll("button")].find(x=>x.dataset.v===had)||bar.querySelector("button");b&&b.focus()}}
+  bar.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.v?on.has(b.dataset.v):!on.size))}
+function filmPresPaint(){const box=$("#fpbody");if(!filmPres||!box)return;const {all,tags,L}=filmPresList();if(!L.length){closeSheet();return}filmPresTags(tags,all.length);
+  /* the one on screen is not in the filter: on to the next that is, or back to the last */
+  let i=L.findIndex(b=>b.id===filmPres.cur);if(i<0){const at=all.findIndex(b=>b.id===filmPres.cur);i=at<0?Math.min(filmPres.i||0,L.length-1):L.findIndex(b=>all.indexOf(b)>at);if(i<0)i=L.length-1}
+  filmPres.cur=L[i].id;filmPres.i=i;const b=L[i];const sb=filmSb(b),bt=filmTags(b),cl=filmClip(b);
+  box.innerHTML=`<div class="fpin"><div><div class="eyebrow">Film time</div><div class="fptime num">${esc(b.t)}${b.end?`<span class="fpend">to ${esc(b.end)}</span>`:""}</div></div>${bt.length||sb?`<div class="fpmeta">${bt.map(t=>`<span class="chip gold">${esc(t)}</span>`).join("")}${sb?`<span class="fpsb num">${esc(sb)}</span>`:""}</div>`:""}${b.note?`<p class="fpnote">${esc(b.note)}</p>`:""}${cl?`<a class="btn gold fpplay" href="${esc(cl)}" target="_blank" rel="noopener"><svg width="14" height="14" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 1.5v9l7-4.5z" fill="currentColor"/></svg>Play clip</a>`:""}</div>`;
   $("#fppos").textContent=`${i+1} of ${L.length}`;$("#fpprev").setAttribute("aria-disabled",i===0);$("#fpnext").setAttribute("aria-disabled",i===L.length-1)}
 document.addEventListener("keydown",e=>{if(!$("#sheetroot .filmpres")||$("#cfmroot")||e.altKey||e.ctrlKey||e.metaKey)return;const v={ArrowLeft:-1,PageUp:-1,ArrowRight:1,PageDown:1}[e.key];if(!v)return;e.preventDefault();ACT.filmStep({v})});
 /* ---------- Browser add-on link ----------
@@ -2749,6 +2796,8 @@ document.addEventListener("keydown",e=>{if(!$("#sheetroot .filmpres")||$("#cfmro
    Everything that arrives is untrusted: filmIn/filmDraw check each field with the form's rules, and unknown fields are ignored.
      add-on → page  {nestFilm:"addon", type:"hello"} | {…, req, type:"pull", keys, pages} | {type:"save", key, row, seen} | {type:"remove", key, id, seen} | {type:"link", key, url, ref, replace}
      page → add-on  {nestFilm:"page", type:"ready"} (signed in, or data changed) | {type:"off"} | {type:"reply", req, ok, …}
+   tags is a list of 1 to 8 tags as filmTag keeps them, no two alike but for case; leave it out when there are none. cat, the old single category
+   (off, def, trans, press, inb, other), is still taken from a row without tags and kept as the matching tag; the page only ever sends tags.
    draw is a list of strokes {c:"#rrggbb", w, p:[[x,y],…], a?}: w up to 40, x and y from 0 to 1, a the film time in seconds (0 to 86400, at most two
    decimals; left out means the bookmark's start). At most 200 strokes, 4000 points in one and 20000 in all. One bad stroke refuses the whole save.
    seen is the ts of the copy the add-on last got from here, null if it never had one. Replies:
@@ -2769,13 +2818,17 @@ function filmDraw(d){
     if(k.a!==undefined&&!(typeof k.a==="number"&&k.a>=0&&k.a<=FILM_CAP.at&&Math.round(k.a*100)/100===k.a))return null;
     out.push({c:k.c.toLowerCase(),w:k.w,p:k.p.map(q=>[r4(q[0]),r4(q[1])]),...(k.a!==undefined?{a:k.a}:{})})}
   return out}
+/* Tags from an incoming bookmark: a list of good ones without repeats, or an older add-on's cat */
+function filmInTags(row){const no=()=>filmNo("That bookmark's tags aren't valid");if(row.tags==null){if(row.cat==null||row.cat==="")return[];return[filmCat(row.cat)||no()]}
+  if(!Array.isArray(row.tags)||row.tags.length>FILM_TAGS)no();const t=Array.from(row.tags,filmTag);if(t.includes("")||new Set(t.map(tagKey)).size!==t.length)no();return t}
 /* The form's fields from an incoming bookmark, held to what the form itself would let a coach enter */
-function filmIn(row){const v={};for(const f of FILM_FIELDS){const x=row[f.key],num=f.type==="number";
+function filmIn(row){const v={};for(const f of FILM_FIELDS){if(f.type==="tags"){v.tags=filmInTags(row);continue}
+    const x=row[f.key],num=f.type==="number";
     if(x==null||x===""){v[f.key]=num?null:"";continue}
     if(num?!(Number.isInteger(x)&&x>=f.lo&&x<=f.hi):f.type==="select"?!f.options.some(o=>o[0]===x):!(typeof x==="string"&&x.length<=f.max))filmNo("That bookmark's "+f.label.toLowerCase()+" isn't valid");
     v[f.key]=typeof x==="string"?x.trim():x}
   return v}
-const filmOut=b=>{const o={id:b.id,ts:+b.ts||0};for(const f of FILM_FIELDS)if(b[f.key]!=null&&b[f.key]!=="")o[f.key]=b[f.key];const d=filmDraw(b.draw);if(d)o.draw=d;return o};
+const filmOut=b=>{const o={id:b.id,ts:+b.ts||0};for(const f of FILM_FIELDS)if(f.type==="tags"){const t=filmTags(b);if(t.length)o.tags=t}else if(b[f.key]!=null&&b[f.key]!=="")o[f.key]=b[f.key];const d=filmDraw(b.draw);if(d)o.draw=d;return o};
 /* Every game with its own film link: film key (any whole part of the address) → the games whose link has it */
 function filmKeys(){const m=new Map();const add=(kind,x)=>{if(filmOwnLink(x))new Set(String(x.watch).split(/[^A-Za-z0-9]+/)).forEach(k=>{if(FILM_KEY.test(k)){if(!m.has(k))m.set(k,[]);m.get(k).push({kind,id:x.id})}})};
   items("games").forEach(g=>add("game",g));items("events").filter(e=>e.kind==="game").forEach(e=>add("event",e));return m}
@@ -4112,11 +4165,12 @@ const ACT={...GS_ACT,
   filmOpen(d){if(!isCoach())return;const go=()=>closeSheetPop(()=>{location.hash=filmHref(d.k,d.id).slice(1)});if(sheetDirty())confirmDiscard(go);else go()},
   /* Drop the manual order: the list goes back to film-time order */
   async filmTimeOrder(d){if(!isCoach())return;for(const b of filmFor(d.k,d.id).filter(x=>x.ord!=null)){const n={...b};delete n.ord;await saveDoc("film",b.id,n)}render();toast("Sorted by film time")},
-  filmPresent(d){if(!isCoach())return;const g=filmGame(d.k,d.id);const L=filmFor(d.k,d.id);if(!g||!L.length)return;filmPres={k:d.k,id:d.id,cur:L[0].id,i:0};
+  filmPresent(d){if(!isCoach())return;const g=filmGame(d.k,d.id);const L=filmFor(d.k,d.id);if(!g||!L.length)return;filmPres={k:d.k,id:d.id,cur:L[0].id,i:0,tags:new Set()};
     if(!$("#sheetroot").firstChild){lastFocus=document.activeElement;history.pushState({sheet:1},"",location.href)}sheetCfg=null;document.removeEventListener("keydown",escClose);document.addEventListener("keydown",escClose);
-    $("#sheetroot").innerHTML=`<div class="sheet-back" data-act="closeSheet"></div><div class="sheet filmpres" role="dialog" aria-modal="true" aria-labelledby="fp-title"><div class="fphead"><div><div class="eyebrow">Game film · ${esc(g.levels.map(lvName).join(" & "))} · ${esc(shortDate(g.date))}</div><h2 id="fp-title">${esc(g.title)}</h2></div><button class="btn icon" data-act="closeSheet" aria-label="Close presentation"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 3l8 8M11 3l-8 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button></div><div class="fpbody" id="fpbody" aria-live="polite"></div><div class="fpfoot"><button class="btn" id="fpprev" data-act="filmStep" data-v="-1">‹ Previous</button><span class="fppos num" id="fppos"></span><button class="btn gold" id="fpnext" data-act="filmStep" data-v="1">Next ›</button></div></div>`;
+    $("#sheetroot").innerHTML=`<div class="sheet-back" data-act="closeSheet"></div><div class="sheet filmpres" role="dialog" aria-modal="true" aria-labelledby="fp-title"><div class="fphead"><div><div class="eyebrow">Game film · ${esc(g.levels.map(lvName).join(" & "))} · ${esc(shortDate(g.date))}</div><h2 id="fp-title">${esc(g.title)}</h2></div><button class="btn icon" data-act="closeSheet" aria-label="Close presentation"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 3l8 8M11 3l-8 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button></div><div class="fptags" id="fptags" role="group" aria-labelledby="fptags-l" hidden></div><div class="fpbody" id="fpbody" aria-live="polite"></div><div class="fpfoot"><button class="btn" id="fpprev" data-act="filmStep" data-v="-1">‹ Previous</button><span class="fppos num" id="fppos"></span><button class="btn gold" id="fpnext" data-act="filmStep" data-v="1">Next ›</button></div></div>`;
     filmPresPaint();setTimeout(()=>{const n=$("#fpnext");n&&n.focus()},50)},
-  filmStep(d){if(!filmPres||!$("#fpbody"))return;const L=filmFor(filmPres.k,filmPres.id);const i=Math.max(0,L.findIndex(b=>b.id===filmPres.cur));const j=Math.max(0,Math.min(L.length-1,i+(+d.v||0)));if(L[j]){filmPres.cur=L[j].id;filmPres.i=j}filmPresPaint()},
+  filmStep(d){if(!filmPres||!$("#fpbody"))return;const {L}=filmPresList();const i=L.findIndex(b=>b.id===filmPres.cur);const j=Math.max(0,Math.min(L.length-1,i+(+d.v||0)));if(i>=0&&L[j]){filmPres.cur=L[j].id;filmPres.i=j}filmPresPaint()},
+  filmTagPick(d){if(!filmPres||!$("#fpbody"))return;const on=filmPres.tags;if(!d.v)on.clear();else if(!on.delete(d.v))on.add(d.v);filmPresPaint()},
   addCall(){glossSheet("calls",null)},editCall(d){glossSheet("calls",get("calls",d.id))},
   addTerm(){glossSheet("terms",null)},editTerm(d){glossSheet("terms",get("terms",d.id))},
   /* Coach Talk */
@@ -4406,7 +4460,7 @@ function admLabel(a){a=admEff(a);const o=a.old||{},n=a.new||{};let d=a.action===
     case"opps":s=d.name;break;
     case"notes":s=d.text?(d.opp?"Note on "+oppName(d.opp)+": ":"Note: ")+"“"+snip(d.text)+"”":"";break;
     case"clips":s=d.label?"Clip: "+snip(d.label)+(d.opp?" ("+oppName(d.opp)+")":""):"";break;
-    case"film":{const fg=d.ref?filmGame(d.ref.kind,d.ref.id):null;s="Bookmark"+(d.t?" at "+d.t:"")+(d.note?": “"+snip(d.note)+"”":"")+(fg?" ("+fg.title+" · "+shortDate(fg.date)+")":"");break}
+    case"film":{const fg=d.ref?filmGame(d.ref.kind,d.ref.id):null;const ft=filmTags(d);s="Bookmark"+(d.t?" at "+d.t:"")+(ft.length?" · "+ft.join(", "):"")+(d.note?": “"+snip(d.note)+"”":"")+(fg?" ("+fg.title+" · "+shortDate(fg.date)+")":"");break}
     case"posts":s=d.text?"Post: “"+snip(d.text)+"”":"";break;
     case"talk":case"talks":s=d.msg?"Coach Talk: “"+snip(d.msg)+"”":"";break;
     case"stand":s="Standings: "+oppName(id);break;
