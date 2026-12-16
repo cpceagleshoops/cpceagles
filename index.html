@@ -1101,7 +1101,8 @@ button.gset:active{opacity:.7}
                  us?, them?, cat?:"off|def|trans|press|inb|other", note? (max 600), clip?:"https://…" (NFHS clip link), draw?, author, ord?, ts}
                 Game film bookmarks (coaches only; players never read them, by the database rule and by the page). ref points at a varsity
                 game ("game", games id) or a JV/C-Team game event ("event", events id). ord is set once a coach reorders; without it the
-                order is film time. draw belongs to the browser add-on (strokes {c:"#rrggbb", w, p:[[x,y],…]}): the page only marks that there is
+                order is film time. draw belongs to the browser add-on (strokes {c:"#rrggbb", w, p:[[x,y],…], a?}; a is the film time in seconds
+                the stroke belongs to, where the add-on pauses the film; without it, the bookmark's start): the page only marks that there is
                 one, and never edits or drops it. ts is the last edit of the bookmark itself (not of its place in the order).
        accounts {salt, hash, setAt}  id = "coach" or "player" (one shared login each; stored only as salted hashes)
    - On the live site (GitHub Pages) the same collections live in Supabase table public.docs
@@ -2748,6 +2749,8 @@ document.addEventListener("keydown",e=>{if(!$("#sheetroot .filmpres")||$("#cfmro
    Everything that arrives is untrusted: filmIn/filmDraw check each field with the form's rules, and unknown fields are ignored.
      add-on → page  {nestFilm:"addon", type:"hello"} | {…, req, type:"pull", keys, pages} | {type:"save", key, row, seen} | {type:"remove", key, id, seen} | {type:"link", key, url, ref, replace}
      page → add-on  {nestFilm:"page", type:"ready"} (signed in, or data changed) | {type:"off"} | {type:"reply", req, ok, …}
+   draw is a list of strokes {c:"#rrggbb", w, p:[[x,y],…], a?}: w up to 40, x and y from 0 to 1, a the film time in seconds (0 to 86400, at most two
+   decimals; left out means the bookmark's start). At most 200 strokes, 4000 points in one and 20000 in all. One bad stroke refuses the whole save.
    seen is the ts of the copy the add-on last got from here, null if it never had one. Replies:
      pull   {ok:true, games:{key: {state:"linked", ref, rows:[{id, ts, …the form's fields, draw}]} | {state:"double"} | {state:"none", choices:[{kind, id, label, watch}]}}}
             rows is the whole list: a row the add-on had that is gone from it was deleted, and one that is back was restored. A new ref means the film was linked to another game.
@@ -2755,7 +2758,7 @@ document.addEventListener("keydown",e=>{if(!$("#sheetroot .filmpres")||$("#cfmro
      other  {ok:true}
      failed {ok:false, changed:true}: not what the add-on last saw, so pull and decide again | {ok:false, refused:true}: not valid, sending it again won't help | {ok:false}: try later */
 const FILM_ID=/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/,FILM_KEY=/^[A-Za-z0-9]{6,64}$/;
-const FILM_CAP={strokes:200,points:4000,total:20000,width:40};
+const FILM_CAP={strokes:200,points:4000,total:20000,width:40,at:86400};
 const filmNo=m=>{throw Object.assign(new Error(m),{refused:true})};
 const filmIdOk=x=>typeof x==="string"&&FILM_ID.test(x)&&!(x in {});
 /* A drawing exactly as the add-on writes it, rebuilt from checked values; null when it is anything else */
@@ -2763,7 +2766,8 @@ function filmDraw(d){
   if(!Array.isArray(d)||!d.length||d.length>FILM_CAP.strokes)return null;let n=0;const out=[];const unit=x=>typeof x==="number"&&x>=0&&x<=1,r4=x=>Math.round(x*1e4)/1e4;
   for(const k of d){if(!k||typeof k!=="object"||typeof k.c!=="string"||!/^#[0-9a-f]{6}$/i.test(k.c)||typeof k.w!=="number"||!(k.w>0&&k.w<=FILM_CAP.width)||!Array.isArray(k.p)||k.p.length<2||k.p.length>FILM_CAP.points)return null;
     if((n+=k.p.length)>FILM_CAP.total||!Array.from(k.p).every(q=>Array.isArray(q)&&q.length===2&&unit(q[0])&&unit(q[1])))return null;
-    out.push({c:k.c.toLowerCase(),w:k.w,p:k.p.map(q=>[r4(q[0]),r4(q[1])])})}
+    if(k.a!==undefined&&!(typeof k.a==="number"&&k.a>=0&&k.a<=FILM_CAP.at&&Math.round(k.a*100)/100===k.a))return null;
+    out.push({c:k.c.toLowerCase(),w:k.w,p:k.p.map(q=>[r4(q[0]),r4(q[1])]),...(k.a!==undefined?{a:k.a}:{})})}
   return out}
 /* The form's fields from an incoming bookmark, held to what the form itself would let a coach enter */
 function filmIn(row){const v={};for(const f of FILM_FIELDS){const x=row[f.key],num=f.type==="number";

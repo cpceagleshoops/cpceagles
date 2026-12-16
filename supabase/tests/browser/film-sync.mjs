@@ -189,6 +189,7 @@ await step('refused saves', async () => {
     'draw type': { draw: 'x' }, 'draw empty': { draw: [] }, 'draw color': { draw: [{ ...LINE, c: 'red' }] }, 'draw color code': { draw: [{ ...LINE, c: '#fff"onx' }] }, 'draw width': { draw: [{ ...LINE, w: 41 }] }, 'draw width zero': { draw: [{ ...LINE, w: 0 }] }, 'draw width NaN': { draw: [{ ...LINE, w: NaN }] },
     'draw range': { draw: [{ ...LINE, p: [[0, 0], [1.01, 0]] }] }, 'draw point': { draw: [{ ...LINE, p: [[0, 0], [1]] }] }, 'draw text point': { draw: [{ ...LINE, p: [[0, 0], ['1', 0]] }] }, 'one point': { draw: [line(1)] }, 'too many strokes': { draw: Array.from({ length: 201 }, () => LINE) },
     'too many points': { draw: [line(4001)] }, 'too many points in all': { draw: Array.from({ length: 6 }, () => line(4000)) }, 'draw null stroke': { draw: [null] },
+    'stroke time below 0': { draw: [{ ...LINE, a: -0.01 }] }, 'stroke time over a day': { draw: [{ ...LINE, a: 86400.01 }] }, 'stroke time decimals': { draw: [{ ...LINE, a: 1.234 }] }, 'stroke time text': { draw: [{ ...LINE, a: '5' }] }, 'stroke time NaN': { draw: [{ ...LINE, a: NaN }] }, 'stroke time endless': { draw: [{ ...LINE, a: Infinity }] }, 'stroke time null': { draw: [LINE, { ...LINE, a: null }] },
     'id type': { id: 5 }, 'id signs': { id: 'fsync-"><b>' }, 'id length': { id: 'f'.repeat(65) }, 'id word': { id: 'toString' }, 'id proto': { id: '__proto__' } };
   const wrong = [];
   for (const [n, x] of Object.entries(bad)) { const r = await save(page, { ...ok, ...x }, null); if (r.ok !== false || r.refused !== true) wrong.push(n + ' ' + J(r)); }
@@ -207,7 +208,24 @@ await step('refused saves', async () => {
   await ask(page, 'remove', { key: K.jv, id: 'fsync-most', seen: 5 });
 });
 
+await step('film time of a stroke', async () => {
+  const draw = [{ ...LINE, a: 275.15 }, LINE, { ...LINE, a: 0 }, { ...LINE, a: 86400 }, { ...LINE, a: 1.15 }], row = { id: 'fsync-at', t: '4:35', ts: Date.now() - 1000, draw };
+  const s1 = await save(page, row, null), d = doc('film', 'fsync-at'), r = await rowOf(page, 'fsync-at');
+  check('stroke time: kept as sent, and left out where there is none', s1.ok && same(d.draw, draw) && same(r.draw, draw), J(d.draw));
+  const moved = [{ ...LINE, a: 275.16 }, ...draw.slice(1)], s2 = await save(page, { ...r, draw: moved, ts: Date.now() }, r.ts), e = await save(page, { ...r, draw: moved, ts: Date.now() }, s2.ts);
+  check('stroke time: changing only that is an edit, sending it again is not', s2.ok && s2.ts > r.ts && same(doc('film', 'fsync-at').draw, moved) && e.ok && e.ts === s2.ts, J([s2, e]));
+  await until(async () => (await order(page)).includes('fsync-at'));
+  await form(page, 'fsync-at'); await page.fill('#sf-note', 'Help side'); await submit(page); await shut(page); const p = doc('film', 'fsync-at');
+  check('stroke time: an edit on the page keeps it', p.note === 'Help side' && same(p.draw, moved) && same((await rowOf(page, 'fsync-at')).draw, moved), J(p.draw));
+  await del(page, 'fsync-at'); const gone = doc('film', 'fsync-at') === null; await undo(page);
+  check('stroke time: so does Undo', gone && same((await rowOf(page, 'fsync-at'))?.draw, moved));
+  const u = await rowOf(page, 'fsync-at'), none = moved.map(({ a, ...k }) => k), s3 = await save(page, { ...u, draw: none, ts: Date.now() }, u.ts);
+  check('stroke time: taking it off is an edit too', s3.ok && same(doc('film', 'fsync-at').draw, none));
+  await ask(page, 'remove', { key: K.jv, id: 'fsync-at', seen: s3.ts });
+});
+
 await step('other senders', async () => {
+  await page.waitForTimeout(600); // let the last change be announced
   const before = all();
   const send = { nestFilm: 'addon', type: 'save', req: 900001, key: K.jv, row: { id: 'fsync-evil', t: '1:00', ts: 5 }, seen: null };
   await clear(page);
