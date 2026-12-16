@@ -1499,7 +1499,9 @@ async function dropDoc(c,id){
   if(shared()){try{await DB.collection(col(c)).doc(id).delete()}catch(e){}}
   delete store[c][id];saveLocal();
 }
-async function restoreAll(snaps){for(const [c,id,raw] of snaps.slice().reverse()){if(raw===undefined)await dropDoc(c,id);else await saveDoc(c,id,raw)}}
+/* Bringing back a film bookmark is its newest edit: with its old ts, a browser add-on that already took the delete over would not see it return */
+const restored=(c,id,raw)=>c==="film"?{...raw,ts:filmStamp(store.film[id]||raw)}:raw;
+async function restoreAll(snaps){for(const [c,id,raw] of snaps.slice().reverse()){if(raw===undefined)await dropDoc(c,id);else await saveDoc(c,id,restored(c,id,raw))}}
 async function removeDoc(c,id){
   if(recording)recording.push([c,id,snapOf(c,id)]);
   if(DEFMAP[c][id])return saveDoc(c,id,{deleted:true});
@@ -1514,9 +1516,12 @@ let sbVersions=new Map();
 /* This browser's own save stamps: a late realtime echo of an earlier save must not roll the version back */
 let sbMine=new Set();
 const verKey=(c,id)=>JSON.stringify([c,id]);
+/* Counts this browser's saves and every film change: a background reload that one of them overtook is read again, because the add-on takes
+   a bookmark that is missing from the data as deleted */
+let sbSeq=0;
 /* This browser's own writes: the open sheet's base versions follow them, so only someone else's change makes its save stale */
-const verSet=(key,v)=>{sbVersions.set(key,v);if(sheetCfg&&sheetCfg.base)sheetCfg.base.set(key,v)};
-const verDel=key=>{sbVersions.delete(key);if(sheetCfg&&sheetCfg.base)sheetCfg.base.delete(key)};
+const verSet=(key,v)=>{sbSeq++;sbVersions.set(key,v);if(sheetCfg&&sheetCfg.base)sheetCfg.base.set(key,v)};
+const verDel=key=>{sbSeq++;sbVersions.delete(key);if(sheetCfg&&sheetCfg.base)sheetCfg.base.delete(key)};
 const STALE_SAVE="This changed on the server while you were editing, so your version wasn't saved. The latest version is showing now. Review it and make the change again.";
 async function sbRefetchDoc(c,id){const {data,error}=await SB.from("docs").select("data,updated_at").eq("coll",c).eq("id",id).maybeSingle();if(error)return;const key=verKey(c,id);if(data){store[c][id]=data.data;sbVersions.set(key,data.updated_at)}else{delete store[c][id];sbVersions.delete(key)}requestRender()}
 /* Who is signed in: the shared player account, or a staff member (role from public.my_role(); null = not on the staff list or deactivated) */
@@ -1545,7 +1550,7 @@ async function sbResolve(sess){const em=sess&&sess.user&&sess.user.email;if(!em)
   return role==="admin"||role==="coach"?{role,email:e,cid:"coach"}:{role:"none",email:e}}
 function sbClear(){sbGen++;arbGen++;arbDlgClose();arb=null;clearTimeout(arbTimer);admReset();COLLS.forEach(c=>store[c]={});sbVersions=new Map();sbMine=new Set();sbLoaded=false;sbFailed=false;sbChanOk=false;const ch=sbChannel;sbChannel=null;if(ch){try{SB.removeChannel(ch)}catch(e){}}}
 function sbSubscribe(){if(sbChannel)return;const ch=SB.channel("docs-live").on("postgres_changes",{event:"*",schema:"public",table:"docs"},p=>{
-    if(ch!==sbChannel)return;
+    if(ch!==sbChannel)return;if(((p.new&&p.new.coll)||(p.old&&p.old.coll))==="film")sbSeq++;
     if(p.eventType==="DELETE"){const o=p.old||{};if(store[o.coll])delete store[o.coll][o.id];sbVersions.delete(verKey(o.coll,o.id))}
     else{const n=p.new||{};const k=verKey(n.coll,n.id),at=Date.parse(n.updated_at),cur=sbVersions.get(k);const stale=sbMine.delete(k+at)&&cur!==undefined&&Date.parse(cur)!==at;
       if(store[n.coll]&&!stale){store[n.coll][n.id]=n.data;sbVersions.set(k,n.updated_at)}}
@@ -1555,14 +1560,14 @@ function sbSubscribe(){if(sbChannel)return;const ch=SB.channel("docs-live").on("
   ch.subscribe(st=>{if(ch!==sbChannel)return;
     if(st==="SUBSCRIBED"){sbChanOk=true;if(sbLoaded&&!sbFailed)sbLoad(true)}
     else if(st==="CHANNEL_ERROR"||st==="TIMED_OUT"||st==="CLOSED"){sbChanOk=false;if(sbLoaded&&!sbFailed){syncState="reconnecting";paintSync()}}})}
-async function sbLoad(silent){
-  const g=++sbGen;
+async function sbLoad(silent,again=0){
+  const g=++sbGen,seq=sbSeq;
   if(!silent){COLLS.forEach(c=>store[c]={});sbLoaded=false;sbFailed=false;syncState="connecting";render()}
   try{sbSubscribe();
     const fresh={};COLLS.forEach(c=>fresh[c]={});const freshVer=new Map();let from=0;const size=1000;
     for(;;){const {data,error}=await SB.from("docs").select("coll,id,data,updated_at").neq("coll","reports").order("coll").order("id").range(from,from+size-1);if(g!==sbGen)return;if(error)throw error;
       (data||[]).forEach(r=>{if(fresh[r.coll]){fresh[r.coll][r.id]=r.data;freshVer.set(verKey(r.coll,r.id),r.updated_at)}});if(!data||data.length<size)break;from+=size}
-    if(g!==sbGen||!user)return;
+    if(g!==sbGen||!user)return;if(silent&&seq!==sbSeq&&again<3)return sbLoad(true,again+1);
     COLLS.forEach(c=>store[c]=fresh[c]);gsOverlay();sbVersions=freshVer;sbLoaded=true;sbFailed=false;sbLastFetch=Date.now();syncState=sbChanOk?"live":"connecting";arbLoad();setTimeout(gsFlush,0);
   }catch(e){if(g!==sbGen)return;
     if(silent){syncState="reconnecting";paintSync();return}
@@ -2670,6 +2675,8 @@ const filmCat=c=>(FILM_CATS.find(x=>x[0]===c)||[])[1]||"";
 /* "Q1 0:25 · 5–8": what the scoreboard showed */
 const filmSb=b=>[[filmPd(b.period),b.clock].filter(Boolean).join(" "),b.us!=null&&b.them!=null&&b.us!==""&&b.them!==""?`${N(b.us)}–${N(b.them)}`:""].filter(Boolean).join(" · ");
 const filmClip=b=>/^https:\/\/\S+$/i.test(String(b.clip||""))?b.clip:"";
+/* ts for an edit made now: always later than the copy it replaces, also when another computer's clock runs ahead */
+const filmStamp=b=>Math.max(Date.now(),(+(b&&b.ts)||0)+1);
 const filmDrawn=b=>Array.isArray(b.draw)&&b.draw.length>0;
 const filmOwnLink=x=>/^https?:\/\//i.test(String(x.watch||""));
 const filmOfGame=g=>{const o=O(g.opp);return{kind:"game",id:g.id,levels:["V"],date:g.date,d:g.d,time:gTimeKey(g),title:(isExh(g)&&g.event?g.event+": ":"")+vsAt(g)+" "+o.name,site:"",exh:isExh(g)?"Exhibition":"",scored:g.played&&g.cancelled!==true,res:g.res,score:scoreTxt(g),cancelled:g.cancelled===true,link:watchOf(g),own:filmOwnLink(g)}};
@@ -2715,15 +2722,17 @@ function filmDoc(b,g,v,bad){
   if((v.note||"").length>600)bad("note","Note must be 600 characters or fewer");
   let clip=(v.clip||"").trim();if(clip&&!/^[a-z][a-z0-9+.-]*:/i.test(clip))clip="https://"+clip;
   if(clip){let u=null;try{u=new URL(clip)}catch(e){}if(!u||u.protocol!=="https:"||!u.hostname.includes(".")||/\s/.test(clip)||clip.length>500)bad("clip","That link doesn't look right. Paste the full https:// address of the clip.")}
-  const doc={...b,ref:{kind:g.kind,id:g.id},level:g.levels.includes(b.level)?b.level:g.levels.includes(filmLevel)?filmLevel:g.levels[0],t:v.t,author:b.author||user.cid||"coach",ts:Date.now()};
+  const doc={...b,ref:{kind:g.kind,id:g.id},level:g.levels.includes(b.level)?b.level:g.levels.includes(filmLevel)?filmLevel:g.levels[0],t:v.t,author:b.author||user.cid||"coach",ts:filmStamp(b)};
   const opt=(k,x)=>{if(x==null||x==="")delete doc[k];else doc[k]=x};
   opt("end",v.end);opt("period",v.period);opt("clock",v.clock);opt("us",v.us);opt("them",v.them);opt("cat",v.cat);opt("note",v.note);opt("clip",clip);
   return doc}
 function filmSheet(b,isNew){if(!isCoach()||!b||!b.ref)return;const g=filmGame(b.ref.kind,b.ref.id);if(!g)return;
   openSheet({title:isNew?"Add bookmark":"Edit bookmark",intro:esc(g.title)+" · "+esc(shortDate(g.date))+". Film time is where the moment starts in the film.",
     fields:FILM_FIELDS,value:{...b},saved:isNew?"Bookmark added":"Bookmark saved",
-    /* the latest saved copy, not the one the form opened with: the add-on may have saved a drawing meanwhile */
-    onSave:v=>saveDoc("film",isNew?uid("f"):b.id,filmDoc((!isNew&&get("film",b.id))||b,g,v,(k,m)=>{const el=$("#sf-"+k);el&&el.focus();throw new Error(m)})),
+    /* the add-on may have saved this bookmark while the form was open: what the coach left alone in the form keeps the latest saved value */
+    onSave:v=>{const now=isNew?null:get("film",b.id);if(!isNew&&!now)throw Object.assign(new Error("This bookmark was deleted while you were editing it."),{stale:true});
+      if(now)FILM_FIELDS.forEach(f=>{if((v[f.key]??"")===(b[f.key]??""))v[f.key]=now[f.key]??(f.type==="number"?null:"")});
+      return saveDoc("film",isNew?uid("f"):b.id,filmDoc(now||b,(now&&now.ref&&filmGame(now.ref.kind,now.ref.id))||g,v,(k,m)=>{const el=$("#sf-"+k);el&&el.focus();throw new Error(m)}))},
     del:isNew?null:["film",b.id]})}
 /* Presentation: one bookmark at a time, big enough for a projector. It lives in #sheetroot, so Back, Escape, focus trap and focus return work like any sheet. */
 let filmPres=null;
@@ -2738,17 +2747,23 @@ document.addEventListener("keydown",e=>{if(!$("#sheetroot .filmpres")||$("#cfmro
    Nothing is answered unless a coach or admin is signed in and the data is loaded; until the add-on says hello the page sends nothing.
    Everything that arrives is untrusted: filmIn/filmDraw check each field with the form's rules, and unknown fields are ignored.
      add-on → page  {nestFilm:"addon", type:"hello"} | {…, req, type:"pull", keys, pages} | {type:"save", key, row, seen} | {type:"remove", key, id, seen} | {type:"link", key, url, ref, replace}
-     page → add-on  {nestFilm:"page", type:"ready"} (signed in, or data changed) | {type:"off"} | {type:"reply", req, ok, …} */
+     page → add-on  {nestFilm:"page", type:"ready"} (signed in, or data changed) | {type:"off"} | {type:"reply", req, ok, …}
+   seen is the ts of the copy the add-on last got from here, null if it never had one. Replies:
+     pull   {ok:true, games:{key: {state:"linked", ref, rows:[{id, ts, …the form's fields, draw}]} | {state:"double"} | {state:"none", choices:[{kind, id, label, watch}]}}}
+            rows is the whole list: a row the add-on had that is gone from it was deleted, and one that is back was restored. A new ref means the film was linked to another game.
+     save   {ok:true, ts} with the ts it is stored under: the row's own, unless that was ahead of the clock or not later than the copy it replaces
+     other  {ok:true}
+     failed {ok:false, changed:true}: not what the add-on last saw, so pull and decide again | {ok:false, refused:true}: not valid, sending it again won't help | {ok:false}: try later */
 const FILM_ID=/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/,FILM_KEY=/^[A-Za-z0-9]{6,64}$/;
 const FILM_CAP={strokes:200,points:4000,total:20000,width:40};
 const filmNo=m=>{throw Object.assign(new Error(m),{refused:true})};
 const filmIdOk=x=>typeof x==="string"&&FILM_ID.test(x)&&!(x in {});
 /* A drawing exactly as the add-on writes it, rebuilt from checked values; null when it is anything else */
 function filmDraw(d){
-  if(!Array.isArray(d)||!d.length||d.length>FILM_CAP.strokes)return null;let n=0;const out=[];const unit=x=>typeof x==="number"&&x>=0&&x<=1;
+  if(!Array.isArray(d)||!d.length||d.length>FILM_CAP.strokes)return null;let n=0;const out=[];const unit=x=>typeof x==="number"&&x>=0&&x<=1,r4=x=>Math.round(x*1e4)/1e4;
   for(const k of d){if(!k||typeof k!=="object"||typeof k.c!=="string"||!/^#[0-9a-f]{6}$/i.test(k.c)||typeof k.w!=="number"||!(k.w>0&&k.w<=FILM_CAP.width)||!Array.isArray(k.p)||k.p.length<2||k.p.length>FILM_CAP.points)return null;
-    if((n+=k.p.length)>FILM_CAP.total||!k.p.every(q=>Array.isArray(q)&&q.length===2&&unit(q[0])&&unit(q[1])))return null;
-    out.push({c:k.c.toLowerCase(),w:k.w,p:k.p.map(q=>[q[0],q[1]])})}
+    if((n+=k.p.length)>FILM_CAP.total||!Array.from(k.p).every(q=>Array.isArray(q)&&q.length===2&&unit(q[0])&&unit(q[1])))return null;
+    out.push({c:k.c.toLowerCase(),w:k.w,p:k.p.map(q=>[r4(q[0]),r4(q[1])])})}
   return out}
 /* The form's fields from an incoming bookmark, held to what the form itself would let a coach enter */
 function filmIn(row){const v={};for(const f of FILM_FIELDS){const x=row[f.key],num=f.type==="number";
@@ -2763,12 +2778,12 @@ function filmKeys(){const m=new Map();const add=(kind,x)=>{if(filmOwnLink(x))new
 const filmRefKey=r=>r.kind+"|"+r.id;
 /* Games the film page could be, best first, from its title ("… vs King's - Boys Freshman Basketball 12/15/2026"): close in date, then level and opponent.
    Only a suggestion list: a coach picks the game. */
-function filmChoices(title){title=String(title||"").slice(0,300);const m=/\b(\d{1,2})\/(\d{1,2})\/(\d{4})\b/.exec(title),iso=m?m[3]+"-"+m[1].padStart(2,"0")+"-"+m[2].padStart(2,"0"):"";const on=realDate(iso)?D(iso):null;
+function filmChoices(title){title=String(title||"").slice(0,300);const m=/\b(\d{1,2})\/(\d{1,2})\/(\d{4})\b/.exec(title),iso=m?m[3]+"-"+m[1].padStart(2,"0")+"-"+m[2].padStart(2,"0"):"";const on=realDate(iso)?D(iso):null,now=ymd(TODAY);
   const lv=/\bfreshm[ae]n\b|\bc[- ]team\b/i.test(title)?"C":/\bjunior varsity\b|\bjv\b/i.test(title)?"JV":/\bvarsity\b/i.test(title)?"V":"";
   const words=x=>String(x).toLowerCase().replace(/['’]/g,"").split(/[^a-z0-9]+/).filter(w=>w.length>2&&!["the","team","high","school","basketball","boys","varsity","cpc","cedar","park","christian","chr"].includes(w));const has=new Set(words(title));
-  const all=[...games().map(filmOfGame),...evs().filter(e=>e.kind==="game").map(filmOfEvent)].filter(g=>!g.cancelled).map(g=>{const days=Math.round(Math.abs(g.d-(on||TODAY))/864e5);
+  const all=[...games().map(filmOfGame),...evs().filter(e=>e.kind==="game").map(filmOfEvent)].filter(g=>!g.cancelled).map(g=>{const days=Math.round(Math.abs(g.d-(on||D(now)))/864e5);
     return{g,days,score:(lv&&g.levels.includes(lv)?3:0)+(words(g.title).some(w=>has.has(w))?3:0)-days}});
-  return (on?all.filter(x=>x.days<=3):all.filter(x=>x.g.d<=TODAY&&x.days<=21)).sort((a,b)=>(on?b.score-a.score:a.days-b.days)||a.g.title.localeCompare(b.g.title)).slice(0,8)
+  return (on?all.filter(x=>x.days<=3):all.filter(x=>x.g.date<=now&&x.days<=21)).sort((a,b)=>(on?b.score-a.score:a.days-b.days)||a.g.title.localeCompare(b.g.title)).slice(0,8)
     .map(({g})=>({kind:g.kind,id:g.id,label:shortDate(g.date)+" · "+g.levels.map(lvName).join(" & ")+" · "+g.title,watch:g.own?g.link:""}))}
 async function filmServe(m){
   if(m.type==="pull"){const map=filmKeys(),out={},pages=m.pages&&typeof m.pages==="object"?m.pages:{};
@@ -2779,36 +2794,46 @@ async function filmServe(m){
       :{state:"none",choices:Object.hasOwn(pages,k)&&typeof pages[k]==="string"?filmChoices(pages[k]):[]}});
     return{ok:true,games:out}}
   if(typeof m.key!=="string"||!FILM_KEY.test(m.key))filmNo("That isn't a film key");
+  /* a delete has no version guard of its own, so look at the server's copy first: a newer edit there must win */
+  if(m.type==="remove"&&SB&&filmIdOk(m.id))await sbRefetchDoc("film",m.id);
   while(recording||sheetSaving)await new Promise(r=>setTimeout(r,60));/* never inside someone's save or an undo being recorded */
   if(!filmReady())return{ok:false};
   const gs=filmKeys().get(m.key)||[];
-  if(m.type==="link"){let u=null;try{u=new URL(String(m.url))}catch(e){}
-    const p=u&&/^\/events\/[A-Za-z0-9_-]+\/([A-Za-z0-9]+)$/.exec(u.pathname);
-    if(!p||typeof m.url!=="string"||m.url!=="https://www.nfhsnetwork.com"+u.pathname||m.url.length>300||p[1]!==m.key)filmNo("That isn't the address of an NFHS game page");
+  if(m.type==="link"){const p=typeof m.url==="string"&&m.url.length<=300&&/^https:\/\/www\.nfhsnetwork\.com\/events\/[A-Za-z0-9_-]+\/([A-Za-z0-9]+)$/.exec(m.url);
+    if(!p||p[1]!==m.key)filmNo("That isn't the address of an NFHS game page");
     const r=m.ref;if(!r||(r.kind!=="game"&&r.kind!=="event")||!filmIdOk(r.id)||!filmGame(r.kind,r.id))filmNo("That game isn't on the schedule");
     if(gs.length)return gs.length===1&&filmRefKey(gs[0])===filmRefKey(r)?{ok:true}:{ok:false,changed:true};
     const c=r.kind==="game"?"games":"events",x=get(c,r.id),old=filmOwnLink(x)?x.watch:"";
     if(old&&m.replace!==old)return{ok:false,changed:true};/* it has another film: only replaced when the coach was shown that link and said yes */
-    const ok=await saveDoc(c,r.id,{...x,watch:m.url});requestRender();return{ok:ok!==false}}
+    /* a form open on this game was filled in before the link: it keeps its old base version, so saving it can't quietly take the link off again */
+    const base=sheetCfg&&sheetCfg.base,vk=verKey(c,r.id),bv=base&&base.get(vk);
+    const ok=await saveDoc(c,r.id,{...x,watch:m.url});if(bv!==undefined&&bv!==null)base.set(vk,bv);requestRender();return{ok:ok!==false}}
   if(gs.length!==1)return{ok:false,changed:true};
   const g=filmGame(gs[0].kind,gs[0].id),id=m.type==="save"?m.row&&typeof m.row==="object"&&m.row.id:m.id;if(!g||!filmIdOk(id))filmNo("That isn't a bookmark");
   const cur=get("film",id),here=!!cur&&!!cur.ref&&filmRefKey(cur.ref)===filmRefKey(g),stale=(cur?+cur.ts||0:null)!==m.seen;
   if(m.type==="remove"){if(!here)return{ok:true};if(stale)return{ok:false,changed:true};const ok=await removeDoc("film",id);requestRender();return{ok:ok!==false}}
   if(m.type!=="save")filmNo("Unknown request");
-  if(here&&stale||!cur&&m.seen!==null)return{ok:false,changed:true};
-  const row=m.row,v=filmIn(row),ts=Number.isFinite(row.ts)&&row.ts>0?Math.min(row.ts,Date.now()):Date.now();
+  const row=m.row,v=filmIn(row),at=Number.isFinite(row.ts)&&row.ts>0?Math.min(row.ts,Date.now()):Date.now();
   const draw=row.draw==null?null:filmDraw(row.draw)||filmNo("That drawing isn't valid");
-  let doc=filmDoc(cur||{},g,v,(k,t)=>filmNo(t));doc.ts=ts;if(draw)doc.draw=draw;else if(filmDraw(doc.draw))delete doc.draw;
-  /* the film link was moved here from another game: the bookmark comes along, keeping whichever text is newer */
-  if(cur&&!here&&(+cur.ts||0)>ts)doc={...cur,ref:doc.ref,level:doc.level};
-  const ok=await saveDoc("film",id,doc);requestRender();return{ok:ok!==false}}
+  const doc=filmDoc(cur||{},g,v,(k,t)=>filmNo(t));if(draw)doc.draw=draw;else if(filmDraw(doc.draw))delete doc.draw;
+  const same=cur&&JSON.stringify({...filmOut(doc),ts:0})===JSON.stringify({...filmOut(cur),ts:0});
+  if(here&&same)return{ok:true,ts:+cur.ts||0};/* nothing new (an echo, or a save whose reply got lost): no write, so nothing to announce */
+  if(here&&stale||!cur&&m.seen!==null)return{ok:false,changed:true};
+  doc.ts=Math.max(at,cur?(+cur.ts||0)+(here?1:0):0);
+  /* The film link was moved here from another game: the bookmark comes along, keeping whichever text is newer. One the add-on never had from
+     here, whose own game still has another film, is no move but the same id used twice (a file imported into the wrong game): leave it there. */
+  if(cur&&!here){if(m.seen===null&&cur.ref){const o=filmGame(cur.ref.kind,cur.ref.id);if(o&&o.own)filmNo("That bookmark belongs to another game")}
+    if(!same&&(+cur.ts||0)>at){await saveDoc("film",id,{...cur,ref:doc.ref,level:doc.level});requestRender();return{ok:false,changed:true}}}
+  const ok=await saveDoc("film",id,doc);requestRender();return ok===false?{ok:false}:{ok:true,ts:doc.ts}}
 const filmLink={on:false,ready:false,sig:"",t:0,q:Promise.resolve()};
 const filmReady=()=>isCoach()&&!SB_FATAL&&(!SB||(sbLoaded&&!sbFailed));
 const filmTell=m=>window.postMessage({nestFilm:"page",...m},location.origin);
 /* Called whenever the page draws or wants to: tells the add-on that a coach is signed in or that something it cares about changed. Carries no data. */
 function filmPing(){if(!filmLink.on)return;clearTimeout(filmLink.t);filmLink.t=setTimeout(()=>{const L=filmLink;
   if(!filmReady()){if(L.ready){L.ready=false;L.sig="";filmTell({type:"off"})}return}
-  const sig=JSON.stringify([store.film,store.games,Object.entries(store.events).filter(x=>x[1]&&x[1].kind==="game")]);
+  /* only what a pull depends on, in a fixed order: the server's echo of a save has its fields in another order and is not a change */
+  const list=(c,f)=>Object.entries(store[c]).filter(x=>x[1]).map(([id,x])=>JSON.stringify([id,...f(x)])).sort();
+  const sig=JSON.stringify([list("film",b=>[b.ts,b.ord,b.ref&&filmRefKey(b.ref)]),list("games",g=>[g.date,g.opp,g.watch,g.cancelled]),list("events",e=>e.kind==="game"?[e.date,e.title,e.teams,e.watch,e.cancelled]:[])]);
   if(!L.ready||sig!==L.sig){L.ready=true;L.sig=sig;filmTell({type:"ready"})}},150)}
 window.addEventListener("message",e=>{if(e.source!==window||location.origin==="null"||e.origin!==location.origin)return;const m=e.data;if(!m||typeof m!=="object"||m.nestFilm!=="addon")return;
   if(m.type==="hello"){filmLink.on=true;filmLink.ready=false;filmPing();return}
@@ -4545,7 +4570,7 @@ Object.assign(ACT,{
     if(a.action==="insert")return confirmDelete({title:"Remove it?",body:`This removes <b>${lab}</b> (${esc(sectName(a.coll))}), which ${esc(admWho(a.actor))} added ${esc(ago(new Date(a.at).getTime()))}.`,button:"Remove it",done:"Removed",
       run:async()=>{await removeDoc(a.coll,a.doc_id)},after:()=>{admLoadLog(true)}});
     confirmDelete({title:"Restore this version?",body:`<b>${lab}</b> (${esc(sectName(a.coll))}) goes back to how it was before this change ${esc(ago(new Date(a.at).getTime()))}. Anything changed since then is replaced.`,button:"Restore",done:"Restored",
-      run:async()=>{if(a.drop){if(recording)recording.push([a.coll,a.doc_id,snapOf(a.coll,a.doc_id)]);await dropDoc(a.coll,a.doc_id)}else await saveDoc(a.coll,a.doc_id,a.old)},after:()=>{admLoadLog(true)}})}
+      run:async()=>{if(a.drop){if(recording)recording.push([a.coll,a.doc_id,snapOf(a.coll,a.doc_id)]);await dropDoc(a.coll,a.doc_id)}else await saveDoc(a.coll,a.doc_id,restored(a.coll,a.doc_id,a.old))},after:()=>{admLoadLog(true)}})}
 });
 
 /* ================= Page bindings ================= */
