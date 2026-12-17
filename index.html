@@ -3225,7 +3225,7 @@ function xpChoice(){const ph=xp.play.phases;let k=xpAt();while(k>0&&!(ph[k].x&&p
 function xpEdit(){if(!isCoach()||!xpIdle())return;const k=xpChoice();if(k<1)return;const ph=xp.play.phases;let e=k+1;while(e<ph.length&&!(ph[e].x&&ph[e].x.d))e++;
   const p1=ph[k],b=xpBase(),rd=p1.x.src==="coach"?(b.reads||[]).find(r=>r.id===p1.x.rd):null;
   const seg=JSON.parse(JSON.stringify(ph.slice(k-1,e))).map(({x,...q},i)=>{const f=rd?(rd.phases[i]||{}).auto:true;return i&&f?{...q,auto:true}:q});delete seg[0].curve;delete seg[0].cap;seg[0].screens=[];
-  stopPlayback();ed={read:{play:xp.id,k,at:k-1,id:rd?rd.id:null,spot:p1.x.spot||null,mirror:rd?!!rd.mirror:true,was:JSON.parse(JSON.stringify(seg))},play:{name:b.name,side:"offense",cat:b.cat,court:"half",roles:{},phases:seg},cur:Math.min(2,seg.length-1),mode:"move",isNew:false,id:null,hist:[],rolesOpen:false,scrPick:null};render();window.scrollTo({top:0})}
+  stopPlayback();ed={read:{play:xp.id,k,at:k-1,id:rd?rd.id:null,mine:!!(rd&&rd.author),spot:p1.x.spot||null,mirror:rd?!!rd.mirror:true,was:JSON.parse(JSON.stringify(seg))},play:{name:b.name,side:"offense",cat:b.cat,court:"half",roles:{},phases:seg},cur:Math.min(2,seg.length-1),mode:"move",isNew:false,id:null,hist:[],rolesOpen:false,scrPick:null};render();window.scrollTo({top:0})}
 const xpPassName=ph=>{const a=String(ph[0].ball),b=String((ph[1]||ph[0]).ball);return a===b?"Step 2 has to be the pass":`${a} ${xpPlace(ph[0].pos[a])} passes to ${b} ${xpPlace(ph[1].pos[b])}`};
 /* ---- Later steps depend on earlier ones ----
    Rebuild base[from..] on top of head (the steps up to and including the one just changed). Each later step is read as what players do, not as fixed spots:
@@ -3268,7 +3268,7 @@ function xpBack(replay){const r=ed.read;const to=String((ed.play.phases[1]||{}).
   if(all.length)xpPlay(all)}
 /* ---- What a change does to everything after it ----
    A motion's last step is the floor the next pass starts from, so moving one player can change which motions run later. */
-const XP_SRC={coach:"your drawn motion",drawn:"the play as drawn",circle:"circle motion",fill:"everyone fills back to 5-out first",rules:"general rules"};
+const XP_SRC={coach:"your drawn motion",drawn:"the play as drawn",circle:"circle motion",fill:"everyone fills back to 5-out first",rules:"general rules",none:"no motion yet"};
 const xpKind=o=>o[0].x.src==="circle"&&o.length===2?"fill":o[0].x.src;
 const xpEnd=ph=>({...ph[ph.length-1],x:{si:null,cut:null}});
 /* can this led-to-a-spot motion come up within d passes of this floor? */
@@ -3299,7 +3299,11 @@ async function xpStore(change,msg){const r=ed.read,p=get("plays",r.play);if(!p||
 function xpSteps(base,st,to,spot){const o=xpMatch(base,st,to,spot)||xpAuto(base,st,to,spot);if(spot)o[0].x.spot=[...spot];return o}
 function xpAuto(base,st,to,spot){const si=st.x?st.x.si:null;const n=si!=null?base.phases[si+1]:null;
   if(n&&!spot&&String(n.ball)===String(to)){const out=[xpDrawn(base,si+1,true)];for(let i=si+2;i<base.phases.length&&String(base.phases[i].ball)===String(to);i++)out.push(xpDrawn(base,i));return out}
-  return(base.motion==="circle"&&xpCircle(st,to,spot))||xpRead(st,to,spot)}
+  return(base.motion==="circle"&&xpCircle(st,to,spot))||(base.motion==="own"&&xpHold(st,to,spot))||xpRead(st,to,spot)}
+/* Plays with motion:"own" run only on their own motions (play.reads). A pass none of them covers just moves the ball: nothing is made up. Catches inside use the general rules. */
+function xpHold(st,to,spot){const A=String(st.ball),B=String(to),pos=JSON.parse(JSON.stringify(st.pos));if(spot)pos[B]=[...spot];if(xpInside(pos[B])||xpOut(pos[B])||xpOut(pos[A]))return null;
+  return[{pos,ball:B,screens:[],cap:A+" passes to "+B+" "+xpPlace(pos[B])+".",x:{si:null,cut:null,src:"none",d:true}}]}
+const xpStock=(play,id)=>((DEFMAP.plays[play]||{}).reads||[]).find(r=>r.id===id);/* the built-in version of a motion, if it has one */
 const xpBase=()=>xp?shownPlays().find(p=>p.id===xp.id):null;
 const xpIdle=()=>!!xp&&!pb.playing&&!spr.on&&Math.abs(pb.t-Math.round(pb.t))<1e-3;
 const xpAt=()=>clamp(Math.round(pb.t),0,xp.play.phases.length-1);
@@ -3328,7 +3332,7 @@ function xpSync(){if(!xp)return;const idle=xpIdle(),svg=$("#court"),ask=$("#xpas
   const t=idle?xpPrompt():"Watch how everyone moves.";if(ask.dataset.t!==t){ask.dataset.t=t;ask.innerHTML=t}
   const base=xpBase(),nb=$("#xpnext");if(nb)nb.hidden=!(base&&st.x&&st.x.si!=null&&base.phases[st.x.si+1]);
   const eb=$("#xpedit");if(eb)eb.hidden=!(isCoach()&&idle&&xpChoice()>0);
-  const src=$("#xpsrc");if(src)src.textContent=st.x&&st.x.src==="coach"?"Your team's motion, drawn by a coach.":st.x&&st.x.src==="circle"?"Circle motion: the whole rotation finishes before the next read.":st.x&&st.x.src==="rules"?"Off the drawn play: movement follows general motion rules.":"On the play as drawn."}
+  const src=$("#xpsrc");if(src)src.textContent=st.x&&st.x.src==="none"?"No motion for this pass yet, so only the ball moves."+(isCoach()?" Tap Change this motion to add one.":""):st.x&&st.x.src==="coach"?(xpStock(xp.id,st.x.rd)&&!((base.reads||[]).find(r=>r.id===st.x.rd)||{}).author?"This play's motion.":"Your team's motion, drawn by a coach."):st.x&&st.x.src==="circle"?"Circle motion: the whole rotation finishes before the next read.":st.x&&st.x.src==="rules"?"Off the drawn play: movement follows general motion rules.":"On the play as drawn."}
 
 /* ================= Playbook views ================= */
 function playbookView(){
@@ -3417,8 +3421,30 @@ const DP=(def,opp,ballAt,x={})=>({pos:PP(def),opp:PP(opp),ballAt,ball:"1",screen
 const O5=[[250,310],[430,210],[70,210],[462,32],[38,32]];
 /* Circle motion is drawn by its own rule: first pass top to right wing, then wing to corner */
 const CIRCLE_PHASES=(()=>{const a=[PH(O5,"1",{cap:"Circle motion, 5-out: all five spots filled."})];for(const to of ["2","4"])a.push(...xpCircle(a[a.length-1],to,null));return a.map(({x,...f})=>f)})();
+/* Screen, cut and follow. Its rules are ordinary motions (play.reads), so a coach changes the rule itself with "Change this motion".
+   Pass from the top to a wing: the passer screens away, that wing cuts through the basket, the corner behind him follows off the same screen to the top,
+   the cutter fills the empty corner and the screener turns into the wing. Ball back to the top: wings screen down, corners come up. */
+const FOLLOW_READS=(()=>{const P={t:[250,305],rw:[430,210],lw:[70,210],rc:[462,32],lc:[38,32]},cp=o=>JSON.parse(JSON.stringify(o));
+  const run=(pos,ball,list)=>{let cur={pos:cp(pos),ball,screens:[]};const out=[cp(cur)];for(const {mv,...x} of list){cur={pos:{...cp(cur.pos),...cp(mv||{})},ball:x.ball||cur.ball,screens:[],...cp(x),auto:true};out.push(cp(cur))}return out};
+  const base={1:P.t,2:P.rw,3:P.lw,4:P.rc,5:P.lc},S=[118,196];
+  const away=run(base,"1",[{ball:"2",cap:"1 passes to 2 on the right wing."},
+    {mv:{1:S},screens:["1"],scrFor:{1:"3"},cap:"1 screens away for 3."},
+    {mv:{3:[232,92],5:[62,196]},screens:["1"],scrFor:{1:"5"},curve:{3:[150,300]},cap:"3 comes off the screen and cuts through the basket, looking for the ball. 5 follows."},
+    {mv:{5:P.t,3:P.lc},screens:["1"],scrFor:{1:"5"},curve:{5:[95,300],3:[130,30]},cap:"5 comes off the same screen hard to the top. 3 fills the left corner."},
+    {mv:{1:P.lw},cap:"1 turns around into the left wing. 2 makes the next read."}]);
+  /* after that: 5 top, 2 right wing, 1 left wing, 4 right corner, 3 left corner */
+  const end=away[away.length-1].pos;
+  const down=(from,txt)=>run(end,from,[{ball:"5",cap:from+" passes back to 5 at the top."},
+    {mv:{2:[412,84],1:[88,84]},screens:["2","1"],scrFor:{2:"4",1:"3"},cap:"Both wings screen down: 2 for 4, 1 for 3."},
+    {mv:{4:P.rw,3:P.lw},screens:["2","1"],scrFor:{2:"4",1:"3"},curve:{4:[484,120],3:[16,120]},cap:"The corners come up: 4 to the right wing, 3 to the left wing."},
+    {mv:{2:P.rc,1:P.lc},cap:"2 and 1 fill the corners. 5 makes the next read."}]);
+  return[{id:"rd-follow-away",mirror:true,phases:away},{id:"rd-follow-down",mirror:true,phases:down("2")},{id:"rd-follow-down-corner",mirror:true,phases:down("4")}]})();
 const BASIC_PLAYS=[
  /* ---------- OFFENSE ---------- */
+ {id:"pb-screen-cut-follow",side:"offense",cat:"Half Court: Man",name:"Screen, cut and follow",court:"half",motion:"own",reads:FOLLOW_READS,
+  phases:[{...JSON.parse(JSON.stringify(FOLLOW_READS[0].phases[0])),cap:"5-out: 1 at the top, 2 and 3 on the wings, 4 and 5 in the corners."},...FOLLOW_READS[0].phases.slice(1),...FOLLOW_READS[1].phases.slice(1)].map(({auto,...f})=>JSON.parse(JSON.stringify(f))),
+  roles:{1:"Pass to a wing, screen for the other wing, then turn around into that spot.",2:"Right wing. Away from the ball: come off the screen and cut through the basket.",3:"Left wing. Away from the ball: come off the screen, cut through the basket, then fill the corner.",4:"Right corner. Away from the ball: follow the cutter off the screen, hard to the top.",5:"Left corner. Away from the ball: follow the cutter off the screen, hard to the top."},
+  notes:"Pass to a wing: the passer screens away, the far wing cuts through the basket, and the far corner follows off the same screen to the top. The cutter fills the corner and the screener turns into the wing.\nBall back to the top: both wings screen down and the corners come up.\nJobs go with spots, not numbers. Whoever is there does the job."},
  {id:"pb-circle-motion",side:"offense",cat:"Half Court: Man",name:"Circle motion (screen away)",court:"half",motion:"circle",phases:CIRCLE_PHASES,
   roles:{1:"Pass, then screen away for the next man. Fill the last open spot.",2:"Same rule when you pass: screen away, then fill.",3:"Come off the screen into the passer's spot.",4:"Right corner. Catch, hold it while the motion finishes, then read.",5:"Rotate up one spot each time the man ahead of you moves."},
   notes:"Every pass starts the rotation. Let it finish before the next pass.\nClosest man to the ball screens away; the next man comes off it and everyone rotates up."},
@@ -3594,6 +3620,7 @@ function builderHint(){
   if(ed.previewing)return "<b>Previewing the whole play.</b> Pause or scrub. Tap <b>Back to editing</b> when you're done.";
   const dv=isDefP(p),op=hasOpp(p);const oh=op?(dv?" Hollow circles are the offense: drag them too.":" Hollow X circles are the defense: drag them too."):"";
   if(ed.read&&ed.cur===0)return "<b>Step 1 · The floor before the pass.</b> This stays as it is. Go to step 3 to change what happens next.";
+  if(ed.read&&p.phases.length<3)return "<b>Step 2 · The pass.</b> Nothing happens after it yet. Tap <b>+ Add step</b>, then drag players to show what they do.";
   if(ed.mode==="move")return (ed.cur===0?`<b>Step 1 · Starting spots.</b> Drag each ${dv?"defender":"player"} to where they line up. Then tap <b>+ Add step</b>.`:`<b>Step ${ed.cur+1}.</b> Drag ${dv?"defenders":"players"} to where they end up. Faded circles show where they were. Drag a gold dot to curve a path; double-tap it to straighten.${ed.read&&ed.cur<p.phases.length-1?" Later steps follow from this one.":""}`)+oh;
   if(ed.mode==="pass"&&oppBall(p)){const b=ballAtOf(p,ed.cur);return ed.cur===0?`<b>Who starts with the ball?</b> Tap a hollow circle (the offense).${b?" (Now: "+b+")":""}`:`<b>Pass in step ${ed.cur+1}.</b> Tap the hollow circle (offense) who catches it.${b?" Now "+b+" has the ball.":""}`}
   if(ed.mode==="pass")return ed.cur===0?`<b>Who starts with the ball?</b> Tap a player. (Now: ${ph.ball})`:`<b>Pass in step ${ed.cur+1}.</b> Tap the player who catches it. Currently ${ph.ball} has the ball.`;
@@ -3614,7 +3641,7 @@ function builderView(){
     <p class="small muted" style="margin:0">Step 1 is the floor before the pass and step 2 is the pass. Change or add the steps after that. It follows spots, not numbers: it runs for whoever is standing there.</p>
     <label class="check" for="rd-mir"><input type="checkbox" id="rd-mir" ${ed.read.mirror?"checked":""}><span>Use it on the other side too <span class="small muted" style="font-weight:500">Flips left and right.</span></span></label>
     ${xpImpact()}
-    <div class="row" style="margin-top:4px"><button class="btn gold" type="button" data-act="rdSave">Save motion</button><button class="btn" type="button" data-act="edCancel">Cancel</button>${ed.read.id?'<button class="btn del" type="button" data-act="rdDrop" style="margin-left:auto">Use the automatic motion</button>':""}</div></form></div></div>`:`<div class="card"><form class="form" id="playform" onsubmit="return false">
+    <div class="row" style="margin-top:4px"><button class="btn gold" type="button" data-act="rdSave">Save motion</button><button class="btn" type="button" data-act="edCancel">Cancel</button>${ed.read.id&&(!xpStock(ed.read.play,ed.read.id)||ed.read.mine)?`<button class="btn del" type="button" data-act="rdDrop" style="margin-left:auto">${xpStock(ed.read.play,ed.read.id)?"Put back the original":"Use the automatic motion"}</button>`:""}</div></form></div></div>`:`<div class="card"><form class="form" id="playform" onsubmit="return false">
     <div class="row"><button class="btn sm" type="button" data-act="tplOpen">Start from a template</button><button class="btn sm" type="button" data-act="tplSave">Save as template</button></div>
     ${ed.id&&DEFMAP.plays[ed.id]?'<p class="small muted" style="margin:0">This is a Basic play from the built-in library. Saving keeps your version for the team.</p>':""}
     <label class="f" for="pe-name">Play name<input type="text" id="pe-name" value="${esc(p.name)}" required></label>
@@ -4135,7 +4162,7 @@ const ACT={...GS_ACT,
   xpEdit(){xpEdit()},
   async rdSave(){if(!ed||!ed.read)return;endPreview();readEd();const r=ed.read,ph=cleanPhases(ed.play.phases);if(ph.length<3){toast("Add at least one step after the pass",true);return}if(String(ph[0].ball)===String(ph[1].ball)){toast("Step 2 has to be the pass. Go to step 2, tap Pass, then tap who catches it.",true);return}
     const rd={id:r.id||uid("rd"),mirror:!!r.mirror,phases:ph,author:user.cid,ts:Date.now()};if(r.spot)rd.spot=r.spot;await xpStore(l=>[...l.filter(x=>x.id!==rd.id),rd],"Motion saved")},
-  async rdDrop(){if(!ed||!ed.read||!ed.read.id)return;const id=ed.read.id;await xpStore(l=>l.filter(x=>x.id!==id),"Back to the automatic motion")},
+  async rdDrop(){if(!ed||!ed.read||!ed.read.id)return;const id=ed.read.id,o=xpStock(ed.read.play,id);await xpStore(l=>[...l.filter(x=>x.id!==id),...(o?[JSON.parse(JSON.stringify(o))]:[])],o?"Back to the original motion":"Back to the automatic motion")},
   xpReset(){const b=xpBase();if(!b)return;stopPlayback();xp.play.phases=[xpDrawn(b,0)];pb.t=0;xpDraw()},
   xpGo(d){if(xp)springTo(+d.i)},
   xpDone(){if(!xp)return;stopPlayback();xp=null;pb.t=0;xpDraw()},
