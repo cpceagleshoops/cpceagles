@@ -729,6 +729,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .xpbtns{gap:6px;margin-top:10px;flex-wrap:wrap}.xpbtns [hidden]{display:none}.xpbtns [disabled]{opacity:.45;cursor:default}
 .court.xp-pick{cursor:crosshair}.court.xp-pick .pl:not(.xp-ball) .ring{animation:xpring 1.5s ease-in-out infinite}.court.xp-pick .pl.xp-ball{cursor:default}
 @media (max-width:820px){.stage:has(.xpbox) .keylegend{display:none}.xpbox{padding:8px 10px}.xpbtns{margin-top:6px}}
+.xpnext{border:1px solid var(--line);border-radius:10px;background:var(--surface-2);padding:10px 12px;font-size:13.5px;line-height:1.45}.xpnext p{margin:2px 0 6px}.xpnext ul{margin:0;padding-left:18px}.xpchg{color:var(--warn)}.xplost{margin-top:8px;padding-top:8px;border-top:1px solid var(--line);color:var(--warn)}
 @keyframes xpring{50%{stroke:#e07a2f;stroke-width:5px}}
 /* Playbook viewer header */
 .pvhead{flex-wrap:wrap;gap:8px}.pvhead>.row{flex-wrap:nowrap;flex:none;margin-left:auto}
@@ -3224,11 +3225,40 @@ function xpChoice(){const ph=xp.play.phases;let k=xpAt();while(k>0&&!(ph[k].x&&p
 function xpEdit(){if(!isCoach()||!xpIdle())return;const k=xpChoice();if(k<1)return;const ph=xp.play.phases;let e=k+1;while(e<ph.length&&!(ph[e].x&&ph[e].x.d))e++;
   const p1=ph[k],b=xpBase(),rd=p1.x.src==="coach"?(b.reads||[]).find(r=>r.id===p1.x.rd):null;
   const seg=JSON.parse(JSON.stringify(ph.slice(k-1,e))).map(({x,...q})=>q);delete seg[0].curve;delete seg[0].cap;seg[0].screens=[];
-  stopPlayback();ed={read:{play:xp.id,k,at:k-1,id:rd?rd.id:null,spot:p1.x.spot||null,mirror:rd?!!rd.mirror:true},play:{name:b.name,side:"offense",cat:b.cat,court:"half",roles:{},phases:seg},cur:Math.min(2,seg.length-1),mode:"move",isNew:false,id:null,hist:[],rolesOpen:false,scrPick:null};render();window.scrollTo({top:0})}
+  stopPlayback();ed={read:{play:xp.id,k,at:k-1,id:rd?rd.id:null,spot:p1.x.spot||null,mirror:rd?!!rd.mirror:true,was:JSON.parse(JSON.stringify(seg))},play:{name:b.name,side:"offense",cat:b.cat,court:"half",roles:{},phases:seg},cur:Math.min(2,seg.length-1),mode:"move",isNew:false,id:null,hist:[],rolesOpen:false,scrPick:null};render();window.scrollTo({top:0})}
 const xpPassName=ph=>{const a=String(ph[0].ball),b=String((ph[1]||ph[0]).ball);return a===b?"Step 2 has to be the pass":`${a} ${xpPlace(ph[0].pos[a])} passes to ${b} ${xpPlace(ph[1].pos[b])}`};
 /* Back to exploring, just before the pass; then make the pass again so the result plays */
 function xpBack(replay){const r=ed.read;const to=String((ed.play.phases[1]||{}).ball);ed=null;if(!xp){render();return}
-  if(replay){xp.play.phases.length=r.k;pb.t=r.at}else pb.t=Math.min(r.k,xp.play.phases.length-1);render();if(replay)xpPass(to,r.spot)}
+  let later=[];if(replay){const ph=xp.play.phases;for(let i=r.k+1;i<ph.length;i++)if(ph[i].x&&ph[i].x.d&&String(ph[i].ball)!==String(ph[i-1].ball))later.push([String(ph[i].ball),ph[i].x.spot||null]);ph.length=r.k;pb.t=r.at}else pb.t=Math.min(r.k,xp.play.phases.length-1);render();if(!replay)return;
+  /* run this pass again, then every pass that came after it, each from the floor the new motion leaves */
+  const base=xpBase();if(!base)return;let st=xp.play.phases[r.at];const all=[];for(const [t,sp] of [[to,r.spot],...later]){if(t===String(st.ball))break;const o=xpSteps(base,st,t,sp);if(all.length&&r.k+all.length+o.length>XP_MAX)break;all.push(...o);st=o[o.length-1]}
+  if(all.length)xpPlay(all)}
+/* ---- What a change does to everything after it ----
+   A motion's last step is the floor the next pass starts from, so moving one player can change which motions run later. */
+const XP_SRC={coach:"your drawn motion",drawn:"the play as drawn",circle:"circle motion",fill:"everyone fills back to 5-out first",rules:"general rules"};
+const xpKind=o=>o[0].x.src==="circle"&&o.length===2?"fill":o[0].x.src;
+const xpEnd=ph=>({...ph[ph.length-1],x:{si:null,cut:null}});
+/* can this led-to-a-spot motion come up within d passes of this floor? */
+function xpReachSpot(base,st,r,d){if(!d)return false;
+  for(const to of IDS){if(to===String(st.ball))continue;
+    for(const sp of r.mirror?[r.spot,[500-r.spot[0],r.spot[1]]]:[r.spot]){const m=xpMatch(base,st,to,sp);if(m&&m[0].x.rd===r.id)return true}
+    const o=xpSteps(base,st,to,null);if(xpReachSpot(base,o[o.length-1],r,d-1))return true}
+  return false}
+/* ids of drawn motions that can come up within n passes of these floors */
+function xpReach(base,starts,n=3){const hit=new Set();
+  const go=(st,d)=>{if(d)for(const to of IDS)if(to!==String(st.ball)){const o=xpSteps(base,st,to,null);if(o[0].x.rd)hit.add(o[0].x.rd);go(o[o.length-1],d-1)}};
+  starts.forEach(st=>go(st,n));
+  for(const r of base.reads||[])if(r.spot&&starts.some(st=>xpReachSpot(base,st,r,n)))hit.add(r.id);
+  return hit}
+function xpImpact(){const r=ed.read,base=get("plays",r.play),ph=ed.play.phases;if(!base||ph.length<3||String(ph[0].ball)===String(ph[1].ball))return"";
+  const reads=base.reads||[],id=r.id||"draft",mine={id,mirror:!!r.mirror,phases:ph,...(r.spot?{spot:r.spot}:{})},now={...base,reads:[...reads.filter(x=>x.id!==id),mine]};
+  const a=xpEnd(r.was),b=xpEnd(ph),moved=IDS.filter(i=>dist(a.pos[i],b.pos[i])>20);
+  const rows=IDS.filter(i=>i!==String(b.ball)).map(to=>{const n=xpKind(xpSteps(now,b,to,null)),o=to===String(a.ball)?null:xpKind(xpSteps(base,a,to,null));
+    return `<li>To ${to}, ${esc(xpPlace(b.pos[to]))}: ${XP_SRC[n]}${o&&o!==n?` <b class="xpchg">(was ${XP_SRC[o]})</b>`:""}</li>`}).join("");
+  const starts=[xpDrawn(base,0),{...ph[0],x:{si:null,cut:null}}],was=xpReach(base,starts),is=xpReach(now,starts),was1=xpReach(base,[a],1),is1=xpReach(now,[b],1);/* lost: ran on the very next pass, or anywhere within three, and no longer does */
+  const lost=reads.filter(x=>x.id!==id&&((was.has(x.id)&&!is.has(x.id))||(was1.has(x.id)&&!is1.has(x.id))));
+  return `<div class="xpnext" id="xpnextup"><b>The next pass, with ${esc(String(b.ball))} on the ball</b><p class="small muted">${moved.length?`${moved.join(", ")} now ${moved.length>1?"end":"ends"} somewhere new, and the next pass starts from there.`:"Everyone ends where they did before."}</p><ul>${rows}</ul>${lost.length?`<div class="xplost"><b>${lost.length===1?"A motion you drew won't run from this new floor:":lost.length+" motions you drew won't run from this new floor:"}</b><ul>${lost.map(x=>`<li>When ${esc(xpPassName(x.phases))}</li>`).join("")}</ul>Nothing is deleted. A motion runs whenever players stand near the spots it was drawn from, or you can draw a new one from here.</div>`:""}</div>`}
+
 async function xpStore(change,msg){const r=ed.read,p=get("plays",r.play);if(!p||!isCoach())return;const {id:_i,...obj}=JSON.parse(JSON.stringify(p));obj.reads=change(Array.isArray(obj.reads)?obj.reads:[]);if(!obj.reads.length)delete obj.reads;
   delete obj.hide;if(isHidden(p))obj.draft=true;obj.side=sideOf(p);let snaps;recording=[];try{await saveDoc("plays",r.play,obj);snaps=recording}catch(e){toast(e.message||"Couldn't save",true);return}finally{recording=null}
   xpBack(true);toastUndo(msg,snaps)}
@@ -3550,6 +3580,7 @@ function builderView(){
     <div><div class="eyebrow">${esc(p.name)}</div><h2 style="font-size:22px;margin:2px 0 0" id="rd-name">When ${esc(xpPassName(p.phases))}</h2></div>
     <p class="small muted" style="margin:0">Step 1 is the floor before the pass and step 2 is the pass. Change or add the steps after that. It follows spots, not numbers: it runs for whoever is standing there.</p>
     <label class="check" for="rd-mir"><input type="checkbox" id="rd-mir" ${ed.read.mirror?"checked":""}><span>Use it on the other side too <span class="small muted" style="font-weight:500">Flips left and right.</span></span></label>
+    ${xpImpact()}
     <div class="row" style="margin-top:4px"><button class="btn gold" type="button" data-act="rdSave">Save motion</button><button class="btn" type="button" data-act="edCancel">Cancel</button>${ed.read.id?'<button class="btn del" type="button" data-act="rdDrop" style="margin-left:auto">Use the automatic motion</button>':""}</div></form></div></div>`:`<div class="card"><form class="form" id="playform" onsubmit="return false">
     <div class="row"><button class="btn sm" type="button" data-act="tplOpen">Start from a template</button><button class="btn sm" type="button" data-act="tplSave">Save as template</button></div>
     ${ed.id&&DEFMAP.plays[ed.id]?'<p class="small muted" style="margin:0">This is a Basic play from the built-in library. Saving keeps your version for the team.</p>':""}
