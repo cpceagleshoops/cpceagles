@@ -1,5 +1,5 @@
-// Game Film: the coach's game list, bookmarks, ordering and presentation; its entry points and deletes; the change log;
-// and that players get none of it, on the page or from the database. Scouting clips share the reorder code, so they are here too.
+// Game Film: the coach's game list, bookmarks, their order and presentation; its entry points and deletes; the change log;
+// and that players get none of it, on the page or from the database. Scouting clips can be reordered; that is checked here too.
 import { open, login, loginPlayer, reload, go, sql, doc, reset, toasts, showAllLevels, checker, API_URL, PUBLISHABLE_KEY } from './lib.mjs';
 
 const { check, step, done } = checker();
@@ -208,7 +208,7 @@ await step('a bookmark opens its film', async () => {
   const film = NFHS + 'open?from=share', rows = { 'fo a#1': ['2:00', 1, { note: 'Skip pass', end: '2:10', clip: 'https://example.test/clip/fo' }], fo2: ['3:00', 2, { note: 'Box out' }] };
   sql(`insert into docs (coll, id, data) values ${[['events', 'jopen', event('JV', 'JV: vs Cranes', -1, { watch: film + '#old' })], ['events', 'jelse', event('JV', 'JV: vs Wrens', -1, { watch: 'https://example.test/film' })], ['film', 'fo3', mark('event', 'jelse', 'JV', '1:00', 1)],
     ...Object.entries(rows).map(([id, [t, ts, x]]) => ['film', id, mark('event', 'jopen', 'JV', t, ts, x)])].map(([c, id, d]) => `('${c}','${id}','${JSON.stringify(d)}')`).join(',')}`);
-  const links = () => page.evaluate(() => [...document.querySelectorAll('.filmlist .clip')].map(c => { const a = c.querySelector('.fbgo a'); return a ? [a.getAttribute('href'), a.getAttribute('aria-label'), a.target, a.rel].join(' ') : '-'; }));
+  const links = () => page.evaluate(() => [...document.querySelectorAll('.filmlist .clip')].map(c => { const a = c.querySelector('a.ts'); return a ? [a.getAttribute('href'), a.getAttribute('aria-label'), a.target, a.rel].join(' ') : '-'; }));
   const hints = () => page.locator('.fbhint').count(), want = [['fo%20a%231', 1, '2:00'], ['fo2', 2, '3:00']].map(([id, n, t]) => `${film}#nest=${id} Watch bookmark ${n} at ${t} on NFHS _blank noopener`);
   await go(page, 'film-e-jelse'); await until(async () => (await order(page)).join() === 'fo3');
   check('open: a film on another site has no row links and no hint', (await links()).join() === '-' && await hints() === 0);
@@ -218,14 +218,17 @@ await step('a bookmark opens its film', async () => {
   check('open: one hint says what the add-on adds', await hints() === 1 && /Opens at that moment if the Game Film add-on is installed/.test(await text(page, '.fbhint')));
   const ctx = page.context(); await ctx.route(/nfhsnetwork\.com|example\.test/, r => r.fulfill({ contentType: 'text/html', body: 'film' }));
   const opens = async (sel, at) => { const [p] = await Promise.all([ctx.waitForEvent('page'), page.click(sel, at)]); await p.waitForLoadState(); const r = [p.url(), await p.evaluate(() => window.opener === null)]; await p.close(); return r.join(' '); };
-  const a = '.clip[data-id="fo2"] ', o = [await opens(a + '.ts'), await opens(a + '.fbb', { position: { x: 150, y: 8 }, force: true }), await opens('.clip[data-id="fo a#1"] .playic')];
-  check('open: the time and the note area open the film, which gets no handle on this page; Play clip still opens the clip', o.join() === [film + '#nest=fo2 true', film + '#nest=fo2 true', 'https://example.test/clip/fo true'].join(), o.join());
-  await page.click(a + '[data-act="editFilm"]'); await page.waitForSelector('#sheetform'); const edit = await page.inputValue('#sf-t') === '3:00' && ctx.pages().length === 1; await dropSheet(page);
-  await page.focus(a + '.cliphandle'); await page.keyboard.press('ArrowUp'); const moved = await links(); await until(() => ords('film', ['fo2', 'fo a#1']).join() === '0,1'); await page.waitForTimeout(1500);
-  check('open: Edit and reordering work as before, and the link label takes the new number', edit && moved[0] === want[1].replace('bookmark 2', 'bookmark 1') && (await links()).join() === moved.join(), moved.join());
+  const a = '.clip[data-id="fo2"]', b = await page.locator(a).boundingBox(), n = await page.locator(a + ' .fbnote').boundingBox(), spot = (x, y) => opens(a, { position: { x, y }, force: true });
+  const o = [await opens(a + ' .ts', { force: true }), await opens(a + ' .fbn', { force: true }), await opens(a + ' .fbnote'), await spot(2, 2), await spot(b.width / 2, b.height - 2), await spot(b.width - 2, b.height - 2)];
+  check('open: the time, number, note, padding and empty space all open the film, which gets no handle on this page', o.every(x => x === film + '#nest=fo2 true'), o.join());
+  const clip = await opens('.clip[data-id="fo a#1"] .playic'); check('open: Play clip still opens only the clip', clip === 'https://example.test/clip/fo true' && ctx.pages().length === 1, clip);
+  await page.mouse.move(n.x + 1, n.y + n.height / 2); await page.mouse.down(); await page.mouse.move(n.x + 40, n.y + n.height / 2, { steps: 5 }); await page.mouse.up(); await page.waitForTimeout(400);
+  const sel = await page.evaluate(() => String(getSelection())); check('open: text of the note can be selected without opening anything', sel.length > 1 && 'Box out'.startsWith(sel) && ctx.pages().length === 1, sel);
+  await page.click(a + ' [data-act="editFilm"]'); await page.waitForSelector('#sheetform'); const edit = await page.inputValue('#sf-t') === '3:00' && ctx.pages().length === 1; await dropSheet(page);
+  check('open: Edit only opens the form', edit);
   await page.click('[data-act="filmPresent"]'); await page.waitForSelector('#fpbody .fpwatch'); const now = () => page.evaluate(() => { const e = document.querySelector('#fpbody .fpwatch'); return [e.getAttribute('href'), e.getAttribute('aria-label'), e.target, e.rel].join(' '); });
-  const p1 = await now(), po = await opens('.fpwatch'); await page.click('#fpnext'); const p2 = await now(); await page.keyboard.press('Escape'); await page.waitForSelector('.filmpres', { state: 'detached' });
-  check('open: Present has the link of the bookmark it shows', [p1, p2].join() === moved.join() && po === film + '#nest=fo2 true', [p1, p2, po].join());
+  const p1 = await now(); await page.click('#fpnext'); const p2 = await now(), po = await opens('.fpwatch'); await page.keyboard.press('Escape'); await page.waitForSelector('.filmpres', { state: 'detached' });
+  check('open: Present has the link of the bookmark it shows', [p1, p2].join() === want.join() && po === film + '#nest=fo2 true', [p1, p2, po].join());
   await ctx.unroute(/nfhsnetwork\.com|example\.test/);
   sql(`delete from docs where (coll='film' or coll='events') and id in ('jopen','jelse','fo3','fo2','fo a#1')`); await page.waitForTimeout(600);
 });
@@ -305,42 +308,17 @@ await step('delete and Undo', async () => {
   await checkNums(page, 'and open again after Undo', ['fa', 'fb', 'fc']);
 });
 
-await step('reorder', async () => {
-  await go(page, 'film-g-gbox');
-  const ids = ['fa', 'fb', 'fc'], timeBtn = () => page.locator('[data-act="filmTimeOrder"]').count();
-  check('order: no "Sort by film time" before anything is moved', await timeBtn() === 0 && ords('film', ids).every(o => o === undefined));
-  await page.focus('.filmlist .clip[data-id="fa"] .cliphandle'); await page.keyboard.press('ArrowDown');
-  await checkNums(page, 'an arrow key renumbers at once', ['fb', 'fa', 'fc']);
-  await until(() => ords('film', ids).join() === '1,0,2'); await page.waitForTimeout(1500); // the live echo of the save has landed
-  const f = await focused(page);
-  check('order: the arrow key moves a bookmark and saves the order', (await order(page)).join() === 'fb,fa,fc' && ords('film', ids).join() === '1,0,2' && (await toasts(page)).includes('Bookmark order saved'), ords('film', ids).join());
-  check('order: the handle keeps keyboard focus after the save, for the next arrow key', f.row === 'fa' && /cliphandle/.test(f.cls), JSON.stringify(f));
-  await drag(page, '.filmlist', 'fc', 'fb'); await checkNums(page, 'so does dragging', ['fc', 'fb', 'fa']);
-  await until(() => ords('film', ids).join() === '2,1,0'); await page.waitForTimeout(400);
-  check('order: dragging with the mouse moves a bookmark and saves the order', (await order(page)).join() === 'fc,fb,fa' && ords('film', ids).join() === '2,1,0', (await order(page)).join() + ' ord ' + ords('film', ids).join());
-  await reload(page); await go(page, 'film-g-gbox');
-  check('order: it holds after a reload', (await order(page)).join() === 'fc,fb,fa' && await timeBtn() === 1, (await order(page)).join());
-  await page.click('[data-act="editFilm"][data-id="fa"]'); await page.waitForSelector('#sheetform'); await fill(page, { note: 'Back cut is open' }); await submit(page); await saved(page);
-  check('order: saving a bookmark keeps its place', doc('film', 'fa').ord === 2);
-  await page.click('[data-act="filmTimeOrder"]');
-  await until(() => ids.every(i => !('ord' in doc('film', i)))); await page.waitForTimeout(500);
-  check('order: "Sort by film time" clears the manual order', ids.every(i => !('ord' in doc('film', i))) && (await order(page)).join() === 'fa,fb,fc' && await timeBtn() === 0 && (await toasts(page)).includes('Sorted by film time'), (await order(page)).join());
-  await checkNums(page, 'and sorting by film time', ids); check('number: none is saved', ids.every(i => !/"(n|no|num|number)":/.test(JSON.stringify(doc('film', i)))));
-  check('order: moving and sorting kept the drawing and the unknown field', same(doc('film', 'fb').draw, DRAW) && same(doc('film', 'fb').zz_extra, { keep: ['me', 7] }));
-});
-
-await step('bookmarks in the same second', async () => {
-  // By ts alone, or by t alone, the order would be another one. eb has an exact time that does not fit its t, so it counts as 5:00.
-  const ids = ['ed', 'eb', 'ec', 'ea'], at = { ea: ['5:00', 300.9, 1], eb: ['5:00', 250, 2], ec: ['5:00', 300.25, 3], ed: ['4:59', 299.99, 4] }, exact = () => ids.map(i => doc('film', i)?.ts0).join();
-  sql(`insert into docs (coll, id, data) values ${Object.entries(at).map(([id, [t, ts0, ts]]) => `('film','${id}','${JSON.stringify(mark('game', 'gtoday', 'V', t, ts, { ts0 }))}')`).join(',')}`);
+await step('film order', async () => {
+  // ord is what dragging used to leave behind. By ord, by ts alone or by t alone the order would be another one. eb has an exact time that does not fit its t, so it counts as 5:00.
+  const ids = ['ed', 'eb', 'ec', 'ea'], at = { ea: ['5:00', 300.9, 1, 0], eb: ['5:00', 250, 2, 2], ec: ['5:00', 300.25, 3, 1], ed: ['4:59', 299.99, 4, 3] };
+  sql(`insert into docs (coll, id, data) values ${Object.entries(at).map(([id, [t, ts0, ts, ord]]) => `('film','${id}','${JSON.stringify(mark('game', 'gtoday', 'V', t, ts, { ts0, ord }))}')`).join(',')}`);
   await go(page, 'film-g-gtoday'); await until(async () => (await order(page)).length === 4);
-  await checkNums(page, 'bookmarks in the same second are in film order', ids);
-  await page.focus('.filmlist .clip[data-id="ed"] .cliphandle'); await page.keyboard.press('ArrowDown');
-  await until(() => ords('film', ids).join() === '1,0,2,3'); await page.waitForTimeout(1500);
-  const moved = (await order(page)).join(), kept = exact();
-  await page.click('[data-act="filmTimeOrder"]'); await until(() => ids.every(i => !('ord' in doc('film', i)))); await page.waitForTimeout(500);
-  check('exact time: moving a bookmark keeps it', moved === 'eb,ed,ec,ea' && kept === '299.99,250,300.25,300.9', moved + ' ' + kept);
-  check('exact time: "Sort by film time" goes by it and keeps it', (await order(page)).join() === ids.join() && exact() === kept, (await order(page)).join() + ' ' + exact());
+  await checkNums(page, 'film order to the split second, whatever order was saved before', ids);
+  check('order: no grip, no sort button and no word of reordering', await page.locator('.filmlist .cliphandle, [data-act="filmTimeOrder"]').count() === 0 && !/reorder|drag|sort by/i.test(await page.evaluate(() => document.querySelector('main').innerHTML)));
+  await page.click('[data-act="editFilm"][data-id="ec"]'); await page.waitForSelector('#sheetform'); await page.fill('#sf-note', 'Skip pass'); await submit(page); await saved(page); await page.waitForTimeout(300);
+  const d = doc('film', 'ec');
+  check('order: an edit keeps the exact time and the place', d.note === 'Skip pass' && d.ts0 === 300.25 && (await order(page)).join() === ids.join(), JSON.stringify(d));
+  check('order: the page writes no order or number of its own', d.ord === 1 && ['fa', 'fb', 'fc'].every(i => !/"(ord|n|no|num|number)":/.test(JSON.stringify(doc('film', i)))));
   sql(`delete from docs where coll='film' and id in ('ea','eb','ec','ed')`); await until(async () => (await order(page)).length === 0);
 });
 

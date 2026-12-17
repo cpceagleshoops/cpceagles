@@ -137,7 +137,7 @@ await step('pull', async () => {
   const g = r.games, a = g[K.jv].rows.find(x => x.id === 'fsync-a');
   check('pull: the game whose link holds the key, with extra parts in the address', g[K.jv].state === 'linked' && g[K.jv].ref === 'event|fsync-jv');
   check('pull: a bookmark carries its fields and drawing, an old category as its tag, nothing else', same(a, { id: 'fsync-a', ts: 1001, t: '4:35', end: '4:50', period: '1', clock: '0:25', us: 5, them: 8, tags: ['Offense'], note: 'Back cut', clip: 'https://example.test/clip/a', draw: [LINE] }), J(a));
-  check('pull: bookmarks come in the coach\'s order', g[K.jv].rows.map(x => x.id).join() === 'fsync-b,fsync-a');
+  check('pull: bookmarks come in film order, whatever ord is stored', g[K.jv].rows.map(x => x.id).join() === 'fsync-a,fsync-b');
   check('pull: a drawing in a form the add-on does not write is not sent', !('draw' in g[K.jv].rows.find(x => x.id === 'fsync-b')));
   check('pull: a film linked to two games is reported, not guessed', same(g[K.dup], { state: 'double' }), J(g[K.dup]));
   check('pull: a game with bookmarks is included without being asked for', g[K.va]?.rows?.[0]?.id === 'fsync-v' && !(K.other in g));
@@ -318,8 +318,8 @@ await step('a form open while the add-on saves', async () => {
 });
 
 await step('deletes and Undo', async () => {
-  await until(async () => await order(page) === 'fsync-b,fsync-a');
-  check('remove: the add-on\'s delete shows on the page', await order(page) === 'fsync-b,fsync-a', await order(page));
+  await until(async () => await order(page) === 'fsync-a,fsync-b');
+  check('remove: the add-on\'s delete shows on the page', await order(page) === 'fsync-a,fsync-b', await order(page));
   const again = await ask(page, 'remove', { key: K.jv, id: 'fsync-n1', seen: 1 }), back = await save(page, { id: 'fsync-n1', t: '12:34', ts: Date.now() }, 123);
   check('remove: repeating it is fine; a copy that was known here cannot come back', again.ok === true && back.changed === true && doc('film', 'fsync-n1') === null, J([again, back]));
   const before = doc('film', 'fsync-a'); await clear(page); await del(page, 'fsync-a');
