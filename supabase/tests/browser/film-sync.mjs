@@ -372,6 +372,27 @@ await step('a reload that a save overtakes', async () => {
   check('reload: a bookmark saved while the page was reading again never goes missing from a pull', n > 1 && s.ok && seen.every(Boolean), `${n} reads, ${seen.filter(x => !x).length} misses`);
 });
 
+await step('a reload never brings back an older copy', async () => {
+  // The page reads again up to three times when something overtakes it. Here every read is overtaken, so the last one has to be merged.
+  const title = t => "Boys Freshman vs " + t + " 3/12/2031", shown = async () => (await ask(page, 'pull', { keys: [K.none], pages: { [K.none]: title('Zebras') } })).games[K.none].choices.some(c => /Zebras/.test(c.label));
+  const was = doc('events', 'fsync-free'), seen = {}; for (const id of ['fsync-l1', 'fsync-l2', 'fsync-l3']) seen[id] = (await save(page, { id, t: '8:30', note: 'old', ts: Date.now() }, null)).ts;
+  await page.waitForTimeout(1000); const gates = [];
+  await page.route('**/rest/v1/docs?select=coll*', async r => { const a = await r.fetch(); await new Promise(f => gates.push(f)); await r.fulfill({ response: a }); });
+  await page.evaluate(() => { const d = Date.now; Date.now = () => d() + 240000; window.dispatchEvent(new Event('focus')); Date.now = d; });
+  const out = [];
+  for (let i = 0; i < 4; i++) {
+    out.push(await until(() => gates.length > i));
+    const s = await save(page, { id: 'fsync-l1', t: '8:30', note: 'new ' + i, ts: Date.now() }, seen['fsync-l1']); out.push(s.ok); seen['fsync-l1'] = s.ts;
+    if (i === 3) { out.push((await save(page, { id: 'fsync-l4', t: '8:40', note: 'new', ts: Date.now() }, null)).ok, (await ask(page, 'remove', { key: K.jv, id: 'fsync-l2', seen: seen['fsync-l2'] })).ok);
+      put('events', 'fsync-free', { ...was, title: 'C-Team: vs Zebras' }); out.push(await until(shown)); }
+    if (gates[i]) gates[i]();
+  }
+  await page.waitForTimeout(1500); await page.unroute('**/rest/v1/docs?select=coll*'); const rows = (await pull1(page)).rows.filter(r => /^fsync-l/.test(r.id)).map(r => r.id.slice(-2) + ' ' + r.note).sort().join();
+  check('reload: overtaken every time, it puts back no edited, new or deleted bookmark', out.every(Boolean) && rows === 'l1 new 3,l3 old,l4 new', J([out, rows]));
+  check("reload: nor someone else's change to a game", await shown());
+  put('events', 'fsync-free', was); await until(async () => !(await shown())); for (const id of ['fsync-l1', 'fsync-l3', 'fsync-l4']) await ask(page, 'remove', { key: K.jv, id, seen: (await rowOf(page, id)).ts });
+});
+
 // ---------------- linking ----------------
 await step('link a film', async () => {
   const ref = { kind: 'event', id: 'fsync-free' }, url = NF + K.free, before = all();
