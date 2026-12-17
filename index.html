@@ -3140,7 +3140,7 @@ function bindScrubber(play){const N=play.phases.length;
      2) otherwise general motion rules (xpRead): pass and cut, fill the open spots, keep the ball-side block.
    phases[k].x = {si: index in the drawn play (null once off it), cut: id of the player who just cut, d: true on the first step of a choice, src:"drawn|rules"} */
 let xp=null;/* {id, play} */
-const XP_MAX=12;/* longest path kept; older steps drop off the front */
+const XP_MAX=17;/* longest path kept; older steps drop off the front */
 const XP_SPOTS=[{n:"the top",p:[250,305]},{n:"the right wing",p:[430,210]},{n:"the left wing",p:[70,210]},{n:"the right corner",p:[462,32]},{n:"the left corner",p:[38,32]}];
 const XP_HOOP=[250,60];
 const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
@@ -3183,10 +3183,28 @@ function xpRead(st,to,spot){const A=String(st.ball),B=String(to),from=st.pos,pos
   const p2={pos:next,ball:B,screens:[],cap:say.join(" "),x:{si:null,cut:cutter,src:"rules"}};if(Object.keys(curve).length)p2.curve=curve;
   return[p1,p2]}
 const xpDrawn=(base,i,d)=>{const {opp:_o,ballAt:_b,...f}=JSON.parse(JSON.stringify(base.phases[i]));f.ball=String(f.ball);f.x={si:i,cut:null,src:"drawn",...(d?{d:true}:{})};return f};
+/* Circle motion (plays with motion:"circle"), 5-out. Every pass runs a whole sequence before the next read:
+   the passer (closest man to the ball) screens away for the next man, who comes off it into the passer's spot; everyone behind him
+   rotates up one, and the screener fills the last open spot. If nobody is beyond the passer, the closest man on the other side of the ball screens.
+   Returns null for a catch inside (the general rules handle post and rim catches). */
+const XP_RING=[3,1,0,2,4];/* XP_SPOTS around the arc: right corner, right wing, top, left wing, left corner */
+function xpCircle(st,to,spot){const A=String(st.ball),B=String(to),cp=o=>JSON.parse(JSON.stringify(o)),pos=cp(st.pos);if(spot)pos[B]=[...spot];if(xpInside(pos[B])||xpOut(pos[B])||xpOut(pos[A]))return null;
+  const X=d=>({si:null,cut:null,src:"circle",...(d?{d:true}:{})}),R=i=>XP_SPOTS[XP_RING[i]],step=(p,cap,x={})=>({pos:cp(p),ball:B,screens:[],cap,x:X(),...x});
+  const out=[step(pos,spot?`${B} breaks to the spot and ${A} leads ${B} ${xpPlace(pos[B])}.`:`${A} passes to ${B} ${xpPlace(pos[B])}.`,{x:X(true)})];
+  const at=[];IDS.forEach(id=>{const i=XP_RING.findIndex((_,k)=>dist(R(k).p,pos[id])<60&&!at[k]);if(i>=0)at[i]=id});
+  if(at.filter(Boolean).length<5){const pick=xpFill(IDS,pos,[0,1,2,3,4],true);IDS.forEach(id=>{pos[id]=[...XP_SPOTS[pick[id]].p]});out.push(step(pos,"Everyone fills back to 5-out, ready for the next pass."));return out}
+  const r=at.indexOf(B),p=at.indexOf(A),d=Math.sign(p-r);let c=p,e=d;if(!at[p+d]){const o=r-d;if(at[o]&&at[o-d]){c=o;e=-d}else c=r+d}
+  const S=at[c],Q=at[c+e],P0=R(c).p,Q0=R(c+e).p;
+  const L=dist(P0,Q0);let n=[-(Q0[1]-P0[1])/L,(Q0[0]-P0[0])/L];const m=mid(P0,Q0);if((XP_HOOP[0]-m[0])*n[0]+(XP_HOOP[1]-m[1])*n[1]<0)n=[-n[0],-n[1]];/* n points at the hoop: the screen is set on the inside, the cutter comes over the outside */
+  pos[S]=[Math.round(lerp(Q0[0],P0[0],.35)+n[0]*34),Math.round(lerp(Q0[1],P0[1],.35)+n[1]*34)];
+  out.push(step(pos,`${S}${S===A?"":", closest to the ball,"} screens away for ${Q}.`,{screens:[S],scrFor:{[S]:Q}}));
+  const up=[];let k=c+e;for(;at[k];k+=e){pos[at[k]]=[...R(k-e).p];if(k!==c+e)up.push(`${at[k]} rotates up to ${R(k-e).n}`)}
+  out.push(step(pos,`${Q} comes off the screen to ${R(c).n}.${up.length?" "+up.join(", ")+".":""}`,{curve:{[Q]:[clamp(Math.round(m[0]-n[0]*36),14,486),Math.round(m[1]-n[1]*36)]}}));
+  pos[S]=[...R(k-e).p];out.push(step(pos,`${S} fills ${R(k-e).n}. 5-out again: ${B} makes the next read.`));return out}
 /* Steps that follow from a pass: the drawn play's own when that is its next pass, else the motion rules */
 function xpSteps(base,st,to,spot){const si=st.x?st.x.si:null;const n=si!=null?base.phases[si+1]:null;
   if(n&&!spot&&String(n.ball)===String(to)){const out=[xpDrawn(base,si+1,true)];for(let i=si+2;i<base.phases.length&&String(base.phases[i].ball)===String(to);i++)out.push(xpDrawn(base,i));return out}
-  return xpRead(st,to,spot)}
+  return(base.motion==="circle"&&xpCircle(st,to,spot))||xpRead(st,to,spot)}
 const xpBase=()=>xp?shownPlays().find(p=>p.id===xp.id):null;
 const xpIdle=()=>!!xp&&!pb.playing&&!spr.on&&Math.abs(pb.t-Math.round(pb.t))<1e-3;
 const xpAt=()=>clamp(Math.round(pb.t),0,xp.play.phases.length-1);
@@ -3214,7 +3232,7 @@ function xpSync(){if(!xp)return;const idle=xpIdle(),svg=$("#court"),ask=$("#xpas
   svg.querySelectorAll(".pl").forEach(g=>g.classList.toggle("xp-ball",g.dataset.p===String(st.ball)));
   const t=idle?xpPrompt():"Watch how everyone moves.";if(ask.dataset.t!==t){ask.dataset.t=t;ask.innerHTML=t}
   const base=xpBase(),nb=$("#xpnext");if(nb)nb.hidden=!(base&&st.x&&st.x.si!=null&&base.phases[st.x.si+1]);
-  const src=$("#xpsrc");if(src)src.textContent=st.x&&st.x.src==="rules"?"Off the drawn play: movement follows general motion rules.":"On the play as drawn."}
+  const src=$("#xpsrc");if(src)src.textContent=st.x&&st.x.src==="circle"?"Circle motion: the whole rotation finishes before the next read.":st.x&&st.x.src==="rules"?"Off the drawn play: movement follows general motion rules.":"On the play as drawn."}
 
 /* ================= Playbook views ================= */
 function playbookView(){
@@ -3301,8 +3319,13 @@ BASE_SETS.forEach(t=>{t.side="offense";if(t.cat==="Out of bounds")t.cat=t.id==="
    Defense phases: pos = our defenders X1-X5, opp = their offense (hollow markers), ballAt = which offensive player has the ball. */
 const DP=(def,opp,ballAt,x={})=>({pos:PP(def),opp:PP(opp),ballAt,ball:"1",screens:[],...x});
 const O5=[[250,310],[430,210],[70,210],[462,32],[38,32]];
+/* Circle motion is drawn by its own rule: first pass top to right wing, then wing to corner */
+const CIRCLE_PHASES=(()=>{const a=[PH(O5,"1",{cap:"Circle motion, 5-out: all five spots filled."})];for(const to of ["2","4"])a.push(...xpCircle(a[a.length-1],to,null));return a.map(({x,...f})=>f)})();
 const BASIC_PLAYS=[
  /* ---------- OFFENSE ---------- */
+ {id:"pb-circle-motion",side:"offense",cat:"Half Court: Man",name:"Circle motion (screen away)",court:"half",motion:"circle",phases:CIRCLE_PHASES,
+  roles:{1:"Pass, then screen away for the next man. Fill the last open spot.",2:"Same rule when you pass: screen away, then fill.",3:"Come off the screen into the passer's spot.",4:"Right corner. Catch, hold it while the motion finishes, then read.",5:"Rotate up one spot each time the man ahead of you moves."},
+  notes:"Every pass starts the rotation. Let it finish before the next pass.\nClosest man to the ball screens away; the next man comes off it and everyone rotates up."},
  {id:"pb-pass-and-cut",side:"offense",cat:"Half Court: Man",name:"Pass & cut (give-and-go)",court:"half",phases:[
    PH(O5,"1",{cap:"Basic motion, 5-out: everyone outside the arc and the lane open."}),
    PH(O5,"2",{cap:"1 passes to 2 on the wing."}),
