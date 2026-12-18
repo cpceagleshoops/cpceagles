@@ -119,8 +119,11 @@ const listen = page => {
 const phone = async (page, fn) => { await page.setViewportSize({ width: 390, height: 844 }); await page.waitForTimeout(400); try { await fn(); } finally { await page.setViewportSize({ width: 1280, height: 900 }); await page.waitForTimeout(300); } };
 const moreKeys = async page => { await page.click('.tabbar [data-act="more"]'); await page.waitForSelector('#sheetroot .nav'); return page.evaluate(() => [...document.querySelectorAll('#sheetroot .nav a')].map(a => a.dataset.k)); };
 
+// Game Film is shown only in a browser that has the add-on: every page here hears its hello after each load, the player's too.
+const withAddon = ctx => ctx.addInitScript(() => addEventListener('load', () => postMessage({ nestFilm: 'addon', type: 'hello' }, location.origin)));
+
 // ---------------- coach ----------------
-const C = await open();
+const C = await open(); await withAddon(C.ctx);
 const page = C.page;
 const coachNet = listen(page);
 await login(page, 'coach');
@@ -477,7 +480,7 @@ await step('scouting clips still reorder', async () => {
 });
 
 // ---------------- player ----------------
-const P = await open();
+const P = await open(); await withAddon(P.ctx);
 const pp = P.page;
 const playerNet = listen(pp);
 await loginPlayer(pp);
@@ -521,7 +524,7 @@ check('no page errors in the coach session', C.errors.length === 0, C.errors.joi
 await C.browser.close();
 
 // ---------------- admin ----------------
-const A = await open();
+const A = await open(); await withAddon(A.ctx);
 const ap = A.page;
 await login(ap, 'admin');
 await step('change log', async () => {
