@@ -3320,8 +3320,10 @@ function xpDraw(){const s=$("#main .stage");if(!s)return render();const f=docume
 function xpPlay(steps){const i=xpAt(),ph=xp.play.phases;stopPlayback();ph.length=i+1;ph.push(...steps);const drop=Math.max(0,ph.length-XP_MAX);ph.splice(0,drop);const from=i-drop;pb.t=from;xpDraw();
   if(RMo()){pb.t=ph.length-1;syncViewer();flushRender();return}
   animate(xp.play,from,ph.length-1,syncViewer,()=>{syncViewer();flushRender()})}
-function xpPass(to,spot){if(!xpIdle())return;const base=xpBase();if(!base)return;const st=xp.play.phases[xpAt()];if(String(to)===String(st.ball))return;xpPlay(xpSteps(base,st,String(to),spot||null))}
-function xpTap(e){if(!xpIdle())return;const g=e.target.closest(".pl");if(g){xpPass(g.dataset.p);return}
+function xpPass(to,spot){if(xpSkip())return;const base=xpBase();if(!base)return;const st=xp.play.phases[xpAt()];if(String(to)===String(st.ball))return;xpPlay(xpSteps(base,st,String(to),spot||null))}
+/* A tap while the motion is still running is never ignored: it jumps to where everyone ends up, and the next tap is the pass */
+function xpSkip(){if(!xp||xpIdle())return false;const run=pb.playing||spr.on,to=run?xp.play.phases.length-1:xpAt();stopPlayback();pb.t=to;xpDraw();toast(run?"Skipped to the end of the motion. Tap again to pass.":"Tap again to pass.");return true}
+function xpTap(e){if(xpSkip())return;const g=e.target.closest(".pl");if(g){xpPass(g.dataset.p);return}
   const svg=$("#court"),m=svg.getScreenCTM();if(!m)return;const q=new DOMPoint(e.clientX,e.clientY).matrixTransform(m.inverse());if(q.x<0||q.x>500||q.y<0||q.y>470)return;
   const st=xp.play.phases[xpAt()];const spot=[Math.round(clamp(q.x,24,476)),Math.round(clamp(q.y,24,446))];
   const near=IDS.filter(id=>id!==String(st.ball)).sort((a,b)=>dist(st.pos[a],spot)-dist(st.pos[b],spot))[0];
@@ -3335,7 +3337,7 @@ function xpPanel(play){if(!xp)return xpCan(play)?`<button type="button" class="b
    <p class="xpsrc" id="xpsrc"></p></div>`}
 function xpSync(){if(!xp)return;const idle=xpIdle(),svg=$("#court"),ask=$("#xpask");if(!svg||!ask)return;const i=xpAt(),st=xp.play.phases[i];svg.classList.toggle("xp-pick",idle);
   svg.querySelectorAll(".pl").forEach(g=>g.classList.toggle("xp-ball",g.dataset.p===String(st.ball)));
-  const t=idle?xpPrompt():"Watch how everyone moves.";if(ask.dataset.t!==t){ask.dataset.t=t;ask.innerHTML=t}
+  const t=idle?xpPrompt():"Watch how everyone moves. Tap the court to skip to the end.";if(ask.dataset.t!==t){ask.dataset.t=t;ask.innerHTML=t}
   const base=xpBase(),nb=$("#xpnext");if(nb)nb.hidden=!(base&&st.x&&st.x.si!=null&&base.phases[st.x.si+1]);
   const eb=$("#xpedit");if(eb)eb.hidden=!(isCoach()&&idle&&xpChoice()>0);
   const src=$("#xpsrc");if(src)src.textContent=st.x&&st.x.src==="none"?"No motion for this pass yet, so only the ball moves."+(isCoach()?" Tap Change this motion to add one.":""):st.x&&st.x.src==="coach"?(xpStock(xp.id,st.x.rd)&&!((base.reads||[]).find(r=>r.id===st.x.rd)||{}).author?"This play's motion.":"Your team's motion, drawn by a coach."):st.x&&st.x.src==="circle"?"Circle motion: the whole rotation finishes before the next read.":st.x&&st.x.src==="rules"?"Off the drawn play: movement follows general motion rules.":"On the play as drawn."}
