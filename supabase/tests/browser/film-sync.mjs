@@ -124,11 +124,13 @@ await step('signed out and player', async () => {
 });
 
 await step('coach: hello', async () => {
-  await login(page, 'coach'); await go(page, 'film-e-fsync-jv'); await page.waitForTimeout(600);
+  await login(page, 'coach'); await page.waitForTimeout(600);
   check('coach: the page sends nothing until the add-on says hello', (await got(page)).length === 0, J(await got(page)));
   check('coach: hello is answered with ready, which carries no data and says exact film times are kept', await hello(page) && same((await got(page))[0], { nestFilm: 'page', type: 'ready', exact: true }), J(await got(page)));
   await clear(page); await hello(page);
   check('coach: a second hello is answered again', (await got(page)).filter(m => m.type === 'ready').length === 1);
+  // Game Film is there only once the add-on has said hello
+  await go(page, 'film-e-fsync-jv'); check('coach: and the game\'s film page opens', await page.evaluate(() => location.hash === '#film-e-fsync-jv' && !!document.querySelector('main h1')));
 });
 
 // ---------------- pull ----------------
@@ -434,6 +436,7 @@ let two;
 await step('two computers', async () => {
   two = await browser.newContext({ viewport: { width: 1280, height: 900 } }); await two.addInitScript(addon);
   const p2 = await two.newPage(); p2.on('pageerror', e => errors.push('second: ' + e.message)); await login(p2, 'admin'); await watchToasts(p2);
+  await p2.evaluate(() => window.__fa.hello()); await p2.waitForTimeout(300);
   await go(page, 'film-e-fsync-quiet'); await go(p2, 'film-e-fsync-quiet');
   for (const p of [page, p2]) { await p.evaluate(k => window.__fa.follow(k), K.quiet); check(`two: ${p === page ? 'the coach' : 'the admin'} is answered`, await hello(p)); }
   const rows = p => p.evaluate(() => window.__fa.me.rows), agree = (fn, ms = 8000) => until(async () => { const [a, b] = [await rows(page), await rows(p2)]; return same(a, b) && fn(a); }, ms), mine = (p, fn, ...a) => p.evaluate(([f, x]) => window.__fa.me[f](...x), [fn, a]);
