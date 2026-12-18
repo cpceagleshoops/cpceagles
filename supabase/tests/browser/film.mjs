@@ -225,6 +225,8 @@ await step('a bookmark opens its film', async () => {
   const o = [await opens(a + ' .ts', { force: true }), await opens(a + ' .fbn', { force: true }), await opens(a + ' .fbnote'), await spot(2, 2), await spot(b.width / 2, b.height - 2), await spot(b.width - 2, b.height - 2)];
   check('open: the time, number, note, padding and empty space all open the film, which gets no handle on this page', o.every(x => x === film + '#nest=fo2 true'), o.join());
   const clip = await opens('.clip[data-id="fo a#1"] .playic'); check('open: Play clip still opens only the clip', clip === 'https://example.test/clip/fo true' && ctx.pages().length === 1, clip);
+  // Coming back from the tabs opened above, the page reads the data again and draws itself again, which drops a selection: let that pass first.
+  await page.waitForTimeout(2000);
   await page.mouse.move(n.x + 1, n.y + n.height / 2); await page.mouse.down(); await page.mouse.move(n.x + 40, n.y + n.height / 2, { steps: 5 }); await page.mouse.up(); await page.waitForTimeout(400);
   const sel = await page.evaluate(() => String(getSelection())); check('open: text of the note can be selected without opening anything', sel.length > 1 && 'Box out'.startsWith(sel) && ctx.pages().length === 1, sel);
   await page.click(a + ' [data-act="editFilm"]'); await page.waitForSelector('#sheetform'); const edit = await page.inputValue('#sf-t') === '3:00' && ctx.pages().length === 1; await dropSheet(page);
