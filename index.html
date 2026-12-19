@@ -723,7 +723,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 @media (hover:none){.btn.icon.edit:hover{border-color:transparent;background:rgba(194,176,138,.10)}}
 .btn.icon.edit:active{background:rgba(194,176,138,.24)}
 /* Explore passes */
-.xphint{margin:8px 0 0}.xpbox{margin-top:8px;padding:10px 12px;border-radius:10px;border:1px solid var(--gold);background:var(--gold-bg)}
+.xpbox{margin-top:8px;padding:10px 12px;border-radius:10px;border:1px solid var(--gold);background:var(--gold-bg)}
 .rdlist{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}.rdlist h3{margin:0;font-size:15px;letter-spacing:.06em;text-transform:uppercase}.rdlist ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}.rdrow{display:flex;align-items:center;gap:10px;padding:8px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2)}.rdrow .mini{flex:none}.rdtxt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;font-size:14px}.rdbtns{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}.xpt.on{border-color:var(--gold-2);color:var(--gold-ink)}.xpask{margin:0;font-size:14px;line-height:1.4;min-height:2.8em}.xpsrc{margin:8px 0 0;font-size:12px;color:var(--muted)}
 .xptrail{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.xpt{min-height:32px;padding:4px 10px;border-radius:999px;border:1px solid var(--line);background:var(--surface-2);color:var(--ink);font:inherit;font-size:13px;font-weight:700;cursor:pointer}
 .xpbtns{gap:6px;margin-top:10px;flex-wrap:wrap}.xpbtns [hidden]{display:none}.xpbtns [disabled]{opacity:.45;cursor:default}
@@ -3036,7 +3036,7 @@ function viewerSeg(play){const N=play.phases.length;if(N<2)return -1;if(pb.playi
 /* caption for the action whose arrows are drawn (step numbers match the builder) */
 function capFor(play,seg,t){const ph=play.phases||[];const N=ph.length;if(!N)return"";if(t<1e-6&&!pb.playing&&ph[0]&&ph[0].cap)return ph[0].cap;const i=seg>=0?seg+1:N-1;return(ph[i]&&ph[i].cap)||""}
 const firstOf=(all,side)=>{const g=playGroups(all.filter(x=>sideOf(x)===side),side);return g.length?g[0][1][0]:null};
-const getPlay=()=>{const all=shownPlays();const p=all.find(x=>x.id===curPlay);if(p&&(!pbSide||sideOf(p)===pbSide))return xp&&xp.id===p.id&&!ed?xp.play:p;return firstOf(all,pbSide||(p?sideOf(p):"offense"))};
+const getPlay=()=>{const all=shownPlays();const p=all.find(x=>x.id===curPlay);if(p&&(!pbSide||sideOf(p)===pbSide)){if(!ed&&(!xp||xp.id!==p.id)&&xpCan(p))xpOpen(p);return xp&&xp.id===p.id&&!ed?xp.play:p}return firstOf(all,pbSide||(p?sideOf(p):"offense"))};
 const PLAY='<svg width="14" height="14" viewBox="0 0 14 14"><path d="M3 1.5v11l9-5.5z" fill="currentColor"/></svg>';
 const PAUSE='<svg width="14" height="14" viewBox="0 0 14 14"><path d="M3 2h3v10H3zM8 2h3v10H8z" fill="currentColor"/></svg>';
 const REPLAY='<svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2.5 7a4.5 4.5 0 1 0 1.4-3.3"/><path d="M2 1.5v3h3"/></svg>';
@@ -3145,10 +3145,14 @@ function bindScrubber(play){const N=play.phases.length;
 let xp=null;/* {id, play} */
 const XP_KEEP=3;/* passes kept to go back to; older ones drop off whole */
 /* The timeline shows one motion at a time: xp.segs = the last few motions, each [the floor before the pass, the pass, ...what follows]; xp.play.phases is always xp.segs[xp.cur]. */
+/* The opening (the play as drawn, from the top) is the first motion: xpOpen shows it whole; a pass thrown off any motion starts the next one from that floor (x.from = the step it was thrown from, for Undo). */
+function xpOpen(p){const g=p.phases.map((ph,k)=>({...JSON.parse(JSON.stringify(ph)),ball:String(ph.ball),x:{si:k,cut:null,src:"drawn"}}));xp={id:p.id,play:{...p,phases:g},segs:[g],cur:0}}
+const xpIsOpen=g=>!!(g&&g[0]&&g[0].x&&g[0].x.si===0&&g[0].x.from==null&&!g.some(f=>f.x&&f.x.d));
+const xpFresh=()=>!!xp&&xp.segs.length===1&&xpIsOpen(xp.segs[0]);
 const xpSegPass=g=>{for(let k=1;k<g.length;k++)if(String(g[k].ball)!==String(g[k-1].ball))return k;return 0};
-const xpFloor=st=>{const {curve:_c,scrFor:_f,scrAng:_a,...f}=JSON.parse(JSON.stringify(st));f.screens=[];f.x={...(f.x||{})};delete f.x.d;return f};
+const xpFloor=st=>{const {curve:_c,scrFor:_f,scrAng:_a,opp:_o,ballAt:_b,...f}=JSON.parse(JSON.stringify(st));f.screens=[];f.x={...(f.x||{})};delete f.x.d;return f};
 function xpShow(k){xp.cur=clamp(k,0,xp.segs.length-1);xp.play.phases=xp.segs[xp.cur]}
-function xpPush(g){xp.segs.length=xp.cur+1;xp.segs.push(g);while(xp.segs.length>XP_KEEP)xp.segs.shift();xpShow(xp.segs.length-1)}
+function xpPush(g){xp.segs.length=xp.cur+1;xp.segs.push(g);while(xp.segs.length>XP_KEEP+(xpIsOpen(xp.segs[0])?1:0))xp.segs.shift();xpShow(xp.segs.length-1)}
 const XP_SPOTS=[{n:"the top",p:[250,305]},{n:"the right wing",p:[430,210]},{n:"the left wing",p:[70,210]},{n:"the right corner",p:[462,32]},{n:"the left corner",p:[38,32]}];
 const XP_HOOP=[250,60];
 const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
@@ -3250,9 +3254,10 @@ function xpRecap(n,n0,o1,o0){if(!n.auto)return;if(n.cap&&/ 5-out again:/.test(n.
   const off=Object.values(n0.scrFor||{});IDS.forEach(id=>{if(sc.includes(id)||(A!==C&&id===C)||dist(n0.pos[id],n.pos[id])<25)return;say.push(id+(off.includes(id)?" comes off the screen to ":" moves to ")+to(id)+".")});
   const c=say.join(" ").slice(0,140);if(c)n.cap=c;else delete n.cap}
 /* After a change to step ed.cur of a motion: carry it through the later steps. base = the steps before the change. */
-function edFollow(base){if(!ed||!ed.read||!base)return;const p=ed.play.phases,c=ed.cur;if(c>0&&p[c].auto)xpRecap(p[c],p[c-1],base[c],base[c-1]);ed.play.phases=xpFollow(p.slice(0,c+1),base,c+1)}
+const edDep=()=>!!ed&&(!!ed.read||(!isDefP(ed.play)&&!isFull(ed.play)));
+function edFollow(base){if(!edDep()||!base)return;const p=ed.play.phases,c=ed.cur;if(c>0&&p[c].auto)xpRecap(p[c],p[c-1],base[c],base[c-1]);ed.play.phases=xpFollow(p.slice(0,c+1),base,c+1)}
 const edWas=()=>JSON.parse(ed.hist[ed.hist.length-1]).phases;
-function edFollowed(base,off=0){if(!ed||!ed.read||!base)return;const ch=[];ed.play.phases.forEach((f,i)=>{const b=base[i+off];if(i>ed.cur&&b&&(String(b.ball)!==String(f.ball)||IDS.some(id=>dist(b.pos[id],f.pos[id])>5)))ch.push(i+1)});if(ch.length)toast((ch.length>1?"Steps "+ch.slice(0,-1).join(", ")+" and "+ch[ch.length-1]:"Step "+ch[0])+" changed to follow")}
+function edFollowed(base,off=0){if(!edDep()||!base)return;const ch=[];ed.play.phases.forEach((f,i)=>{const b=base[i+off];if(i>ed.cur&&b&&(String(b.ball)!==String(f.ball)||IDS.some(id=>dist(b.pos[id],f.pos[id])>5)))ch.push(i+1)});if(ch.length)toast((ch.length>1?"Steps "+ch.slice(0,-1).join(", ")+" and "+ch[ch.length-1]:"Step "+ch[0])+" changed to follow")}
 /* Back to exploring, just before the pass; then make the pass again so the result plays */
 function xpBack(replay){const r=ed.read;const to=String((ed.play.phases[1]||{}).ball);ed=null;if(!xp){render();return}
   let later=[];if(replay){const ph=xp.play.phases;for(let i=r.k+1;i<ph.length;i++)if(ph[i].x&&ph[i].x.d&&String(ph[i].ball)!==String(ph[i-1].ball))later.push([String(ph[i].ball),ph[i].x.spot||null]);xp.segs.slice(xp.cur+1).forEach(g=>{const k=xpSegPass(g);if(k)later.push([String(g[k].ball),g[k].x.spot||null])});ph.length=r.k;xp.segs.length=xp.cur+1;pb.t=r.at}else pb.t=Math.min(r.k,xp.play.phases.length-1);render();if(!replay)return;
@@ -3305,18 +3310,14 @@ function xpDraw(){const s=$("#main .stage");if(!s)return render();const f=docume
   s.outerHTML=viewerView();bindPlaybook();
   const t=inCourt?$(`#court [data-p="${xp?xp.play.phases[xp.play.phases.length-1].ball:"1"}"]`):act?$(`.stage [data-act="${act}"]:not([disabled])`)||$("#pbplay"):null;if(t)t.focus({preventScroll:true})}
 /* Cut the motion back to the step on screen, add these steps, and play them */
-function xpPlay(steps){const i=xpAt();let ph=xp.play.phases;stopPlayback();ph.length=i+1;xp.segs.length=xp.cur+1;const st=ph[i];let from=i;
-  if(String(steps[0].ball)!==String(st.ball)&&xpSegPass(ph)){xpPush([xpFloor(st),...steps]);ph=xp.play.phases;from=0}else ph.push(...steps);/* a new pass starts a new motion; the first pass, and steps with no pass, carry on the one showing */
+function xpPlay(steps){const i=xpAt();let ph=xp.play.phases;stopPlayback();xp.segs.length=xp.cur+1;const st=ph[i];let from=i;
+  if(ph.length>1){const fl=xpFloor(st);fl.x.from=i;xpPush([fl,...steps]);ph=xp.play.phases;from=0}else ph.push(...steps);/* a pass starts a new motion and leaves the one it came off whole; a bare floor (Watch, or after Undo) carries it */
   pb.t=from;xpDraw();
   if(RMo()){pb.t=ph.length-1;syncViewer();flushRender();return}
   animate(xp.play,from,ph.length-1,syncViewer,()=>{syncViewer();flushRender()})}
-/* No Explore button: on a play that can be explored, a tap on a teammate throws the pass from the floor showing. Nothing is thrown while players are moving: a tap then runs the rest fast (xpHurry), and the pass is the next tap once they stop. */
+/* Nothing is thrown while players are moving: a tap then runs the rest fast, and the pass is the next tap once they stop. */
 const XP_FAST=8;
 function xpHurry(){if(!pb.playing)return false;if(pb.fast!==XP_FAST){pb.fast=XP_FAST;toast("Speeding up. Tap to pass when they stop.")}return true}
-function xpEnter(to,e){const p=getPlay();if(xp||ed||!xpCan(p))return;const run=pb.playing||spr.on,i=clamp(run?Math.ceil(pb.t-1e-3):Math.round(pb.t),0,p.phases.length-1),st=p.phases[i];let spot=null;
-  if(xpHurry())return;if(run){stopPlayback();pb.t=i;xpDraw();return}
-  if(!to){const o=e&&xpSpot(e,st);if(!o)return;[to,spot]=o}if(String(st.ball)===String(to))return;
-  stopPlayback();pb.sel=null;pb.t=i;const g=p.phases.slice(0,i+1).map((_,k)=>xpDrawn(p,k));xp={id:p.id,play:{...p,phases:g},segs:[g],cur:0};xpPass(to,spot)}
 function xpPass(to,spot){if(xpSkip())return;const base=xpBase();if(!base)return;const st=xp.play.phases[xpAt()];if(String(to)===String(st.ball))return;xpPlay(xpSteps(base,st,String(to),spot||null))}
 /* A tap while the motion is still running is never ignored: it jumps to where everyone ends up, and the next tap is the pass */
 function xpSkip(){if(!xp||xpIdle())return false;if(xpHurry())return true;const to=spr.on?xp.play.phases.length-1:xpAt();stopPlayback();pb.t=to;xpDraw();toast("Tap again to pass.");return true}
@@ -3328,15 +3329,15 @@ function xpSpot(e,st){const svg=$("#court"),m=svg.getScreenCTM();if(!m)return nu
   return dist(st.pos[st.ball],spot)<45?null:[near,dist(st.pos[near],spot)<42?null:spot]}
 function xpPrompt(){const i=xpAt(),st=xp.play.phases[i],h=String(st.ball),c=st.x&&st.x.cut;
   return xpRim(st.pos[h])?`<b>${h} is at the rim.</b> Finish, or tap a teammate for the kick-out.`:`<b>${h} has the ball.</b> ${c&&c!==h?`Look for ${c} on the cut. `:""}Tap a teammate, or open floor to lead one there.`}
-function xpPanel(play){if(!xp)return xpCan(play)?`<p class="xphint small muted">Tap a player to pass to him, or open floor to lead one there.</p>`:"";
-  const ph=play.phases;const trail=[];xp.segs.forEach((g,i)=>{const k=xpSegPass(g);if(k)trail.push(`<button type="button" class="xpt ${i===xp.cur?"on":""}" data-act="xpGo" data-i="${i}" ${i===xp.cur?'aria-current="true"':""} aria-label="${i===xp.cur?"Replay":"Go back to"} the pass from ${g[k-1].ball} to ${g[k].ball}">${g[k-1].ball} → ${g[k].ball}</button>`)});
+function xpPanel(play){if(!xp)return"";
+  const ph=play.phases;const trail=[];xp.segs.forEach((g,i)=>{const k=xpSegPass(g);if(xpIsOpen(g))trail.push(`<button type="button" class="xpt ${i===xp.cur?"on":""}" data-act="xpGo" data-i="${i}" ${i===xp.cur?'aria-current="true"':""} aria-label="${i===xp.cur?"Replay":"Go back to"} the opening">Opening</button>`);else if(k)trail.push(`<button type="button" class="xpt ${i===xp.cur?"on":""}" data-act="xpGo" data-i="${i}" ${i===xp.cur?'aria-current="true"':""} aria-label="${i===xp.cur?"Replay":"Go back to"} the pass from ${g[k-1].ball} to ${g[k].ball}">${g[k-1].ball} → ${g[k].ball}</button>`)});
   return `<div class="xpbox"><p class="xpask" id="xpask" role="status"></p>
-   <div class="row xpbtns"><button type="button" class="btn sm" data-act="xpNext" id="xpnext">Run next step</button><button type="button" class="btn sm" data-act="xpEdit" id="xpedit" hidden>Change this motion</button><button type="button" class="btn sm" data-act="xpUndo" ${ph.some(f=>f.x&&f.x.d)?"":"disabled"}>Undo pass</button><button type="button" class="btn sm gold" data-act="xpDone">Back to the play</button></div>${trail.length?`<div class="xptrail" aria-label="Last passes">${trail.join("")}</div>`:""}
+   <div class="row xpbtns"><button type="button" class="btn sm" data-act="xpEdit" id="xpedit" hidden>Change this motion</button><button type="button" class="btn sm" data-act="xpUndo" ${ph.some(f=>f.x&&f.x.d)?"":"disabled"}>Undo pass</button>${xpFresh()?"":`<button type="button" class="btn sm gold" data-act="xpDone">Back to the start</button>`}</div>${trail.length&&!xpFresh()?`<div class="xptrail" aria-label="Last passes">${trail.join("")}</div>`:""}
    <p class="xpsrc" id="xpsrc"></p></div>`}
 function xpSync(){if(!xp)return;const idle=xpIdle(),svg=$("#court"),ask=$("#xpask");if(!svg||!ask)return;const i=xpAt(),st=xp.play.phases[i];svg.classList.toggle("xp-pick",idle);
   svg.querySelectorAll(".pl").forEach(g=>g.classList.toggle("xp-ball",g.dataset.p===String(st.ball)));
   const t=idle?xpPrompt():"Watch how everyone moves. Tap the court to speed it up.";if(ask.dataset.t!==t){ask.dataset.t=t;ask.innerHTML=t}
-  const base=xpBase(),nb=$("#xpnext");if(nb)nb.hidden=!(base&&st.x&&st.x.si!=null&&base.phases[st.x.si+1]);
+  const base=xpBase();
   const eb=$("#xpedit");if(eb)eb.hidden=!(isCoach()&&idle&&xpChoice()>0);
   const src=$("#xpsrc");if(src)src.textContent=st.x&&st.x.src==="none"?"No motion for this pass yet, so only the ball moves."+(isCoach()?" Tap Change this motion to add one.":""):st.x&&st.x.src==="coach"?(xpStock(xp.id,st.x.rd)&&!((base.reads||[]).find(r=>r.id===st.x.rd)||{}).author?"This play's motion.":"Your team's motion, drawn by a coach."):st.x&&st.x.src==="rules"?"Off the drawn play: movement follows general motion rules.":"On the play as drawn."}
 
@@ -3346,8 +3347,9 @@ function xpRuleName(rd){const ph=rd.phases,B=String(ph[1].ball);if(String(ph[0].
   return rd.spot?"Lead pass to "+pl:rd.any?"Ball to "+pl:"When "+xpPassName(ph)+(rd.mirror?", either side":"")}
 function xpRules(play){const base=xpBase()||play;if(!xpCan(base))return"";const rds=xpReads(base);if(!rds.length&&!isCoach())return"";
   const row=rd=>{const st=xpStock(base.id,rd.id),n=rd.phases.length-2;return `<li class="rdrow">${miniCourt({court:"half",phases:[rd.phases[1]]})}<div class="rdtxt"><b>${esc(xpRuleName(rd))}</b><span class="small muted">${plural(n,"step")} after the pass${rd.mirror?" · both sides":""}${rd.any?" · any passer":""}${st&&rd.author?" · changed":!st?" · added by a coach":""}</span></div><div class="rdbtns"><button type="button" class="btn sm" data-act="rdWatch" data-id="${esc(rd.id)}" aria-label="Watch: ${esc(xpRuleName(rd))}">Watch</button>${isCoach()?`<button type="button" class="btn sm" data-act="rdEdit" data-id="${esc(rd.id)}" aria-label="Edit: ${esc(xpRuleName(rd))}">Edit</button>`:""}</div></li>`};
+  const open=`<li class="rdrow">${miniCourt({court:"half",phases:[base.phases[0]]})}<div class="rdtxt"><b>Opening</b><span class="small muted">${plural(base.phases.length,"step")} from the starting floor</span></div><div class="rdbtns">${base.phases.length>1?'<button type="button" class="btn sm" data-act="rdOpen" aria-label="Watch the opening">Watch</button>':""}${isCoach()?`<button type="button" class="btn sm" data-act="editPlay" data-id="${esc(base.id)}" aria-label="Edit the opening">Edit</button>`:""}</div></li>`;
   return `<section class="rdlist" aria-label="Per spot motion"><div class="spread" style="align-items:center"><h3>Per spot motion</h3>${isCoach()?'<button type="button" class="btn sm" data-act="rdNew">'+PLUS+" Add a motion</button>":""}</div>
-   <p class="small muted" style="margin:2px 0 8px">${rds.length?"Each one is a diagram of what everyone does after a pass, drawn from one floor. It goes with the spots, so it runs for whoever is standing there.":"None yet. Add one to show what everyone does after a pass."}</p>${rds.length?`<ul>${rds.map(row).join("")}</ul>`:""}</section>`}
+   <p class="small muted" style="margin:2px 0 8px">${rds.length?"Each one is a diagram of what everyone does after a pass, drawn from one floor. It goes with the spots, so it runs for whoever is standing there.":"None yet. Add one to show what everyone does after a pass."}</p><ul>${open}${rds.map(row).join("")}</ul></section>`}
 function xpOpenRead(base,rd,seg,o={}){stopPlayback();xp=null;ed={read:{play:base.id,k:1,at:0,id:rd?rd.id:null,mine:!!(rd&&rd.author),any:rd?!!rd.any:true,spot:rd&&rd.spot||null,mirror:rd?!!rd.mirror:true,was:JSON.parse(JSON.stringify(seg))},play:{name:base.name,side:"offense",cat:base.cat,court:"half",roles:{},phases:seg},cur:Math.min(2,seg.length-1),mode:"move",isNew:false,id:null,hist:[],rolesOpen:false,scrPick:null,...o};render();window.scrollTo({top:0})}
 /* ================= Playbook views ================= */
 function playbookView(){
@@ -3694,7 +3696,6 @@ function bindPlaybook(){
   if(!ed){const play=getPlay();if(!play)return;pb.seg=-2;syncViewer();
     bindScrubber(play);
     if(xp){$("#court").addEventListener("click",xpTap);$$("#court .pl").forEach(g=>{g.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();xpPass(g.dataset.p)}}});return}
-    if(xpCan(play)){$("#court").addEventListener("click",e=>{const g=e.target.closest(".pl");xpEnter(g?g.dataset.p:null,e)});$$("#court .pl").forEach(g=>{g.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();xpEnter(g.dataset.p)}}});return}
     $$("#court .pl").forEach(g=>{g.onclick=()=>ACT.pbSel({v:g.dataset.p});g.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();ACT.pbSel({v:g.dataset.p})}}});return}
   edDraw();const svg=$("#court");
   {const N=ed.play.phases.length;if(N>1)tlBind("etl",{N,get:()=>ed.previewing?pb.t:ed.cur,
@@ -3707,11 +3708,11 @@ function bindPlaybook(){
   const cap=$("#pe-cap");if(cap)cap.oninput=()=>{const ph=ed.play.phases[ed.cur];if(!ph)return;ed.dirty=true;const v=cap.value.slice(0,140);delete ph.auto;if(v.trim())ph.cap=v;else delete ph.cap};
   $$("#court .pl").forEach(g=>{
     g.onpointerdown=e=>{e.preventDefault();if(endPreview()){edRender();return}const id=g.dataset.p;const ph=ed.play.phases[ed.cur];if(ed.read&&ed.cur===0){toast("Step 1 is the floor before the pass. Go to step 3 to move players.");return}
-      if(ed.mode==="move"){snapshot();drag={id,moved:false,base:ed.read?edWas():null};g.setPointerCapture(e.pointerId);ed.flash=id;edDraw();return}
+      if(ed.mode==="move"){snapshot();drag={id,moved:false,base:edDep()?edWas():null};g.setPointerCapture(e.pointerId);ed.flash=id;edDraw();return}
       if(ed.mode==="pass"&&oppBall(ed.play)){toast("On defense the ball is with the offense: tap a hollow circle",true);return}
       if(ed.mode==="pass"){if(ph.ball===id){toast(id+" already has the ball");return}snapshot();ph.ball=id;if(ed.read)edFollow(edWas());
         ed.flash=id;edRender();toast(ed.cur===0?id+" starts with the ball":"Pass to "+id+" in step "+(ed.cur+1));return}
-      if(ed.mode==="screen"){if(ed.cur===0){toast("Add a step first, then set screens",true);return}snapshot();drag={id,moved:false,scr:true,base:ed.read?edWas():null};g.setPointerCapture(e.pointerId);ed.flash=id;edDraw()}};
+      if(ed.mode==="screen"){if(ed.cur===0){toast("Add a step first, then set screens",true);return}snapshot();drag={id,moved:false,scr:true,base:edDep()?edWas():null};g.setPointerCapture(e.pointerId);ed.flash=id;edDraw()}};
     g.onpointermove=e=>{if(!drag||drag.id!==g.dataset.p)return;const pt=svgPoint(svg,e);const B=BOUNDS(ed.play);drag.moved=true;setPos(drag.id,[Math.round(clamp(pt.x,B.x0,B.x1)),Math.round(clamp(pt.y,B.y0,B.y1))]);edFollow(drag.base);edDraw()};
     g.onpointerup=g.onpointercancel=()=>{if(!(drag&&drag.id))return;const d=drag;drag=null;
       if(d.scr){const ph=ed.play.phases[ed.cur];const scr=ph.screens=ph.screens||[];const on=scr.includes(d.id);
@@ -3719,7 +3720,7 @@ function bindPlaybook(){
         if(!on){scr.push(d.id);edFollow(d.base);edRender();toast(d.id+" sets a screen in step "+(ed.cur+1)+". Drag the gold dot to aim it.");return}
         edRender();edFollowed(d.base);return}
       if(!d.moved)ed.hist.pop();edRender();if(d.moved)edFollowed(d.base)};
-    g.onkeydown=e=>{const m={ArrowLeft:[-10,0],ArrowRight:[10,0],ArrowUp:[0,-10],ArrowDown:[0,10]}[e.key];if(!m||ed.mode!=="move"||ed.previewing||(ed.read&&ed.cur===0))return;e.preventDefault();const id=g.dataset.p;if(!ed.kbBurst||ed.kbBurst.id!==id){snapshot();ed.kbBurst={id,base:ed.read?edWas():null}}clearTimeout(ed.kbT);ed.kbT=setTimeout(()=>{if(ed)ed.kbBurst=null},700);const p=ed.play.phases[ed.cur].pos[id];const B=BOUNDS(ed.play);setPos(id,[clamp(p[0]+m[0],B.x0,B.x1),clamp(p[1]+m[1],B.y0,B.y1)]);edFollow(ed.kbBurst.base);ed.flash=id;edDraw()};
+    g.onkeydown=e=>{const m={ArrowLeft:[-10,0],ArrowRight:[10,0],ArrowUp:[0,-10],ArrowDown:[0,10]}[e.key];if(!m||ed.mode!=="move"||ed.previewing||(ed.read&&ed.cur===0))return;e.preventDefault();const id=g.dataset.p;if(!ed.kbBurst||ed.kbBurst.id!==id){snapshot();ed.kbBurst={id,base:edDep()?edWas():null}}clearTimeout(ed.kbT);ed.kbT=setTimeout(()=>{if(ed)ed.kbBurst=null},700);const p=ed.play.phases[ed.cur].pos[id];const B=BOUNDS(ed.play);setPos(id,[clamp(p[0]+m[0],B.x0,B.x1),clamp(p[1]+m[1],B.y0,B.y1)]);edFollow(ed.kbBurst.base);ed.flash=id;edDraw()};
   });
   /* bend handles: pointer captured on the svg so the handle can be redrawn while dragging */
   const bends=$("#bends");
@@ -4176,9 +4177,12 @@ const ACT={...GS_ACT,
     const on=$("#sheetroot .pkrow.on");if(on)on.scrollIntoView({block:"center"})},
   pickPlayS(d){const id=d.id;closeSheetPop(()=>{pbXfade=true;ACT.pickPlay({id})})},
   /* explore passes */
-  xpNext(){const b=xpBase();if(!b||!xpIdle())return;const st=xp.play.phases[xpAt()],si=st.x?st.x.si:null;if(si==null||!b.phases[si+1])return;xpPlay([xpDrawn(b,si+1,true)])},
-  xpUndo(){if(!xp)return;const ph=xp.play.phases;let k=ph.length-1;while(k>0&&!(ph[k].x&&ph[k].x.d))k--;if(k<1)return;stopPlayback();xp.segs.length=xp.cur+1;if(k===1&&xp.cur>0){xp.segs.pop();xpShow(xp.cur-1);pb.t=xp.play.phases.length-1}else{ph.length=k;pb.t=k-1}if(xp.segs.length===1&&!ph.some(f=>f.x&&f.x.d)){const si=ph[ph.length-1].x&&ph[ph.length-1].x.si;xp=null;pb.t=si==null?0:si}xpDraw()},
+  xpUndo(){if(!xp)return;const ph=xp.play.phases;stopPlayback();xp.segs.length=xp.cur+1;
+    if(xp.cur>0){const fr=ph[0].x&&ph[0].x.from;xp.segs.pop();xpShow(xp.cur-1);const n=xp.play.phases.length-1;pb.t=fr==null?n:clamp(fr,0,n)}
+    else{let k=ph.length-1;while(k>0&&!(ph[k].x&&ph[k].x.d))k--;if(k<1)return;ph.length=k;pb.t=k-1}
+    xpDraw()},
   xpEdit(){xpEdit()},
+  rdOpen(){if(!xp)return;stopPlayback();xp=null;pb.t=0;xpDraw();pbIntoView();if(!RMo())ACT.pbPlay()},
   rdWatch(d){const base=xpBase()||getPlay();if(!base||!xpCan(base))return;const rd=xpReads(base).find(r=>r.id===d.id);if(!rd)return;stopPlayback();const {auto:_a,curve:_c,scrFor:_f,scrAng:_g,cap:_p,...f}=JSON.parse(JSON.stringify(rd.phases[0]));const st={...f,ball:String(f.ball),screens:[],x:{si:null,cut:null,src:"drawn"}},g=[st];
     xp={id:base.id,play:{...base,phases:g},segs:[g],cur:0};pb.sel=null;pb.t=0;xpDraw();pbIntoView();xpPlay(xpSteps(base,st,String(rd.phases[1].ball),rd.spot||null))},
   rdEdit(d){if(!isCoach())return;const base=xpBase()||getPlay();if(!base||!xpCan(base))return;const rd=xpReads(base).find(r=>r.id===d.id);if(!rd)return;xpOpenRead(base,rd,JSON.parse(JSON.stringify(rd.phases)))},
@@ -4186,7 +4190,7 @@ const ACT={...GS_ACT,
   async rdSave(){if(!ed||!ed.read)return;endPreview();readEd();const r=ed.read,ph=cleanPhases(ed.play.phases);if(ph.length<3){toast("Add at least one step after the pass",true);return}if(String(ph[0].ball)===String(ph[1].ball)){toast("Step 2 has to be the pass. Go to step 2, tap Pass, then tap who catches it.",true);return}
     const rd={id:r.id||uid("rd"),mirror:!!r.mirror,phases:ph,author:user.cid,ts:Date.now()};if(r.any)rd.any=true;if(r.spot)rd.spot=r.spot;await xpStore(l=>[...l.filter(x=>x.id!==rd.id),rd],"Motion saved")},
   async rdDrop(){if(!ed||!ed.read||!ed.read.id)return;const id=ed.read.id,o=xpStock(ed.read.play,id);await xpStore(l=>[...l.filter(x=>x.id!==id),...(o?[JSON.parse(JSON.stringify(o))]:[])],o?"Back to the original motion":"Back to the automatic motion")},
-  xpGo(d){if(!xp||!xp.segs[+d.i])return;stopPlayback();xpShow(+d.i);const ph=xp.play.phases,k=Math.max(0,xpSegPass(ph)-1);pb.t=k;xpDraw();if(RMo()){pb.t=ph.length-1;syncViewer();return}animate(xp.play,k,ph.length-1,syncViewer,syncViewer)},
+  xpGo(d){if(!xp||!xp.segs[+d.i])return;stopPlayback();xpShow(+d.i);const ph=xp.play.phases,k=xpIsOpen(ph)?0:Math.max(0,xpSegPass(ph)-1);pb.t=k;xpDraw();if(RMo()){pb.t=ph.length-1;syncViewer();return}animate(xp.play,k,ph.length-1,syncViewer,syncViewer)},
   xpDone(){if(!xp)return;stopPlayback();xp=null;pb.t=0;xpDraw()},
   pbRoles(d){const p=get("plays",d.id)||getPlay();if(!p)return;const dv=isDefP(p);listSheet(dv?"Defenders & jobs":"Roles",`<div class="legend">${["1","2","3","4","5"].filter(id=>p.roles&&String(p.roles[id]||"").trim()).map(id=>`<div class="prole"><span class="badge ${dv?"dbadge":""}">${pLabel(p,id)}</span><span><b>${dv?"Defender X"+id:"Position "+id}</b><span>${esc(p.roles[id])}</span></span></div>`).join("")}</div>`)},
   pbSel(d){pb.sel=pb.sel===d.v?null:d.v;$$('[data-act="pbSel"]').forEach(b=>b.classList.toggle("on",b.dataset.v===pb.sel));const s=$('[data-panel="play-roles"] .sum');if(s){const pl=getPlay();s.textContent=pb.sel?"Following "+(pl?pLabel(pl,pb.sel):pb.sel):"Tap one to follow it"}syncViewer()},
@@ -4196,7 +4200,7 @@ const ACT={...GS_ACT,
   edTool(d){endPreview();readEd();ed.mode=d.v;ed.flash=null;ed.scrPick=null;edRender()},
   edStep(d){if(ed&&ed.previewing){stopPlayback();ed.previewing=false}readEd();ed.cur=+d.v;ed.flash=null;ed.scrPick=null;edRender()},
   edAdd(){if(ed.previewing){stopPlayback();ed.previewing=false}readEd();snapshot();const c=JSON.parse(JSON.stringify(ed.play.phases[ed.cur]));c.screens=[];delete c.scrFor;delete c.scrAng;delete c.curve;delete c.cap;if(ed.read)c.auto=true;ed.scrPick=null;ed.play.phases.splice(ed.cur+1,0,c);ed.cur++;ed.mode="move";ed.flash=null;edRender();toast("Step "+(ed.cur+1)+" added")},
-  edDelStep(){if(ed.previewing){stopPlayback();ed.previewing=false}readEd();ed.scrPick=null;if(ed.play.phases.length<2)return;if(ed.read&&ed.cur<2){toast("Steps 1 and 2 are the pass itself, so they stay",true);return}snapshot();if(ed.read){const was=edWas(),c=ed.cur;ed.play.phases=xpFollow(was.slice(0,c),was,c+1);ed.cur=c-1;edRender();toast("Step removed"+(was.length>c+1?". Later steps follow from step "+c+".":""));return}ed.play.phases.splice(ed.cur,1);{const nx=ed.play.phases[ed.cur];if(nx&&ed.cur>0){delete nx.curve}}ed.cur=Math.max(0,ed.cur-1);edRender();toast("Step removed")},
+  edDelStep(){if(ed.previewing){stopPlayback();ed.previewing=false}readEd();ed.scrPick=null;if(ed.play.phases.length<2)return;if(ed.read&&ed.cur<2){toast("Steps 1 and 2 are the pass itself, so they stay",true);return}snapshot();if(ed.read||(edDep()&&ed.cur>0)){const was=edWas(),c=ed.cur;ed.play.phases=xpFollow(was.slice(0,c),was,c+1);ed.cur=c-1;edRender();toast("Step removed"+(was.length>c+1?". Later steps follow from step "+c+".":""));return}ed.play.phases.splice(ed.cur,1);{const nx=ed.play.phases[ed.cur];if(nx&&ed.cur>0){delete nx.curve}}ed.cur=Math.max(0,ed.cur-1);edRender();toast("Step removed")},
   edUndo(){if(ed.previewing){stopPlayback();ed.previewing=false}if(!ed.hist.length)return;readEd();ed.scrPick=null;const s=JSON.parse(ed.hist.pop());ed.play.phases=s.phases;ed.cur=Math.min(s.cur,s.phases.length-1);ed.play.court=s.court;if(s.side&&s.side!==sideOf(ed.play)){ed.play.side=s.side;ed.play.cat=s.cat||"";syncCat()}edRender()},
   edCourt(d){const was=endPreview();if((ed.play.court||"half")===d.v){if(was)edRender();return}readEd();ed.scrPick=null;snapshot();ed.play.court=d.v;ed.play.phases=startPhases(d.v,sideOf(ed.play));ed.cur=0;edRender();toast(isDefP(ed.play)?(d.v==="full"?"Full court. Defenders reset to a 2-2-1 press.":"Half court. Defenders reset to man-to-man."):(d.v==="full"?"Full court. Players reset to a press-break start.":"Half court. Players reset."))},
   edSide(d){const was=endPreview();if(!ed||!SIDE_L[d.v])return;if(sideOf(ed.play)===d.v){if(was)edRender();return}readEd();ed.scrPick=null;snapshot();const p=ed.play;p.side=d.v;if(!CATS[d.v].includes(p.cat))p.cat="";
