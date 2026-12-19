@@ -3043,8 +3043,8 @@ const REPLAY='<svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke
 /* "Step 1 of 4" on desktop, "1/4" on phones (keeps the controls on one row) */
 const stepLbl=(i,N)=>`<span class="dk-only">Step </span>${i}<span class="dk-only"> of </span><span class="mb-only">/</span>${N}`;
 function syncViewer(){const play=getPlay();if(!play||ed)return;const N=play.phases.length;const sg=viewerSeg(play);paint(play,pb.t,pb.sel,sg);const cp=$("#pbcap");if(cp){const c=capFor(play,sg,pb.t);if(cp.dataset.txt!==c){cp.dataset.txt=c;const on=cp.querySelector(".cx.on"),off=cp.querySelector(".cx:not(.on)");if(on&&off){off.textContent=c;off.classList.add("on");on.classList.remove("on")}else cp.textContent=c}cp.hidden=!c}tlSync("vtl",pb.t,N,capsOf(play));const st=$("#stepl");if(st)st.innerHTML=stepLbl(Math.min(N,Math.floor(pb.t+1e-6)+1),N);const b=$("#pbplay");if(b)b.innerHTML=pb.playing?PAUSE:(pb.t>=N-1-1e-6?REPLAY:PLAY);xpSync()}
-function animate(play,from,to,onFrame,done){stopPlayback();pb.playing=true;pb.t=from;pb.last=performance.now();const step=ts=>{if(!pb.playing)return;const dt=clamp((ts-pb.last)/1000,0,.05);pb.last=ts;pb.t+=dt*pb.speed/STEP_SECONDS;if(pb.t>=to){pb.t=to;pb.playing=false;onFrame();done&&done();return}onFrame();pb.raf=requestAnimationFrame(step)};pb.raf=requestAnimationFrame(step)}
-function stopPlayback(){pb.playing=false;cancelAnimationFrame(pb.raf);spr.on=false;spr.v=0;cancelAnimationFrame(spr.raf)}
+function animate(play,from,to,onFrame,done){stopPlayback();pb.playing=true;pb.t=from;pb.last=performance.now();const step=ts=>{if(!pb.playing)return;const dt=clamp((ts-pb.last)/1000,0,.05);pb.last=ts;pb.t+=dt*pb.speed*(pb.fast||1)/STEP_SECONDS;if(pb.t>=to){pb.t=to;pb.playing=false;pb.fast=1;onFrame();done&&done();return}onFrame();pb.raf=requestAnimationFrame(step)};pb.raf=requestAnimationFrame(step)}
+function stopPlayback(){pb.playing=false;pb.fast=1;cancelAnimationFrame(pb.raf);spr.on=false;spr.v=0;cancelAnimationFrame(spr.raf)}
 document.addEventListener("keydown",e=>{if(e.key!=="ArrowLeft"&&e.key!=="ArrowRight")return;if(!user||route()!=="playbook"||ed||$("#sheetroot").firstChild||$("#cfmroot"))return;
   const t=e.target;if(t&&(/INPUT|TEXTAREA|SELECT/.test(t.tagName)||t.isContentEditable||t.id==="scrub2"||t.closest(".seg,.pgroups")))return;const play=getPlay();if(!play)return;e.preventDefault();
   if(e.key==="ArrowRight")ACT.pbNext();else ACT.pbPrev()});
@@ -3310,14 +3310,16 @@ function xpPlay(steps){const i=xpAt();let ph=xp.play.phases;stopPlayback();ph.le
   pb.t=from;xpDraw();
   if(RMo()){pb.t=ph.length-1;syncViewer();flushRender();return}
   animate(xp.play,from,ph.length-1,syncViewer,()=>{syncViewer();flushRender()})}
-/* No Explore button: on a play that can be explored, a tap on a teammate throws the pass from the floor showing. Nothing is thrown while players are moving: a tap then stops the play on the end of the step in progress, and the next tap is the pass. */
+/* No Explore button: on a play that can be explored, a tap on a teammate throws the pass from the floor showing. Nothing is thrown while players are moving: a tap then runs the rest fast (xpHurry), and the pass is the next tap once they stop. */
+const XP_FAST=4;
+function xpHurry(){if(!pb.playing)return false;if(pb.fast!==XP_FAST){pb.fast=XP_FAST;toast("Speeding up. Tap to pass when they stop.")}return true}
 function xpEnter(to,e){const p=getPlay();if(xp||ed||!xpCan(p))return;const run=pb.playing||spr.on,i=clamp(run?Math.ceil(pb.t-1e-3):Math.round(pb.t),0,p.phases.length-1),st=p.phases[i];let spot=null;
-  if(run){stopPlayback();pb.t=i;xpDraw();toast("Stopped at the end of this step. Tap again to pass.");return}
+  if(xpHurry())return;if(run){stopPlayback();pb.t=i;xpDraw();return}
   if(!to){const o=e&&xpSpot(e,st);if(!o)return;[to,spot]=o}if(String(st.ball)===String(to))return;
   stopPlayback();pb.sel=null;pb.t=i;const g=p.phases.slice(0,i+1).map((_,k)=>xpDrawn(p,k));xp={id:p.id,play:{...p,phases:g},segs:[g],cur:0};xpPass(to,spot)}
 function xpPass(to,spot){if(xpSkip())return;const base=xpBase();if(!base)return;const st=xp.play.phases[xpAt()];if(String(to)===String(st.ball))return;xpPlay(xpSteps(base,st,String(to),spot||null))}
 /* A tap while the motion is still running is never ignored: it jumps to where everyone ends up, and the next tap is the pass */
-function xpSkip(){if(!xp||xpIdle())return false;const run=pb.playing||spr.on,to=run?xp.play.phases.length-1:xpAt();stopPlayback();pb.t=to;xpDraw();toast(run?"Skipped to the end of the motion. Tap again to pass.":"Tap again to pass.");return true}
+function xpSkip(){if(!xp||xpIdle())return false;if(xpHurry())return true;const to=spr.on?xp.play.phases.length-1:xpAt();stopPlayback();pb.t=to;xpDraw();toast("Tap again to pass.");return true}
 function xpTap(e){if(xpSkip())return;const g=e.target.closest(".pl");if(g){xpPass(g.dataset.p);return}const o=xpSpot(e,xp.play.phases[xpAt()]);if(o)xpPass(o[0],o[1])}
 /* An open-floor tap on the floor st: who breaks to it, and the spot (no spot when the tap is on top of him). Nothing when it is off the court or on the man with the ball. */
 function xpSpot(e,st){const svg=$("#court"),m=svg.getScreenCTM();if(!m)return null;const q=new DOMPoint(e.clientX,e.clientY).matrixTransform(m.inverse());if(q.x<0||q.x>500||q.y<0||q.y>470)return null;
@@ -3333,7 +3335,7 @@ function xpPanel(play){if(!xp)return xpCan(play)?`<p class="xphint small muted">
    <p class="xpsrc" id="xpsrc"></p></div>`}
 function xpSync(){if(!xp)return;const idle=xpIdle(),svg=$("#court"),ask=$("#xpask");if(!svg||!ask)return;const i=xpAt(),st=xp.play.phases[i];svg.classList.toggle("xp-pick",idle);
   svg.querySelectorAll(".pl").forEach(g=>g.classList.toggle("xp-ball",g.dataset.p===String(st.ball)));
-  const t=idle?xpPrompt():"Watch how everyone moves. Tap the court to skip to the end.";if(ask.dataset.t!==t){ask.dataset.t=t;ask.innerHTML=t}
+  const t=idle?xpPrompt():"Watch how everyone moves. Tap the court to speed it up.";if(ask.dataset.t!==t){ask.dataset.t=t;ask.innerHTML=t}
   const base=xpBase(),nb=$("#xpnext");if(nb)nb.hidden=!(base&&st.x&&st.x.si!=null&&base.phases[st.x.si+1]);
   const eb=$("#xpedit");if(eb)eb.hidden=!(isCoach()&&idle&&xpChoice()>0);
   const src=$("#xpsrc");if(src)src.textContent=st.x&&st.x.src==="none"?"No motion for this pass yet, so only the ball moves."+(isCoach()?" Tap Change this motion to add one.":""):st.x&&st.x.src==="coach"?(xpStock(xp.id,st.x.rd)&&!((base.reads||[]).find(r=>r.id===st.x.rd)||{}).author?"This play's motion.":"Your team's motion, drawn by a coach."):st.x&&st.x.src==="rules"?"Off the drawn play: movement follows general motion rules.":"On the play as drawn."}
