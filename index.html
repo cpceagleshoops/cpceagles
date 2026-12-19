@@ -3310,8 +3310,9 @@ function xpPlay(steps){const i=xpAt();let ph=xp.play.phases;stopPlayback();ph.le
   pb.t=from;xpDraw();
   if(RMo()){pb.t=ph.length-1;syncViewer();flushRender();return}
   animate(xp.play,from,ph.length-1,syncViewer,()=>{syncViewer();flushRender()})}
-/* No Explore button: on a play that can be explored, a tap on a teammate throws the pass from the floor showing. A tap while the play runs lands on the end of the step in progress. */
+/* No Explore button: on a play that can be explored, a tap on a teammate throws the pass from the floor showing. Nothing is thrown while players are moving: a tap then stops the play on the end of the step in progress, and the next tap is the pass. */
 function xpEnter(to,e){const p=getPlay();if(xp||ed||!xpCan(p))return;const run=pb.playing||spr.on,i=clamp(run?Math.ceil(pb.t-1e-3):Math.round(pb.t),0,p.phases.length-1),st=p.phases[i];let spot=null;
+  if(run){stopPlayback();pb.t=i;xpDraw();toast("Stopped at the end of this step. Tap again to pass.");return}
   if(!to){const o=e&&xpSpot(e,st);if(!o)return;[to,spot]=o}if(String(st.ball)===String(to))return;
   stopPlayback();pb.sel=null;pb.t=i;const g=p.phases.slice(0,i+1).map((_,k)=>xpDrawn(p,k));xp={id:p.id,play:{...p,phases:g},segs:[g],cur:0};xpPass(to,spot)}
 function xpPass(to,spot){if(xpSkip())return;const base=xpBase();if(!base)return;const st=xp.play.phases[xpAt()];if(String(to)===String(st.ball))return;xpPlay(xpSteps(base,st,String(to),spot||null))}
