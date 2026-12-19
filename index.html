@@ -3311,7 +3311,7 @@ function xpPlay(steps){const i=xpAt();let ph=xp.play.phases;stopPlayback();ph.le
   if(RMo()){pb.t=ph.length-1;syncViewer();flushRender();return}
   animate(xp.play,from,ph.length-1,syncViewer,()=>{syncViewer();flushRender()})}
 /* No Explore button: on a play that can be explored, a tap on a teammate throws the pass from the floor showing. Nothing is thrown while players are moving: a tap then runs the rest fast (xpHurry), and the pass is the next tap once they stop. */
-const XP_FAST=4;
+const XP_FAST=8;
 function xpHurry(){if(!pb.playing)return false;if(pb.fast!==XP_FAST){pb.fast=XP_FAST;toast("Speeding up. Tap to pass when they stop.")}return true}
 function xpEnter(to,e){const p=getPlay();if(xp||ed||!xpCan(p))return;const run=pb.playing||spr.on,i=clamp(run?Math.ceil(pb.t-1e-3):Math.round(pb.t),0,p.phases.length-1),st=p.phases[i];let spot=null;
   if(xpHurry())return;if(run){stopPlayback();pb.t=i;xpDraw();return}
