@@ -2198,7 +2198,7 @@ function pastTalksHTML(){const L=pastTalks();if(!L.length)return '<p class="mute
 function admReqNotice(){if(!isAdmin())return"";if(ADM.reqs===null){if(!ADM.reqsBusy)setTimeout(admLoadReqs,0);return""}const n=ADM.reqs.length;if(!n)return"";
   return `<div class="tip" role="note"><span class="grow"><b>${n===1?"1 coach is":n+" coaches are"} waiting for approval.</b></span><button class="btn sm" data-act="admGoReqs">Review</button></div>`}
 function holidayNote(){if(!HOLIDAY)return"";const d=new Date(),day=d.getDate();
-  const msg=day<25?`<b>Merry Christmas, Eagles.</b> ${25-day===1?"1 day":(25-day)+" days"} to go.`:day===25?"<b>Merry Christmas, Eagles!</b>":"<b>Happy New Year, Eagles.</b> Finish 2026 strong.";
+  const msg="<b>MERRY CHRISTMAS</b>";
   return `<div class="holinote" role="note"><span aria-hidden="true">🎄</span><span>${msg}</span></div>`}
 function homeView(){return admReqNotice()+holidayNote()+homeView0()}
 function homeView0(){
