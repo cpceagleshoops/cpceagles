@@ -2,7 +2,6 @@
 // varsity date moves, permissions, saving, cancelled games, games Arbiter drops, and the admin switch.
 import { open, login, loginPlayer, reload, go, sql, doc, sync, reset, genFeeds, feedPath, feedEdit, toasts, watchToasts,
   cardTexts, openDlg, dlgText, settleCard, closeDlg, checker, API_URL, PUBLISHABLE_KEY, WORKER } from './lib.mjs';
-import { day, utc, longDay, shortDay } from './dates.mjs';
 import { readFileSync, writeFileSync } from 'node:fs';
 
 const { check, step, done } = checker();
@@ -70,7 +69,7 @@ await step('keep mine', async () => {
   c = await chips(page, 'editEvent', 'e1');
   check('kept again after the second "Keep mine"', c && c[0] === 'Kept', JSON.stringify(c));
 
-  feedEdit('jv.ics', 'E-1', 'DTSTART', utc('2026-12-05', '18:45')); // Arbiter moves start to 6:45 PM
+  feedEdit('jv.ics', 'E-1', 'DTSTART', '20261206T024500Z'); // Arbiter moves start to 6:45 PM
   const r = sync();
   await settle(page);
   c = await chips(page, 'editEvent', 'e1');
@@ -113,37 +112,37 @@ await step("use Arbiter's value", async () => {
 
 await step('varsity game dates', async () => {
   // 1. unedited date: Arbiter's move applies, like JV and C
-  feedEdit('v.ics', 'G-1', 'DTSTART', utc('2026-12-04', '19:00')); feedEdit('v.ics', 'G-1', 'DTEND', utc('2026-12-04', '21:00')); // -> Dec 4
+  feedEdit('v.ics', 'G-1', 'DTSTART', '20261205T030000Z'); feedEdit('v.ics', 'G-1', 'DTEND', '20261205T050000Z'); // -> Dec 4
   let r = sync();
-  check('unedited varsity game date moves with Arbiter', doc('games', 'g1').date === day('2026-12-04'), `run ${r.status}; db date=${doc('games', 'g1').date}`);
+  check('unedited varsity game date moves with Arbiter', doc('games', 'g1').date === '2026-12-04', `run ${r.status}; db date=${doc('games', 'g1').date}`);
   await go(page, 'schedule/v'); await settle(page);
   let c = await chips(page, 'editGame', 'g1');
   check('...and the row shows no badge', c && c.length === 0, JSON.stringify(c));
   // 2. coach-edited date: held, shown without a reload, and the coach can take Arbiter's date
   await page.click('[data-act="editGame"][data-id="g1"]'); await page.waitForSelector('#sheetform');
-  await page.fill('#sf-date', day('2026-12-06')); await page.click('#sheetroot button.btn.gold');
+  await page.fill('#sf-date', '2026-12-06'); await page.click('#sheetroot button.btn.gold');
   await page.waitForSelector('#sheetform', { state: 'detached', timeout: 8000 });
-  feedEdit('v.ics', 'G-1', 'DTSTART', utc('2026-12-07', '19:00')); feedEdit('v.ics', 'G-1', 'DTEND', utc('2026-12-07', '21:00')); // -> Dec 7
+  feedEdit('v.ics', 'G-1', 'DTSTART', '20261208T030000Z'); feedEdit('v.ics', 'G-1', 'DTEND', '20261208T050000Z'); // -> Dec 7
   r = sync(); await settle(page);
   c = await chips(page, 'editGame', 'g1');
   const p = await dlgText(page, 'g1');
-  check('coach-edited varsity date is held and shown without a reload', doc('games', 'g1').date === day('2026-12-06') && c && c.includes('Differs from Arbiter') && new RegExp(`ON THE SCHEDULE.*${longDay('2026-12-06')}\\b.*ARBITER UPDATE.*${longDay('2026-12-07')}\\b`, 'i').test(p), p.slice(0, 200));
+  check('coach-edited varsity date is held and shown without a reload', doc('games', 'g1').date === '2026-12-06' && c && c.includes('Differs from Arbiter') && /ON THE SCHEDULE.*Sunday, December 6.*ARBITER UPDATE.*Monday, December 7/i.test(p), p.slice(0, 200));
   await settleCard(page, 'g1', 'accept'); await page.waitForTimeout(1800);
   c = await chips(page, 'editGame', 'g1');
-  check(`"Use Arbiter's value" moves a varsity game date`, doc('games', 'g1').date === day('2026-12-07') && c && c.length === 0, 'db date=' + doc('games', 'g1').date);
+  check(`"Use Arbiter's value" moves a varsity game date`, doc('games', 'g1').date === '2026-12-07' && c && c.length === 0, 'db date=' + doc('games', 'g1').date);
   // 3. a box score keyed by the date blocks the move
-  sql(`insert into docs(coll,id,data) values ('statgames','${day('2026-12-15')}','{"lines":[]}')`);
-  feedEdit('v.ics', 'G-3', 'DTSTART', utc('2026-12-16', '19:00')); feedEdit('v.ics', 'G-3', 'DTEND', utc('2026-12-16', '21:00')); // -> Dec 16
+  sql(`insert into docs(coll,id,data) values ('statgames','2026-12-15','{"lines":[]}')`);
+  feedEdit('v.ics', 'G-3', 'DTSTART', '20261217T030000Z'); feedEdit('v.ics', 'G-3', 'DTEND', '20261217T050000Z'); // -> Dec 16
   r = sync(); await settle(page);
   const gid = sql(`select doc_id from arbiter_sync_links where source_uid='G-3'`);
   c = await chips(page, 'editGame', gid);
-  check('a game with a box score keeps its date and is flagged', doc('games', gid).date === day('2026-12-15') && c && c.includes('Differs from Arbiter'), `db date=${doc('games', gid).date} chips=${JSON.stringify(c)}`);
+  check('a game with a box score keeps its date and is flagged', doc('games', gid).date === '2026-12-15' && c && c.includes('Differs from Arbiter'), `db date=${doc('games', gid).date} chips=${JSON.stringify(c)}`);
   const before = (await toasts(page)).length;
   await settleCard(page, gid, 'accept'); await page.waitForTimeout(1500);
   const t = (await toasts(page)).slice(before);
-  check('...and "Use Arbiter\'s value" is refused for it', doc('games', gid).date === day('2026-12-15') && t.some(x => /applied by hand/.test(x)), JSON.stringify(t));
+  check('...and "Use Arbiter\'s value" is refused for it', doc('games', gid).date === '2026-12-15' && t.some(x => /applied by hand/.test(x)), JSON.stringify(t));
   await closeDlg(page);
-  sql(`delete from docs where coll='statgames' and id='${day('2026-12-15')}'`);
+  sql(`delete from docs where coll='statgames' and id='2026-12-15'`);
 });
 
 await step('coach cannot see admin or run sync', async () => {
@@ -172,7 +171,7 @@ await step('coach cannot see admin or run sync', async () => {
 });
 
 await step('clearing a note saves', async () => {
-  await go(page, 'calendar/' + day('2026-12-08'));
+  await go(page, 'calendar/2026-12-08');
   await page.waitForSelector('[data-act="editEvent"][data-id="n1"]');
   await editEvent(page, 'n1', { note: '' });
   await page.waitForTimeout(600);
@@ -194,7 +193,7 @@ await step('undo after delete', async () => {
   await page.waitForTimeout(1500);
   const back = doc('games', 'g9');
   const t = await toasts(page);
-  check('Undo right after deleting a game restores it', gone && back && back.date === day('2026-12-20') && !t.some(x => /changed on the server|Couldn't/.test(x)), `deleted=${gone} restored=${!!back} toasts=${JSON.stringify(t.slice(-3))}`);
+  check('Undo right after deleting a game restores it', gone && back && back.date === '2026-12-20' && !t.some(x => /changed on the server|Couldn't/.test(x)), `deleted=${gone} restored=${!!back} toasts=${JSON.stringify(t.slice(-3))}`);
   // and the restored game can still be saved (version is known again)
   await page.click('[data-act="editGame"][data-id="g9"]');
   await page.waitForSelector('#sheetform');
@@ -223,7 +222,7 @@ await step('cancelled games', async () => {
   await go(page, 'schedule/jv'); await settle(page);
   const c = await chips(page, 'editEvent', eid);
   check('a game Arbiter cancels shows "Cancelled" to the coach, without a reload', r.status === 'ok' && doc('events', eid).cancelled === true && c && c.includes('Cancelled') && !c.includes('Differs from Arbiter'), JSON.stringify(c));
-  await go(page, 'calendar/' + day('2026-12-16')); await page.waitForTimeout(500);
+  await go(page, 'calendar/2026-12-16'); await page.waitForTimeout(500);
   const cal = await chips(page, 'editEvent', eid);
   check('...and in the calendar day list', cal && cal.includes('Cancelled'), JSON.stringify(cal));
   // players see Cancelled and no sync badges or panel
@@ -243,7 +242,7 @@ await step('missing from feed', async () => {
   await go(page, 'schedule/c');
   const cs = await cardTexts(page); const p = cs.join(' | ');
   const rows = cs.filter(l => /Arbiter no longer lists/.test(l)).length;
-  check('games removed from the feed are review cards', r.status === 'ok' && rows >= 1 && p.includes(shortDay('2026-12-17') + ' · 4:00 PM · vs Hawks') && doc('events', 'arb-c-d4830411faa4c893') !== null && doc('games', 'g1') !== null, `run ${r.status}; rows=${rows}`);
+  check('games removed from the feed are review cards', r.status === 'ok' && rows >= 1 && /Dec 17 · 4:00 PM · vs Hawks/.test(p) && doc('events', 'arb-c-d4830411faa4c893') !== null && doc('games', 'g1') !== null, `run ${r.status}; rows=${rows}`);
 });
 check('no page errors in the coach session', C.errors.length === 0, C.errors.join(' | ').slice(0, 300));
 await C.browser.close();

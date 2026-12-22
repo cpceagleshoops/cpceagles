@@ -29,7 +29,6 @@ app shows "Not set up yet" until they exist. Sync stays OFF until an admin turns
 
 - [ ] Steps above done; take a database backup.
 - [ ] Apply `20261124000002`, `20261124000003`, `20261124000004`, `20261125000001` (in order).
-- [ ] Game film (separate from the sync): apply `20261216000001` after the step 2 policy check; it restates "team can read" in full.
 - [ ] Vault secrets: the three Arbiter feed links (`arbiter_feed_v`, `arbiter_feed_jv`,
       `arbiter_feed_c`) and the worker token (see `scheduling/arbiter_sync_schedule.sql`).
 - [ ] Deploy the `arbiter-sync` Edge Function.
@@ -43,5 +42,5 @@ app shows "Not set up yet" until they exist. Sync stays OFF until an admin turns
 ## Tests
 
 - Node: `node --test supabase/functions/arbiter-sync/lib/*.test.mjs supabase/functions/cal/parity.test.mjs`
-- Database: `supabase/tests/arbiter_sync.test.sql` and `supabase/tests/film.test.sql` on a local Postgres 16 (rolled back).
+- Database: `supabase/tests/arbiter_sync.test.sql` on a local Postgres 16 (rolled back).
 - Browser: `supabase/tests/browser/README.md`.

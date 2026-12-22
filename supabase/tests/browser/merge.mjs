@@ -1,17 +1,16 @@
 // Saving and page rendering with the sync code in place: quick saves to one item, the varsity schedule row with
 // its sync badge, a game save, every menu page, and the Home banner.
 import { open, login, reload, go, sql, reset, toasts, checker } from './lib.mjs';
-import { day } from './dates.mjs';
 
 const { check, done } = checker();
 reset();
-sql(`insert into docs(coll,id,data) values ('events','t-save','{"kind":"practice","who":"all","teams":["JV"],"title":"Save test practice","date":"${day('2027-02-10')}","start":"15:00","end":"16:00","author":"coach","ts":1}');
+sql(`insert into docs(coll,id,data) values ('events','t-save','{"kind":"practice","who":"all","teams":["JV"],"title":"Save test practice","date":"2027-02-10","start":"15:00","end":"16:00","author":"coach","ts":1}');
 update docs set data = data || '{"time":"8:15 PM"}', updated_at=clock_timestamp() where id='g1';`);
 const { browser, page, errors } = await open();
 await login(page, 'coach');
 const bad = t => t.some(x => /changed on the server|stale|couldn|failed|try again/i.test(x));
 
-await go(page, 'calendar/' + day('2027-02-10')); await page.waitForTimeout(800);
+await go(page, 'calendar/2027-02-10'); await page.waitForTimeout(800);
 const save = async start => { await page.click('[data-act="editEvent"][data-id="t-save"]'); await page.waitForSelector('#sheetform'); await page.fill('#sf-start', start); await page.click('#sheetroot button.btn.gold'); await page.waitForSelector('#sheetform', { state: 'detached', timeout: 8000 }); };
 await save('15:10'); await save('15:20'); await save('15:30'); await page.waitForTimeout(2500); await save('15:40'); await page.waitForTimeout(1500);
 const t1 = await toasts(page);
