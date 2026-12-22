@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Welcome to the Eagles Film Room</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:radial-gradient(1200px 600px at 50% -10%,#1d3557 0%,#0b1624 60%);color:#eef3f9;font:16px/1.5 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif}
+.w{max-width:760px;padding:48px 28px}
+.logo{width:64px;height:64px;border-radius:16px;box-shadow:0 12px 30px rgba(0,0,0,.4)}
+h1{font-size:40px;letter-spacing:-.02em;margin:22px 0 8px;line-height:1.1}
+.sub{color:#9fb0c3;font-size:18px;margin:0 0 34px}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.s{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.09);border-radius:18px;padding:18px}
+.s b{display:block;font-size:15px;margin:10px 0 4px}.s p{margin:0;color:#9fb0c3;font-size:13.5px}
+.n{width:28px;height:28px;border-radius:50%;background:#d4ad5a;color:#132033;font-weight:800;display:grid;place-items:center;font-size:14px}
+kbd{font:600 12px ui-monospace,Menlo,monospace;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.15);border-bottom-width:2px;padding:1px 6px;border-radius:6px}
+.keys{margin-top:26px;display:grid;grid-template-columns:repeat(2,1fr);gap:8px 26px;color:#c7d3e0;font-size:14px}
+.cta{margin-top:34px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+a.btn{display:inline-flex;align-items:center;height:46px;padding:0 20px;border-radius:12px;background:#d4ad5a;color:#132033;font-weight:750;text-decoration:none}
+.tip{color:#8fa2b8;font-size:13.5px}
+@media(max-width:700px){.steps{grid-template-columns:1fr}.keys{grid-template-columns:1fr}}
+</style></head><body><div class="w">
+<img class="logo" src="icons/128.png" alt="">
+<h1>Film Room is ready.</h1>
+<p class="sub">Break down NFHS film the way the pros do: clip it, mark it up, play it back, and have it waiting in The Nest.</p>
+<div class="steps">
+  <div class="s"><div class="n">1</div><b>Pin it</b><p>Click the puzzle piece in Chrome's toolbar and pin <b>Eagles Film Room</b>. Clicking it opens the Film Room beside the video.</p></div>
+  <div class="s"><div class="n">2</div><b>Clip a play</b><p>Press <kbd>C</kbd> when the play starts and <kbd>C</kbd> when it ends. Give it a short title in the panel.</p></div>
+  <div class="s"><div class="n">3</div><b>Send to The Nest</b><p>Tap Send to Nest on a clip. It goes to that game in The Nest's Game Film, coaches only. Stay signed in to The Nest in this browser; there's nothing to sign in to here.</p></div>
+</div>
+<div class="keys">
+  <span><kbd>C</kbd> start / finish a clip</span><span><kbd>Shift</kbd>+<kbd>C</kbd> clip the last few seconds</span>
+  <span><kbd>K</kbd> play / pause</span><span><kbd>J</kbd> / <kbd>L</kbd> back / forward 5s</span>
+  <span><kbd>,</kbd> / <kbd>.</kbd> step one frame</span><span><kbd>[</kbd> / <kbd>]</kbd> slower / faster</span>
+  <span><kbd>D</kbd> draw on the frame</span><span><kbd>Esc</kbd> cancel or stop</span>
+</div>
+<div class="cta"><a class="btn" href="https://www.nfhsnetwork.com/schools/cedar-park-christian-school-bothell-wa/basketball/boys/varsity">Open CPC film on NFHS</a><span class="tip">Tip: 1 Offense · 2 Defense · 3 Transition · 4 BLOB · 5 SLOB · 6 Press · 7 Other</span></div>
+</div></body></html>

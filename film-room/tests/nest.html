@@ -1,0 +1,44 @@
+<!doctype html><html><head><meta charset="utf-8"><title>The Nest (test)</title></head><body><h1>Nest mock</h1><script>
+const FILM_ID=/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/,FILM_KEY=/^[A-Za-z0-9]{6,64}$/;
+const FILM_T=/^\d{1,2}(:[0-5]\d){1,2}$/;const filmSecs=t=>FILM_T.test(String(t||""))?String(t).split(":").reduce((a,x)=>a*60+ +x,0):null;
+const FILM_CAP={strokes:200,points:4000,total:20000,width:40,at:86400};
+const filmNo=m=>{throw Object.assign(new Error(m),{refused:true})};
+const filmIdOk=x=>typeof x==="string"&&FILM_ID.test(x)&&!(x in {});
+/* A drawing exactly as the add-on writes it, rebuilt from checked values; null when it is anything else */
+function filmDraw(d){
+  if(!Array.isArray(d)||!d.length||d.length>FILM_CAP.strokes)return null;let n=0;const out=[];const unit=x=>typeof x==="number"&&x>=0&&x<=1,r4=x=>Math.round(x*1e4)/1e4;
+  for(const k of d){if(!k||typeof k!=="object"||typeof k.c!=="string"||!/^#[0-9a-f]{6}$/i.test(k.c)||typeof k.w!=="number"||!(k.w>0&&k.w<=FILM_CAP.width)||!Array.isArray(k.p)||k.p.length<2||k.p.length>FILM_CAP.points)return null;
+    if((n+=k.p.length)>FILM_CAP.total||!Array.from(k.p).every(q=>Array.isArray(q)&&q.length===2&&unit(q[0])&&unit(q[1])))return null;
+    if(k.a!==undefined&&!(typeof k.a==="number"&&k.a>=0&&k.a<=FILM_CAP.at&&Math.round(k.a*100)/100===k.a))return null;
+    out.push({c:k.c.toLowerCase(),w:k.w,p:k.p.map(q=>[r4(q[0]),r4(q[1])]),...(k.a!==undefined?{a:k.a}:{})})}
+  return out}
+
+// In-memory Nest following the "Browser add-on link" rules in index.html
+const F=window.__film={hello:0,games:{g1:{label:"Dec 5 · Varsity · at Blaine",watch:""}},rows:{},calls:[],signed:true};
+try{const s=JSON.parse(localStorage.getItem("mockNest")||"null");if(s){F.games=s.games;F.rows=s.rows}}catch(e){}
+setInterval(()=>localStorage.setItem("mockNest",JSON.stringify({games:F.games,rows:F.rows})),200);
+const keyOf=w=>(/\/([A-Za-z0-9]+)$/.exec(w||"")||[])[1];
+function linkedKey(k){return Object.entries(F.games).filter(([id,g])=>keyOf(g.watch)===k).map(([id])=>id)}
+const tell=m=>window.postMessage({nestFilm:"page",...m},location.origin);
+F.ready=()=>tell({type:"ready",exact:true});
+function check(row){
+  if(!FILM_ID.test(row.id))filmNo("id");if(!FILM_T.test(row.t))filmNo("t");
+  if(row.end!=null){if(!FILM_T.test(row.end)||filmSecs(row.end)<=filmSecs(row.t))filmNo("end")}
+  if(row.note!=null&&(typeof row.note!=="string"||row.note.length>600))filmNo("note");
+  if(row.ts0!=null&&!(typeof row.ts0==="number"&&Math.floor(row.ts0)===filmSecs(row.t)&&Math.round(row.ts0*100)/100===row.ts0))filmNo("ts0");
+  if(row.draw!=null&&!filmDraw(row.draw))filmNo("draw");
+}
+function serve(m){F.calls.push(m.type);
+  if(m.type==="pull"){const out={};const want=new Set(m.keys||[]);Object.values(F.rows).forEach(r=>want.add(r._key));
+    want.forEach(k=>{const g=linkedKey(k);out[k]=g.length>1?{state:"double"}:g.length?{state:"linked",ref:"game|"+g[0],rows:Object.values(F.rows).filter(r=>r._key===k).map(({_key,...r})=>r)}:{state:"none",choices:[{kind:"game",id:"g1",label:F.games.g1.label,watch:F.games.g1.watch}]}});
+    return{ok:true,exact:true,checked:Date.now(),games:out}}
+  if(m.type==="link"){if(!/^https:\/\/www\.nfhsnetwork\.com\/events\/[A-Za-z0-9_-]+\/([A-Za-z0-9]+)$/.test(m.url))filmNo("url");const g=F.games[m.ref.id];if(!g)filmNo("game");if(g.watch&&m.replace!==g.watch)return{ok:false,changed:true};g.watch=m.url;return{ok:true}}
+  const g=linkedKey(m.key);if(g.length!==1)return{ok:false,changed:true};
+  if(m.type==="remove"){const cur=F.rows[m.id];if(!cur)return{ok:true};if(cur.ts!==m.seen)return{ok:false,changed:true};delete F.rows[m.id];return{ok:true}}
+  if(m.type==="save"){const row=m.row;check(row);const cur=F.rows[row.id];if((cur?cur.ts:null)!==m.seen)return{ok:false,changed:true};
+    const ts=Math.max(Math.min(row.ts,Date.now()),cur?cur.ts+1:0);F.rows[row.id]={...row,ts,_key:m.key};return{ok:true,ts}}
+  filmNo("unknown")}
+window.addEventListener("message",e=>{if(e.source!==window)return;const m=e.data;if(!m||m.nestFilm!=="addon")return;
+  if(m.type==="hello"){F.hello++;if(F.signed)F.ready();return}if(m.type==="status"){F.status=m;return}
+  let r;try{r=serve(m)}catch(err){r={ok:false,refused:!!err.refused,why:err.message}}tell({type:"reply",req:m.req,...r})});
+</script></body></html>

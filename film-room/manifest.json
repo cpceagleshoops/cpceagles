@@ -1,0 +1,66 @@
+{
+  "manifest_version": 3,
+  "name": "Eagles Film Room",
+  "short_name": "Film Room",
+  "version": "3.0.0",
+  "description": "Break down NFHS Network film: clip plays with a keystroke, draw on the frame, build reels, and send clips to Game Film in The Nest.",
+  "icons": {
+    "16": "icons/16.png",
+    "32": "icons/32.png",
+    "48": "icons/48.png",
+    "128": "icons/128.png"
+  },
+  "action": {
+    "default_title": "Open the Film Room",
+    "default_icon": {
+      "16": "icons/16.png",
+      "32": "icons/32.png"
+    }
+  },
+  "side_panel": {
+    "default_path": "panel.html"
+  },
+  "permissions": [
+    "storage",
+    "unlimitedStorage",
+    "sidePanel",
+    "tabs",
+    "alarms",
+    "scripting"
+  ],
+  "host_permissions": [
+    "https://*.nfhsnetwork.com/*",
+    "https://cpceagleshoops.github.io/*"
+  ],
+  "background": {
+    "service_worker": "sw.js",
+    "type": "module"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://*.nfhsnetwork.com/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "all_frames": true,
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://cpceagleshoops.github.io/cpceagles/*"
+      ],
+      "js": [
+        "bridge.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "commands": {
+    "open-panel": {
+      "description": "Open the Film Room"
+    }
+  },
+  "minimum_chrome_version": "116"
+}
