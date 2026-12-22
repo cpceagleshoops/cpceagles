@@ -205,6 +205,14 @@ a.pcard:hover{transform:translateY(-2px);border-color:var(--gold)}
 .note p{margin:0;white-space:pre-wrap}
 .clip.re{grid-template-columns:auto auto 1fr auto auto}.cliphandle{width:32px;height:44px;margin:-4px -6px -4px -8px;display:grid;place-items:center;border:0;background:none;color:var(--muted);cursor:grab;touch-action:none;border-radius:8px}.cliphandle:active{cursor:grabbing}.cliphandle:focus-visible{outline:2px solid var(--gold);outline-offset:-2px}.sorting .clip{transition:transform .18s cubic-bezier(.2,.8,.2,1)}.sorting .clip.dragging{transition:none;position:relative;z-index:2;background:var(--surface-2);box-shadow:0 8px 24px rgba(0,0,0,.35);border-radius:10px}.sorting{user-select:none;-webkit-user-select:none}
 .clip{display:grid;grid-template-columns:auto 1fr auto auto;gap:12px;align-items:center;padding:9px 0;border-top:1px solid var(--line)}
+.filmsec+.filmsec{margin-top:18px;padding-top:14px;border-top:1px solid var(--line)}.filmhd{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}.filmhd h3{margin:0;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:700}
+.reelplay{display:flex;align-items:center;gap:14px;width:100%;padding:14px 16px;margin-bottom:6px;border-radius:14px;border:1px solid rgba(194,176,138,.35);background:linear-gradient(135deg,var(--navy),#0b1a33);color:var(--text);text-align:left;cursor:pointer;font:inherit}.reelplay b{display:block;font-size:16px}.reelplay .small{color:var(--muted)}.reelplay:active{transform:scale(.985)}.reelplay .rp-ic{width:44px;height:44px;border-radius:50%;background:var(--gold);color:var(--navy);display:grid;place-items:center;flex:none}.reelplay .rp-ic svg{width:15px;height:15px;margin-left:2px}
+.clip.reelrow{grid-template-columns:auto 1fr auto auto}.clip.reelrow.re{grid-template-columns:auto auto 1fr auto auto}.reelthumb{position:relative;width:72px;height:41px;border-radius:7px;overflow:hidden;border:1px solid var(--line);background:#0b1a33;padding:0;cursor:pointer;display:grid;place-items:center;color:#fff}.reelthumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.reelthumb span{position:relative;width:24px;height:24px;border-radius:50%;background:rgba(0,0,0,.55);display:grid;place-items:center}
+html.reelopen{overflow:hidden}.reelov{position:fixed;inset:0;z-index:9999;background:#000;color:#fff;display:flex;flex-direction:column;font-family:inherit}.rv-stage{position:relative;flex:1;min-height:0}.rv-stage video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000;opacity:0;pointer-events:none}.rv-stage video.on{opacity:1}.rv-msg{position:absolute;inset:0;display:grid;place-items:center;color:#ccc;padding:24px;text-align:center}
+.rv-top{position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:max(14px,env(safe-area-inset-top)) 18px 30px;background:linear-gradient(rgba(0,0,0,.65),transparent);transition:opacity .3s}.rv-title{display:flex;gap:10px;align-items:baseline;min-width:0}.rv-title b{font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rv-n{color:var(--gold-2,#d8c79e);font-size:13px;font-weight:700}.rv-x{width:40px;height:40px;border-radius:50%;border:0;background:rgba(255,255,255,.14);color:#fff;font-size:16px;cursor:pointer;flex:none}
+.rv-bar{position:absolute;left:0;right:0;bottom:0;padding:36px 18px max(14px,env(safe-area-inset-bottom));background:linear-gradient(transparent,rgba(0,0,0,.75));transition:opacity .3s}.reelov.idle .rv-top,.reelov.idle .rv-bar{opacity:0}.reelov.idle{cursor:none}
+.rv-scrub{position:relative;height:22px;display:flex;align-items:center}.rv-scrub input{--p:0%;-webkit-appearance:none;appearance:none;width:100%;height:22px;background:transparent;margin:0;position:relative;z-index:1;cursor:pointer}.rv-scrub input::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:linear-gradient(90deg,var(--gold,#c2b08a) var(--p),rgba(255,255,255,.28) var(--p))}.rv-scrub input::-moz-range-track{height:4px;border-radius:2px;background:linear-gradient(90deg,var(--gold,#c2b08a) var(--p),rgba(255,255,255,.28) var(--p))}.rv-scrub input::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:50%;background:#fff;margin-top:-5px;box-shadow:0 1px 4px rgba(0,0,0,.5)}.rv-scrub input::-moz-range-thumb{width:14px;height:14px;border:0;border-radius:50%;background:#fff}.rv-ticks{position:absolute;left:7px;right:7px;top:50%;height:10px;transform:translateY(-50%);pointer-events:none;z-index:2}.rv-ticks i{position:absolute;top:0;width:2px;height:10px;margin-left:-1px;background:rgba(0,0,0,.85);border-radius:1px}
+.rv-ctl{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;margin-top:6px}.rv-time{font-size:13px;color:#ddd}.rv-btns{display:flex;gap:10px;align-items:center}.rv-btns2{justify-self:end}.reelov button[data-k]{width:46px;height:46px;border:0;border-radius:50%;background:transparent;color:#fff;display:grid;place-items:center;cursor:pointer}.reelov button[data-k]:hover{background:rgba(255,255,255,.12)}.reelov .rv-pp{width:58px;height:58px;background:rgba(255,255,255,.16)}.reelov button:focus-visible{outline:2px solid var(--gold,#c2b08a);outline-offset:2px}
 .clip:first-child{border-top:none;padding-top:0}
 .cliplab{color:inherit;text-decoration:none}.cliplab:hover b{text-decoration:underline}a.playic{text-decoration:none}a.playic:active{transform:scale(.94)}.playic{width:44px;height:44px;border-radius:50%;background:var(--navy);color:var(--gold-2);display:grid;place-items:center;flex:none;border:1px solid rgba(194,176,138,.3)}
 .ts{font-family:var(--display);font-weight:600;font-size:15px;color:var(--accent-text)}
@@ -1069,7 +1077,7 @@ button.gset:active{opacity:.7}
                  coach:{name,tenure,record,offense,defense,press,sets},
                  keys:[...], players:[{no,name,pos,yr,ht,ppg,rpg,apg,tend:[...],info}],
                  last:[{date:"YYYY-MM-DD", site:"home|away|neutral", us, them, res:"W|L", note?, src?}]}  past meetings, last two seasons
-       notes    {opp, author, vis:"coach|team", text, ts}    clips {opp,label,t,url,author}
+       notes    {opp, author, vis:"coach|team", text, ts}    clips {opp,label,t,url,author,ord,reel?,src?,thumb?,dur?}
        posts    {author,text,pinned,ts}
        calls    {cat, name, def}                              terms {cat,name,def}
        plays    {name, cat, court:"half|full", roles, notes, phases:[{pos:{1:[x,y],..},ball,screens,scrFor?,curve?,cap?}]}
@@ -2633,6 +2641,102 @@ async function rptSave(id,html,name,edited){if(!isCoach())return;const doc={html
   const {error}=await SB.from("docs").upsert({coll:"reports",id,data:doc,updated_at:new Date().toISOString()});if(error){toast("Couldn't save the report: "+error.message,true);return}
   rptCache[id]=doc;if(rptIds)rptIds.add(id);rptAllAt=0;toast(edited?"Report updated":"Report saved");render()}
 
+/* ===== Coach's Scouting Report: NFHS clip links played back to back inside The Nest (Edge Function nfhs-clip finds each clip's video file) ===== */
+const NFHS_CLIP_RE=/nfhsnetwork\.com\/clips\/(ucl[a-z0-9]{6,40})/i;
+const clipKey=u=>{const m=NFHS_CLIP_RE.exec(u||"");return m?m[1]:""};
+const reelDur=s=>{s=Math.max(0,Math.round(s||0));return Math.floor(s/60)+":"+String(s%60).padStart(2,"0")};
+async function nfhsResolve(ids,ms=8000){if(!ids.length)return{};const ac=new AbortController();const t=setTimeout(()=>ac.abort(),ms);
+  try{const r=await fetch(`${CONFIG.supabase.url}/functions/v1/nfhs-clip?ids=${ids.map(encodeURIComponent).join(",")}`,{signal:ac.signal});return r.ok?await r.json():{}}catch(e){return{}}finally{clearTimeout(t)}}
+const GRIP=`<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><g fill="currentColor"><circle cx="5" cy="3" r="1.3"/><circle cx="9" cy="3" r="1.3"/><circle cx="5" cy="7" r="1.3"/><circle cx="9" cy="7" r="1.3"/><circle cx="5" cy="11" r="1.3"/><circle cx="9" cy="11" r="1.3"/></g></svg>`;
+const PLAYIC=`<svg width="11" height="11" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 1.5v9l7-4.5z" fill="currentColor"/></svg>`;
+function filmPanelBody(id,coach){
+  const all=clipsFor(id),reel=all.filter(c=>c.reel),solo=all.filter(c=>!c.reel);
+  const grip=(cl,n)=>coach&&n>1?`<button class="cliphandle" aria-label="Reorder: ${esc(cl.label)}. Drag, or use the arrow keys" title="Drag to reorder">${GRIP}</button>`:"";
+  const total=reel.reduce((a,c)=>a+(+c.dur||0),0);
+  const reelRows=reel.map((cl,i)=>`<div class="clip reelrow${coach&&reel.length>1?" re":""}" data-id="${esc(cl.id)}">${grip(cl,reel.length)}<button class="reelthumb" data-act="playReel" data-opp="${esc(id)}" data-i="${i}" aria-label="Play from: ${esc(cl.label)}">${cl.thumb?`<img src="${esc(cl.thumb)}" alt="" loading="lazy">`:""}<span>${PLAYIC}</span></button><span class="cliplab"><b>${esc(cl.label)}</b></span><span class="ts num">${cl.dur?reelDur(cl.dur):""}</span>${coach?`<span class="row" style="gap:4px"><button class="btn icon edit" data-act="unreelClip" data-id="${esc(cl.id)}" aria-label="Move to individual clips" title="Move to individual clips"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M7 2v9M3 7l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button class="btn icon edit" data-act="editClip" data-id="${esc(cl.id)}" aria-label="Edit clip">${PEN}</button></span>`:"<span></span>"}</div>`).join("");
+  const report=`<div class="filmsec"><div class="filmhd"><h3>Coach's Scouting Report</h3>${coach?`<button class="btn sm edit" data-act="addReel" data-opp="${esc(id)}">${PLUS}Add clips</button>`:""}</div>`+
+    (reel.length?`<button class="reelplay" data-act="playReel" data-opp="${esc(id)}" data-i="0"><span class="rp-ic">${PLAYIC}</span><span><b>Play report</b><span class="small">${plural(reel.length,"clip")}${total?" · "+reelDur(total):""}</span></span></button><div class="cliplist reellist" data-opp="${esc(id)}">${reelRows}</div>`
+      :`<p class="muted" style="margin:0">${coach?"Paste NFHS clip links to build the report. They play back to back.":"No report yet."}</p>`)+`</div>`;
+  const soloRows=solo.map(cl=>{const u=filmLink(cl);const lab=esc(cl.label)+(cl.t?" at "+esc(cl.t):"");const can=coach&&clipKey(cl.url);
+    return `<div class="clip${coach&&solo.length>1?" re":""}" data-id="${esc(cl.id)}">${grip(cl,solo.length)}<a class="playic" href="${esc(u)}" target="_blank" rel="noopener" aria-label="Play: ${lab}">${PLAYIC}</a><a class="cliplab" href="${esc(u)}" target="_blank" rel="noopener" tabindex="-1"><b>${esc(cl.label)}</b></a>${cl.t?`<span class="ts num">${esc(cl.t)}</span>`:"<span></span>"}${coach?`<span class="row" style="gap:4px">${can?`<button class="btn icon edit" data-act="reelClip" data-id="${esc(cl.id)}" aria-label="Add to Coach's Scouting Report" title="Add to report"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M7 12V3M3 7l4-4 4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`:""}<button class="btn icon edit" data-act="editClip" data-id="${esc(cl.id)}" aria-label="Edit clip">${PEN}</button></span>`:"<span></span>"}</div>`}).join("");
+  const indiv=`<div class="filmsec"><div class="filmhd"><h3>Individual clips</h3>${coach?`<button class="btn sm edit" data-act="addClip" data-opp="${esc(id)}">${PLUS}Add clip</button>`:""}</div>`+(solo.length?`<div class="cliplist" data-opp="${esc(id)}">${soloRows}</div>`:'<p class="muted" style="margin:0">No clips yet.</p>')+`</div>`;
+  return report+indiv;
+}
+async function reelAddLinks(opp,text){
+  const ids=[...new Set([...String(text||"").matchAll(/nfhsnetwork\.com\/clips\/(ucl[a-z0-9]{6,40})/gi)].map(m=>m[1]))];
+  if(!ids.length)throw new Error("No NFHS clip links found. They look like nfhsnetwork.com/clips/…");
+  const info=await nfhsResolve(ids,15000);const all=clipsFor(opp);let ord=all.filter(c=>c.reel).length;let bad=0;
+  for(const k of ids){const r=info[k]||{};const have=all.find(c=>clipKey(c.url)===k);
+    if(have){await saveDoc("clips",have.id,{...have,reel:true,ord:ord++,...(r.src?{src:r.src,thumb:r.thumb,dur:r.dur}:{})});continue}
+    if(!r.src)bad++;
+    await saveDoc("clips",uid("c"),{opp,label:r.title||"Clip "+(ord+1),t:"",url:"https://www.nfhsnetwork.com/clips/"+k,reel:true,ord:ord++,src:r.src||"",thumb:r.thumb||"",dur:r.dur||0,author:user.cid})}
+  return {n:ids.length,bad};
+}
+function reelSheet(opp){openSheet({title:"Add clips to report",fields:[{key:"links",label:"NFHS clip links",type:"textarea",req:true,hint:"Paste one or many. Each link becomes the next clip in the report."}],value:{},saved:"Clips added",
+  onSave:async v=>{try{const r=await reelAddLinks(opp,v.links);if(r.bad)setTimeout(()=>toast(plural(r.bad,"clip")+" couldn't be found on NFHS yet",true),400)}catch(e){const el=$("#sf-links");el&&el.focus();throw e}}})}
+async function reelMove(id,on){const c=get("clips",id);if(!c)return;const opp=c.opp;let patch={reel:on};
+  if(on){const n=clipsFor(opp).filter(x=>x.reel).length;patch.ord=n;if(!c.src){const r=(await nfhsResolve([clipKey(c.url)]))[clipKey(c.url)]||{};if(r.src)Object.assign(patch,{src:r.src,thumb:r.thumb,dur:r.dur})}}
+  else patch.ord=1e6;
+  try{await saveDoc("clips",id,{...c,...patch});toast(on?"Added to report":"Moved to individual clips")}catch(e){toast("Couldn't move that clip",true)}}
+
+/* Full-screen reel player: two video elements swap so the next clip is already loaded when the current one ends. */
+async function reelPlay(opp,start=0){
+  const list=clipsFor(opp).filter(c=>c.reel).map(c=>({...c}));if(!list.length)return;
+  const ov=document.createElement("div");ov.className="reelov";ov.setAttribute("role","dialog");ov.setAttribute("aria-modal","true");ov.setAttribute("aria-label","Coach's Scouting Report");
+  ov.innerHTML=`<div class="rv-stage"><video playsinline preload="auto"></video><video playsinline preload="auto"></video><div class="rv-msg" hidden></div></div>
+  <div class="rv-top"><div class="rv-title"><span class="rv-n num"></span><b class="rv-lab"></b></div><button class="rv-x" aria-label="Close">✕</button></div>
+  <div class="rv-bar"><div class="rv-scrub"><div class="rv-ticks"></div><input type="range" min="0" step="0.05" value="0" aria-label="Position in report"></div>
+  <div class="rv-ctl"><span class="rv-time num">0:00</span><div class="rv-btns">
+  <button data-k="prev" aria-label="Previous clip"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M5 4v12M16 4l-9 6 9 6z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg></button>
+  <button data-k="back" aria-label="Back 5 seconds"><svg width="22" height="22" viewBox="0 0 22 22"><path d="M11 4a7 7 0 1 1-7 7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M11 1v6L7 4z" fill="currentColor"/><text x="11" y="14.5" font-size="7" text-anchor="middle" fill="currentColor" font-weight="700">5</text></svg></button>
+  <button data-k="play" class="rv-pp" aria-label="Pause"></button>
+  <button data-k="fwd" aria-label="Forward 5 seconds"><svg width="22" height="22" viewBox="0 0 22 22"><path d="M11 4a7 7 0 1 0 7 7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M11 1v6l4-3z" fill="currentColor"/><text x="11" y="14.5" font-size="7" text-anchor="middle" fill="currentColor" font-weight="700">5</text></svg></button>
+  <button data-k="next" aria-label="Next clip"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M15 4v12M4 4l9 6-9 6z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg></button>
+  </div><span class="rv-btns2"><button data-k="fs" aria-label="Full screen"><svg width="18" height="18" viewBox="0 0 18 18"><path d="M2 7V2h5M11 2h5v5M16 11v5h-5M7 16H2v-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button></span></div></div>`;
+  document.body.appendChild(ov);document.documentElement.classList.add("reelopen");
+  const $o=s=>ov.querySelector(s);const vids=[...ov.querySelectorAll("video")];const rng=$o("input[type=range]");const PAUSE='<svg width="26" height="26" viewBox="0 0 26 26"><rect x="6" y="4" width="5" height="18" rx="1.5" fill="currentColor"/><rect x="15" y="4" width="5" height="18" rx="1.5" fill="currentColor"/></svg>',PLAY='<svg width="26" height="26" viewBox="0 0 26 26"><path d="M7 3.5v19l16-9.5z" fill="currentColor"/></svg>';
+  let cur=-1,act=0,closed=false,dragging=false,wantPlay=true,idle=null;
+  const lastFocus=document.activeElement;
+  // Fresh video addresses (stored ones are a fallback)
+  const fresh=await nfhsResolve(list.map(c=>clipKey(c.url)).filter(Boolean),5000);
+  list.forEach(c=>{const r=fresh[clipKey(c.url)];if(r&&r.src){c.src=r.src;if(r.dur)c.dur=r.dur}});
+  const ok=list.filter(c=>c.src);if(!ok.length){$o(".rv-msg").hidden=false;$o(".rv-msg").textContent="These clips couldn't be loaded from NFHS right now.";return}
+  const L=ok;start=Math.max(0,Math.min(L.length-1,L.indexOf(list[start])>=0?L.indexOf(list[start]):0));
+  const durs=L.map(c=>+c.dur||0);const off=()=>{const o=[0];durs.forEach(d=>o.push(o[o.length-1]+d));return o};
+  const total=()=>durs.reduce((a,b)=>a+b,0);
+  const ticks=()=>{const o=off(),T=total()||1;$o(".rv-ticks").innerHTML=o.slice(1,-1).map(x=>`<i style="left:${x/T*100}%"></i>`).join("");rng.max=String(T)};
+  ticks();
+  vids.forEach((v,j)=>{v.addEventListener("loadedmetadata",()=>{const i=+v.dataset.i;if(Number.isFinite(v.duration)&&v.duration>0&&Math.abs(v.duration-durs[i])>.3){durs[i]=v.duration;ticks()}});
+    v.addEventListener("ended",()=>{if(j===act)go(cur+1,0,true)});
+    v.addEventListener("error",()=>{if(j===act&&!closed){toast("Skipped a clip that wouldn't load",true);go(cur+1,0,true)}})});
+  const load=(v,i)=>{if(i<0||i>=L.length){v.removeAttribute("src");v.dataset.i="-1";v.load();return}if(v.dataset.i!==String(i)){v.dataset.i=String(i);v.src=L[i].src;v.load()}};
+  const label=()=>{$o(".rv-n").textContent=(cur+1)+" / "+L.length;$o(".rv-lab").textContent=L[cur].label||""};
+  function go(i,t=0,auto=false){if(closed)return;if(i>=L.length){wantPlay=false;vids[act].pause();setPP();showUI();return}i=Math.max(0,i);
+    const other=1-act;if(i!==cur){if(vids[other].dataset.i===String(i)){vids[act].pause();act=other}else load(vids[act],i);cur=i}
+    vids.forEach((v,j)=>v.classList.toggle("on",j===act));const v=vids[act];
+    const seek=()=>{try{v.currentTime=t}catch(_){}if(wantPlay)v.play().catch(()=>{wantPlay=false;setPP()})};
+    if(v.readyState>=1)seek();else v.addEventListener("loadedmetadata",seek,{once:true});
+    load(vids[1-act],cur+1);label();setPP()}
+  const gpos=()=>off()[cur]+(vids[act].currentTime||0);
+  const seekG=g=>{const o=off();g=Math.max(0,Math.min(total()-.05,g));let i=L.length-1;for(let k=0;k<L.length;k++)if(g<o[k+1]){i=k;break}go(i,g-o[i])};
+  const setPP=()=>{const p=$o(".rv-pp");p.innerHTML=wantPlay?PAUSE:PLAY;p.setAttribute("aria-label",wantPlay?"Pause":"Play")};
+  const toggle=()=>{const v=vids[act];if(cur>=L.length-1&&v.ended){wantPlay=true;go(0);return}wantPlay=!wantPlay;wantPlay?v.play().catch(()=>{}):v.pause();setPP();showUI()};
+  const showUI=()=>{ov.classList.remove("idle");clearTimeout(idle);idle=setTimeout(()=>{if(wantPlay&&!dragging)ov.classList.add("idle")},2600)};
+  const tick=()=>{if(closed)return;if(!dragging&&cur>=0){const g=gpos();rng.value=String(g);rng.style.setProperty("--p",(g/(total()||1)*100)+"%");$o(".rv-time").textContent=reelDur(g)+" / "+reelDur(total())}requestAnimationFrame(tick)};
+  rng.addEventListener("input",()=>{dragging=true;const g=+rng.value;rng.style.setProperty("--p",(g/(total()||1)*100)+"%");$o(".rv-time").textContent=reelDur(g)+" / "+reelDur(total());seekG(g)});
+  rng.addEventListener("change",()=>{dragging=false});
+  const close=()=>{if(closed)return;closed=true;vids.forEach(v=>{v.pause();v.removeAttribute("src");v.load()});if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});ov.remove();document.documentElement.classList.remove("reelopen");document.removeEventListener("keydown",key,true);lastFocus&&lastFocus.focus&&lastFocus.focus()};
+  const fs=()=>{if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});else if(ov.requestFullscreen)ov.requestFullscreen().catch(()=>{});else{const v=vids[act];v.webkitEnterFullscreen&&v.webkitEnterFullscreen()}};
+  const act_=k=>({prev:()=>go((vids[act].currentTime>2?cur:cur-1),0),next:()=>go(cur+1),back:()=>seekG(gpos()-5),fwd:()=>seekG(gpos()+5),play:toggle,fs})[k]?.();
+  ov.addEventListener("click",e=>{const b=e.target.closest("button[data-k]");if(b){act_(b.dataset.k);showUI();return}if(e.target.closest(".rv-x")){close();return}if(e.target.closest(".rv-stage"))toggle()});
+  ov.addEventListener("pointermove",showUI);
+  function key(e){if(closed)return;const k=e.key;if(k==="Escape"&&!document.fullscreenElement){e.preventDefault();close();return}
+    const map={" ":"play",k:"play",ArrowLeft:"back",ArrowRight:"fwd",j:"back",l:"fwd",f:"fs",F:"fs",n:"next",N:"next",p:"prev",P:"prev",PageDown:"next",PageUp:"prev"};
+    if(map[k]&&!(e.target===rng&&(k==="ArrowLeft"||k==="ArrowRight"))){e.preventDefault();e.stopPropagation();act_(map[k]);showUI()}}
+  document.addEventListener("keydown",key,true);
+  addEventListener("popstate",close,{once:true});
+  setPP();go(start);showUI();tick();$o(".rv-pp").focus();
+}
 /* ===== Film clip order: coaches drag the grip (or use arrow keys) to reorder; order saved as clip.ord ===== */
 let clipDrag=null;
 // NFHS links open at the clip's time when the Eagles Film Room extension is installed (#efc=seconds).
@@ -2804,14 +2908,14 @@ function oppView(id){
     <dl class="scheme"><dt>Offense</dt><dd>${esc(c.offense||"–")}</dd><dt>Defense</dt><dd>${esc(c.defense||"–")}</dd><dt>Press</dt><dd>${esc(c.press||"–")}</dd><dt>Sets</dt><dd>${esc(c.sets||"–")}</dd></dl>`;
   const playersBody=T(abtn("addOppPlayer",`data-id="${esc(id)}"`,"Add player"))+(opl.length?`<div class="grid g2">${opl.map((pl,i)=>`<div class="oplayer"><div class="spread"><div class="top">${pl.no!=null&&String(pl.no).trim()!==""?`<span class="jersey">#${esc(pl.no)}</span>`:`<span class="jersey" aria-hidden="true">–</span>`}<div><div class="pname">${esc(pl.name)}</div><div class="pline">${parts(pl.pos,pl.yr,pl.ht)}</div></div></div>${ebtn("editOppPlayer",`data-id="${esc(id)}" data-idx="${i}"`)}</div>
     ${+pl.ppg||+pl.rpg||+pl.apg?`<div class="statline"><span><b class="num">${fmt1(pl.ppg)}</b>PPG</span><span><b class="num">${fmt1(pl.rpg)}</b>RPG</span><span><b class="num">${fmt1(pl.apg)}</b>APG</span></div>`:""}${(pl.tend||[]).length?`<ul class="tend">${pl.tend.map(t=>`<li>${esc(t)}</li>`).join("")}</ul>`:""}${pl.info?`<p class="small muted" style="margin:6px 0 0">${esc(pl.info)}</p>`:""}</div>`).join("")}</div>`:'<p class="muted" style="margin:0">No players scouted yet.</p>');
-  const filmBody=T(abtn("addClip",`data-opp="${esc(id)}"`,"Add clip"))+(clips.length?`<div class="cliplist" data-opp="${esc(id)}">`+clips.map(cl=>{const u=filmLink(cl);const lab=esc(cl.label)+(cl.t?" at "+esc(cl.t):"");return `<div class="clip${coach&&clips.length>1?" re":""}" data-id="${esc(cl.id)}">${coach&&clips.length>1?`<button class="cliphandle" aria-label="Reorder: ${esc(cl.label)}. Drag, or use the arrow keys" title="Drag to reorder"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><g fill="currentColor"><circle cx="5" cy="3" r="1.3"/><circle cx="9" cy="3" r="1.3"/><circle cx="5" cy="7" r="1.3"/><circle cx="9" cy="7" r="1.3"/><circle cx="5" cy="11" r="1.3"/><circle cx="9" cy="11" r="1.3"/></g></svg></button>`:""}<a class="playic" href="${esc(u)}" target="_blank" rel="noopener" aria-label="Play: ${lab}"><svg width="11" height="11" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 1.5v9l7-4.5z" fill="currentColor"/></svg></a><a class="cliplab" href="${esc(u)}" target="_blank" rel="noopener" tabindex="-1"><b>${esc(cl.label)}</b></a>${cl.t?`<span class="ts num">${esc(cl.t)}</span>`:"<span></span>"}${coach?`<button class="btn icon edit" data-act="editClip" data-id="${esc(cl.id)}" aria-label="Edit clip">${PEN}</button>`:"<span></span>"}</div>`}).join("")+"</div>":'<p class="muted" style="margin:0">No clips yet.</p>');
+  const filmBody=filmPanelBody(id,coach);
   const pm=(o.last||[]).map((l,i)=>({...l,i,res:+l.us>+l.them?"W":"L"})).filter(l=>inPast2(l.date)).sort((a,b)=>b.date.localeCompare(a.date));
   const pmW=pm.filter(l=>l.res==="W").length;
   const meetRow=l=>`<div class="meet"><div class="spread"><span class="row" style="gap:8px"><span class="chip ${l.res==="W"?"good":"bad"}">${esc(l.res)}</span><b class="num">${N(l.us)}–${N(l.them)}</b><span class="small muted">${mon(D(l.date))} ${D(l.date).getDate()}, ${D(l.date).getFullYear()}${l.site?" · "+SITE_L[l.site]:""}</span></span><span class="row">${l.src?`<span class="chip good verified">${esc(l.src)}</span>`:""}${coach?`<button class="btn icon edit" data-act="editMeet" data-id="${esc(id)}" data-idx="${l.i}" aria-label="Edit meeting">${PEN}</button>`:""}</span></div>${l.note?`<p class="small muted" style="margin:4px 0 0">${esc(l.note)}</p>`:""}</div>`;
   const lmet=lastMet(o);const lastBody=T(abtn("addMeet",`data-id="${esc(id)}"`,"Add meeting"))+(lmet?`<p class="small lastmet"><span class="chip ${lmet.res==="W"?"good":"bad"} num">Last met: ${lmet.res} ${lmet.us}–${lmet.them}</span> <span class="muted">${esc(lmet.when)}</span></p>`:"")+(pm.length?pastSeasons().map(ps=>{const rows=pm.filter(l=>seasonOf(l.date)===ps.label);if(!rows.length)return"";const w=rows.filter(l=>l.res==="W").length;return `<div class="meetseason"><div class="tplgroup">${esc(ps.label)} · <span class="num">${w}–${rows.length-w}</span></div>${rows.map(meetRow).join("")}</div>`}).join(""):'<p class="muted" style="margin:0">No meetings in the last two seasons.</p>');
   return `<a class="backlink" href="#scouting">‹ Scouting</a><div class="head"><div><div class="eyebrow">${o.league?"League":"Non-league"}${o.city?" · "+esc(o.city):""}${stand?` · ${N(stand.lw)}–${N(stand.ll)}`:""}</div><h1>${esc(o.name)}</h1>${(()=>{const l=osLast(o);return l?`<p class="small muted oslast">${esc(l)}</p>`:""})()}<p class="small muted nextline">${next?`Next: ${longDate(next.d)}${next.time?" · "+esc(fmtTime(next.time)):""}, ${({home:"home",away:"away",neutral:"neutral site"})[siteOf(next)]}${coach?`<button class="btn icon edit" data-act="editGame" data-id="${esc(next.id)}" aria-label="Edit next game">${PEN}</button>`:""}`:"No games scheduled"}</p></div><div class="row">${(()=>{const pr=`<button class="btn sm" data-act="printReport" data-id="${esc(id)}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6M6 18H4v-6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v6h-2"/><rect x="6" y="14" width="12" height="7"/></svg>Print report</button>`;return isCoach()?ebtn("editOpp",`data-id="${esc(id)}"`,"Edit team")+hmenu([pr,`<button class="btn sm del" data-act="del" data-k="opp" data-id="${esc(id)}">${TRASH}Delete team</button>`]):pr})()}</div></div>
   <section class="panel keys keysec" data-panel="keys" aria-labelledby="keys-h"><div class="keyshd"><h2 id="keys-h">Keys to the game</h2><span class="sum">${keys.length?plural(keys.length,"key"):""}</span>${coach?`<button class="btn icon edit keyspen" data-act="editKeys" data-id="${esc(id)}" aria-label="Edit keys" title="Edit keys">${PEN}</button>`:""}</div><div class="pbody">${keysBody}</div></section>
-  ${panel("film","Film",plural(clips.length,"clip"),filmBody)}
+  ${panel("film","Film",(()=>{const r=clips.filter(x=>x.reel).length;return r?plural(r,"clip")+" in report"+(clips.length-r?" · "+(clips.length-r)+" more":""):plural(clips.length,"clip")})(),filmBody)}
   ${panel("players-know","Players to know",opl.length?plural(opl.length,"player"):"",playersBody)}
   ${panel("their-coach","Their coach & schemes","Offense, defense, press, sets",coachBody)}
   ${gsOppPanel(id)}
@@ -3931,7 +4035,7 @@ const ACT={...GS_ACT,
   rptDel(d){confirmDelete({title:"Delete this report?",body:"The postgame report for this game will be removed. The game and its box score stay.",button:"Delete report",done:"Report deleted",run:async()=>{const {error}=await SB.from("docs").delete().eq("coll","reports").eq("id",d.id);if(error)throw error;rptCache[d.id]=null;if(rptIds)rptIds.delete(d.id)}})},
   /* notes, clips */
 
-  addClip(d){clipSheet({opp:d.opp},true)},editClip(d){clipSheet(get("clips",d.id),false)},
+  addClip(d){clipSheet({opp:d.opp},true)},addReel(d){reelSheet(d.opp)},playReel(d){reelPlay(d.opp,+d.i||0)},reelClip(d){reelMove(d.id,true)},unreelClip(d){reelMove(d.id,false)},editClip(d){clipSheet(get("clips",d.id),false)},
   addCall(){glossSheet("calls",null)},editCall(d){glossSheet("calls",get("calls",d.id))},
   addTerm(){glossSheet("terms",null)},editTerm(d){glossSheet("terms",get("terms",d.id))},
   /* Coach Talk */
@@ -4076,7 +4180,7 @@ function clipSheet(c,isNew){openSheet({title:isNew?"Add film clip":"Edit clip",f
     if(v.t&&!/^\d{1,2}(:\d{2}){1,2}$/.test(v.t))bad("t","Timestamp should look like 4:35 or 1:05:30");
     let url=(v.url||"").trim();if(url&&!/^[a-z][a-z0-9+.-]*:/i.test(url))url="https://"+url;
     if(url){let u=null;try{u=new URL(url)}catch(e){}if(!u||!/^https?:$/.test(u.protocol)||!u.hostname.includes("."))bad("url","That link doesn't look right. Paste the full web address.")}
-    rememberAuthor(v.author);return saveDoc("clips",isNew?uid("c"):c.id,{...c,...v,url,author:v.author||c.author||user.cid})},del:isNew?null:["clip",c.id]})}
+    rememberAuthor(v.author);const nc={...c,...v,url,author:v.author||c.author||user.cid};if(!isNew&&url!==(c.url||"")){delete nc.src;delete nc.thumb;delete nc.dur;if(c.reel&&!clipKey(url))nc.reel=false}return saveDoc("clips",isNew?uid("c"):c.id,nc)},del:isNew?null:["clip",c.id]})}
 function glossSheet(coll,c){const calls=coll==="calls";const cats=calls?CALL_CATS:GLOSS_GROUPS;
   const value=c?{...c}:(!calls&&GLOSS_GROUPS.includes(glossGrp)?{cat:glossGrp}:{});
   openSheet({title:(c?"Edit ":"Add ")+(calls?"call":"term"),intro:c&&!calls&&!GLOSS_GROUPS.includes(c.cat)?`This term was filed under “${esc(c.cat||"none")}”. Pick one of the current groups.`:"",fields:[{key:"name",label:calls?"Call word":"Term",req:true,max:60},{key:"cat",label:calls?"Type":"Group",type:"select",options:cats,req:true},{key:"def",label:"What it means",type:"textarea",req:true,max:400}],value,saved:(calls?"Call":"Term")+(c?" saved":" added"),
