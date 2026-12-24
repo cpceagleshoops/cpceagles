@@ -4,7 +4,7 @@
 // @ts-nocheck
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, OPTIONS", "Content-Type": "application/json", "Cache-Control": "public, max-age=3600" };
 const ID = /^ucl[a-z0-9]{6,40}$/i;
-const OK_HOST = /^https:\/\/[a-z0-9.-]*nfhsnetwork\.com\//i;
+const OK_HOST = /^https:\/\/(?:[a-z0-9-]+\.)*nfhsnetwork\.com\//i;
 
 async function one(id) {
   try {
@@ -31,5 +31,6 @@ Deno.serve(async (req) => {
   if (!ids.length) return new Response(JSON.stringify({ error: "no clip ids" }), { status: 400, headers: CORS });
   const out = {};
   await Promise.all(ids.map(async (id) => { out[id] = await one(id); }));
-  return new Response(JSON.stringify(out), { headers: CORS });
+  const anyErr = Object.values(out).some((v) => v.error);
+  return new Response(JSON.stringify(out), { headers: { ...CORS, "Cache-Control": anyErr ? "no-store" : "public, max-age=3600" } });
 });

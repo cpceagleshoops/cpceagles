@@ -207,9 +207,9 @@ a.pcard:hover{transform:translateY(-2px);border-color:var(--gold)}
 .clip{display:grid;grid-template-columns:auto 1fr auto auto;gap:12px;align-items:center;padding:9px 0;border-top:1px solid var(--line)}
 .filmsec+.filmsec{margin-top:18px;padding-top:14px;border-top:1px solid var(--line)}.filmhd{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}.filmhd h3{margin:0;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:700}
 .reelplay{display:flex;align-items:center;gap:14px;width:100%;padding:14px 16px;margin-bottom:6px;border-radius:14px;border:1px solid rgba(194,176,138,.35);background:linear-gradient(135deg,var(--navy),#0b1a33);color:var(--text);text-align:left;cursor:pointer;font:inherit}.reelplay b{display:block;font-size:16px}.reelplay .small{color:var(--muted)}.reelplay:active{transform:scale(.985)}.reelplay .rp-ic{width:44px;height:44px;border-radius:50%;background:var(--gold);color:var(--navy);display:grid;place-items:center;flex:none}.reelplay .rp-ic svg{width:15px;height:15px;margin-left:2px}
-.clip.reelrow{grid-template-columns:auto 1fr auto auto}.clip.reelrow.re{grid-template-columns:auto auto 1fr auto auto}.reelthumb{position:relative;width:72px;height:41px;border-radius:7px;overflow:hidden;border:1px solid var(--line);background:#0b1a33;padding:0;cursor:pointer;display:grid;place-items:center;color:#fff}.reelthumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.reelthumb span{position:relative;width:24px;height:24px;border-radius:50%;background:rgba(0,0,0,.55);display:grid;place-items:center}
-html.reelopen{overflow:hidden}.reelov{position:fixed;inset:0;z-index:9999;background:#000;color:#fff;display:flex;flex-direction:column;font-family:inherit}.rv-stage{position:relative;flex:1;min-height:0}.rv-stage video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000;opacity:0;pointer-events:none}.rv-stage video.on{opacity:1}.rv-msg{position:absolute;inset:0;display:grid;place-items:center;color:#ccc;padding:24px;text-align:center}
-.rv-top{position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:max(14px,env(safe-area-inset-top)) 18px 30px;background:linear-gradient(rgba(0,0,0,.65),transparent);transition:opacity .3s}.rv-title{display:flex;gap:10px;align-items:baseline;min-width:0}.rv-title b{font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rv-n{color:var(--gold-2,#d8c79e);font-size:13px;font-weight:700}.rv-x{width:40px;height:40px;border-radius:50%;border:0;background:rgba(255,255,255,.14);color:#fff;font-size:16px;cursor:pointer;flex:none}
+.clip.reelrow{grid-template-columns:auto 1fr auto auto}.clip.reelrow.re{grid-template-columns:auto auto 1fr auto auto}.reelthumb{position:relative;width:72px;height:41px;border-radius:7px;overflow:hidden;border:1px solid var(--line);background:#0b1a33;padding:0;cursor:pointer;display:grid;place-items:center;color:#fff}.reelthumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.reelthumb span{position:relative;width:24px;height:24px;border-radius:50%;background:rgba(0,0,0,.55);display:grid;place-items:center}.clip.reelrow .cliplab{min-width:0}.clip.reelrow>.row{flex-wrap:nowrap}@media(max-width:600px){.clip.reelrow{gap:8px}.reelthumb{width:54px;height:31px}.clip.reelrow .ts{font-size:12px}}
+html.reelopen{overflow:hidden}html.reelopen .toast{z-index:10000}.reelov{position:fixed;inset:0;z-index:9999;background:#000;color:#fff;display:flex;flex-direction:column;font-family:inherit}.rv-stage{position:relative;flex:1;min-height:0}.rv-stage video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000;opacity:0;pointer-events:none}.rv-stage video.on{opacity:1}.rv-msg{position:absolute;inset:0;display:grid;place-items:center;color:#ccc;padding:24px;text-align:center}
+.rv-top{position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:max(14px,env(safe-area-inset-top)) 18px 30px;background:linear-gradient(rgba(0,0,0,.65),transparent);transition:opacity .3s}.rv-title{display:flex;gap:10px;align-items:baseline;min-width:0}.rv-title b{font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rv-n{color:var(--gold-2,#d8c79e);font-size:13px;font-weight:700}.rv-x{width:44px;height:44px;border-radius:50%;border:0;background:rgba(255,255,255,.14);color:#fff;font-size:16px;cursor:pointer;flex:none}
 .rv-bar{position:absolute;left:0;right:0;bottom:0;padding:36px 18px max(14px,env(safe-area-inset-bottom));background:linear-gradient(transparent,rgba(0,0,0,.75));transition:opacity .3s}.reelov.idle .rv-top,.reelov.idle .rv-bar{opacity:0}.reelov.idle{cursor:none}
 .rv-scrub{position:relative;height:22px;display:flex;align-items:center}.rv-scrub input{--p:0%;-webkit-appearance:none;appearance:none;width:100%;height:22px;background:transparent;margin:0;position:relative;z-index:1;cursor:pointer}.rv-scrub input::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:linear-gradient(90deg,var(--gold,#c2b08a) var(--p),rgba(255,255,255,.28) var(--p))}.rv-scrub input::-moz-range-track{height:4px;border-radius:2px;background:linear-gradient(90deg,var(--gold,#c2b08a) var(--p),rgba(255,255,255,.28) var(--p))}.rv-scrub input::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:50%;background:#fff;margin-top:-5px;box-shadow:0 1px 4px rgba(0,0,0,.5)}.rv-scrub input::-moz-range-thumb{width:14px;height:14px;border:0;border-radius:50%;background:#fff}.rv-ticks{position:absolute;left:7px;right:7px;top:50%;height:10px;transform:translateY(-50%);pointer-events:none;z-index:2}.rv-ticks i{position:absolute;top:0;width:2px;height:10px;margin-left:-1px;background:rgba(0,0,0,.85);border-radius:1px}
 .rv-ctl{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;margin-top:6px}.rv-time{font-size:13px;color:#ddd}.rv-btns{display:flex;gap:10px;align-items:center}.rv-btns2{justify-self:end}.reelov button[data-k]{width:46px;height:46px;border:0;border-radius:50%;background:transparent;color:#fff;display:grid;place-items:center;cursor:pointer}.reelov button[data-k]:hover{background:rgba(255,255,255,.12)}.reelov .rv-pp{width:58px;height:58px;background:rgba(255,255,255,.16)}.reelov button:focus-visible{outline:2px solid var(--gold,#c2b08a);outline-offset:2px}
@@ -2645,7 +2645,7 @@ async function rptSave(id,html,name,edited){if(!isCoach())return;const doc={html
 const NFHS_CLIP_RE=/nfhsnetwork\.com\/clips\/(ucl[a-z0-9]{6,40})/i;
 const clipKey=u=>{const m=NFHS_CLIP_RE.exec(u||"");return m?m[1]:""};
 const reelDur=s=>{s=Math.max(0,Math.round(s||0));return Math.floor(s/60)+":"+String(s%60).padStart(2,"0")};
-async function nfhsResolve(ids,ms=8000){if(!ids.length)return{};const ac=new AbortController();const t=setTimeout(()=>ac.abort(),ms);
+async function nfhsResolve(ids,ms=8000){if(!ids.length)return{};if(ids.length>40){const out={};for(let i=0;i<ids.length;i+=40)Object.assign(out,await nfhsResolve(ids.slice(i,i+40),ms));return out}const ac=new AbortController();const t=setTimeout(()=>ac.abort(),ms);
   try{const r=await fetch(`${CONFIG.supabase.url}/functions/v1/nfhs-clip?ids=${ids.map(encodeURIComponent).join(",")}`,{signal:ac.signal});return r.ok?await r.json():{}}catch(e){return{}}finally{clearTimeout(t)}}
 const GRIP=`<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><g fill="currentColor"><circle cx="5" cy="3" r="1.3"/><circle cx="9" cy="3" r="1.3"/><circle cx="5" cy="7" r="1.3"/><circle cx="9" cy="7" r="1.3"/><circle cx="5" cy="11" r="1.3"/><circle cx="9" cy="11" r="1.3"/></g></svg>`;
 const PLAYIC=`<svg width="11" height="11" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 1.5v9l7-4.5z" fill="currentColor"/></svg>`;
@@ -2662,10 +2662,11 @@ function filmPanelBody(id,coach){
   const indiv=`<div class="filmsec"><div class="filmhd"><h3>Individual clips</h3>${coach?`<button class="btn sm edit" data-act="addClip" data-opp="${esc(id)}">${PLUS}Add clip</button>`:""}</div>`+(solo.length?`<div class="cliplist" data-opp="${esc(id)}">${soloRows}</div>`:'<p class="muted" style="margin:0">No clips yet.</p>')+`</div>`;
   return report+indiv;
 }
+const reelNextOrd=opp=>clipsFor(opp).filter(c=>c.reel).reduce((m,c)=>Math.max(m,Number.isFinite(+c.ord)&&+c.ord<1e6?+c.ord+1:m),0);
 async function reelAddLinks(opp,text){
   const ids=[...new Set([...String(text||"").matchAll(/nfhsnetwork\.com\/clips\/(ucl[a-z0-9]{6,40})/gi)].map(m=>m[1]))];
   if(!ids.length)throw new Error("No NFHS clip links found. They look like nfhsnetwork.com/clips/…");
-  const info=await nfhsResolve(ids,15000);const all=clipsFor(opp);let ord=all.filter(c=>c.reel).length;let bad=0;
+  const info=await nfhsResolve(ids,15000);const all=clipsFor(opp);let ord=reelNextOrd(opp);let bad=0;
   for(const k of ids){const r=info[k]||{};const have=all.find(c=>clipKey(c.url)===k);
     if(have){await saveDoc("clips",have.id,{...have,reel:true,ord:ord++,...(r.src?{src:r.src,thumb:r.thumb,dur:r.dur}:{})});continue}
     if(!r.src)bad++;
@@ -2675,15 +2676,15 @@ async function reelAddLinks(opp,text){
 function reelSheet(opp){openSheet({title:"Add clips to report",fields:[{key:"links",label:"NFHS clip links",type:"textarea",req:true,hint:"Paste one or many. Each link becomes the next clip in the report."}],value:{},saved:"Clips added",
   onSave:async v=>{try{const r=await reelAddLinks(opp,v.links);if(r.bad)setTimeout(()=>toast(plural(r.bad,"clip")+" couldn't be found on NFHS yet",true),400)}catch(e){const el=$("#sf-links");el&&el.focus();throw e}}})}
 async function reelMove(id,on){const c=get("clips",id);if(!c)return;const opp=c.opp;let patch={reel:on};
-  if(on){const n=clipsFor(opp).filter(x=>x.reel).length;patch.ord=n;if(!c.src){const r=(await nfhsResolve([clipKey(c.url)]))[clipKey(c.url)]||{};if(r.src)Object.assign(patch,{src:r.src,thumb:r.thumb,dur:r.dur})}}
+  if(on){patch.ord=reelNextOrd(opp);if(!c.src){const r=(await nfhsResolve([clipKey(c.url)]))[clipKey(c.url)]||{};if(r.src)Object.assign(patch,{src:r.src,thumb:r.thumb,dur:r.dur})}}
   else patch.ord=1e6;
   try{await saveDoc("clips",id,{...c,...patch});toast(on?"Added to report":"Moved to individual clips")}catch(e){toast("Couldn't move that clip",true)}}
 
 /* Full-screen reel player: two video elements swap so the next clip is already loaded when the current one ends. */
-async function reelPlay(opp,start=0){
+async function reelPlay(opp,start=0){if(document.querySelector(".reelov"))return;
   const list=clipsFor(opp).filter(c=>c.reel).map(c=>({...c}));if(!list.length)return;
   const ov=document.createElement("div");ov.className="reelov";ov.setAttribute("role","dialog");ov.setAttribute("aria-modal","true");ov.setAttribute("aria-label","Coach's Scouting Report");
-  ov.innerHTML=`<div class="rv-stage"><video playsinline preload="auto"></video><video playsinline preload="auto"></video><div class="rv-msg" hidden></div></div>
+  ov.innerHTML=`<div class="rv-stage"><video playsinline preload="auto"></video><video playsinline preload="auto"></video><div class="rv-msg">Loading clips…</div></div>
   <div class="rv-top"><div class="rv-title"><span class="rv-n num"></span><b class="rv-lab"></b></div><button class="rv-x" aria-label="Close">✕</button></div>
   <div class="rv-bar"><div class="rv-scrub"><div class="rv-ticks"></div><input type="range" min="0" step="0.05" value="0" aria-label="Position in report"></div>
   <div class="rv-ctl"><span class="rv-time num">0:00</span><div class="rv-btns">
@@ -2693,25 +2694,20 @@ async function reelPlay(opp,start=0){
   <button data-k="fwd" aria-label="Forward 5 seconds"><svg width="22" height="22" viewBox="0 0 22 22"><path d="M11 4a7 7 0 1 0 7 7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M11 1v6l4-3z" fill="currentColor"/><text x="11" y="14.5" font-size="7" text-anchor="middle" fill="currentColor" font-weight="700">5</text></svg></button>
   <button data-k="next" aria-label="Next clip"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M15 4v12M4 4l9 6-9 6z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg></button>
   </div><span class="rv-btns2"><button data-k="fs" aria-label="Full screen"><svg width="18" height="18" viewBox="0 0 18 18"><path d="M2 7V2h5M11 2h5v5M16 11v5h-5M7 16H2v-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button></span></div></div>`;
-  document.body.appendChild(ov);document.documentElement.classList.add("reelopen");
+  if(!document.fullscreenEnabled)ov.querySelector('[data-k="fs"]')?.remove();document.body.appendChild(ov);document.documentElement.classList.add("reelopen");
   const $o=s=>ov.querySelector(s);const vids=[...ov.querySelectorAll("video")];const rng=$o("input[type=range]");const PAUSE='<svg width="26" height="26" viewBox="0 0 26 26"><rect x="6" y="4" width="5" height="18" rx="1.5" fill="currentColor"/><rect x="15" y="4" width="5" height="18" rx="1.5" fill="currentColor"/></svg>',PLAY='<svg width="26" height="26" viewBox="0 0 26 26"><path d="M7 3.5v19l16-9.5z" fill="currentColor"/></svg>';
   let cur=-1,act=0,closed=false,dragging=false,wantPlay=true,idle=null;
   const lastFocus=document.activeElement;
-  // Fresh video addresses (stored ones are a fallback)
-  const fresh=await nfhsResolve(list.map(c=>clipKey(c.url)).filter(Boolean),5000);
-  list.forEach(c=>{const r=fresh[clipKey(c.url)];if(r&&r.src){c.src=r.src;if(r.dur)c.dur=r.dur}});
-  const ok=list.filter(c=>c.src);if(!ok.length){$o(".rv-msg").hidden=false;$o(".rv-msg").textContent="These clips couldn't be loaded from NFHS right now.";return}
-  const L=ok;start=Math.max(0,Math.min(L.length-1,L.indexOf(list[start])>=0?L.indexOf(list[start]):0));
-  const durs=L.map(c=>+c.dur||0);const off=()=>{const o=[0];durs.forEach(d=>o.push(o[o.length-1]+d));return o};
+  let L=[];const durs=[];
+  const off=()=>{const o=[0];durs.forEach(d=>o.push(o[o.length-1]+d));return o};
   const total=()=>durs.reduce((a,b)=>a+b,0);
   const ticks=()=>{const o=off(),T=total()||1;$o(".rv-ticks").innerHTML=o.slice(1,-1).map(x=>`<i style="left:${x/T*100}%"></i>`).join("");rng.max=String(T)};
-  ticks();
   vids.forEach((v,j)=>{v.addEventListener("loadedmetadata",()=>{const i=+v.dataset.i;if(Number.isFinite(v.duration)&&v.duration>0&&Math.abs(v.duration-durs[i])>.3){durs[i]=v.duration;ticks()}});
     v.addEventListener("ended",()=>{if(j===act)go(cur+1,0,true)});
-    v.addEventListener("error",()=>{if(j===act&&!closed){toast("Skipped a clip that wouldn't load",true);go(cur+1,0,true)}})});
+    v.addEventListener("error",()=>{const i=+v.dataset.i;if(closed||!(i>=0))return;if(L[i])L[i].bad=true;if(j===act){toast("Skipped a clip that wouldn't load",true);go(cur+1,0,true)}else{v.dataset.i="-1"}})});
   const load=(v,i)=>{if(i<0||i>=L.length){v.removeAttribute("src");v.dataset.i="-1";v.load();return}if(v.dataset.i!==String(i)){v.dataset.i=String(i);v.src=L[i].src;v.load()}};
   const label=()=>{$o(".rv-n").textContent=(cur+1)+" / "+L.length;$o(".rv-lab").textContent=L[cur].label||""};
-  function go(i,t=0,auto=false){if(closed)return;if(i>=L.length){wantPlay=false;vids[act].pause();setPP();showUI();return}i=Math.max(0,i);
+  function go(i,t=0,auto=false){if(closed)return;const dir=i<cur?-1:1;while(i>=0&&i<L.length&&L[i].bad)i+=dir;if(i<0)i=0;if(i>=L.length){wantPlay=false;vids[act].pause();setPP();showUI();return}i=Math.max(0,i);
     const other=1-act;if(i!==cur){if(vids[other].dataset.i===String(i)){vids[act].pause();act=other}else load(vids[act],i);cur=i}
     vids.forEach((v,j)=>v.classList.toggle("on",j===act));const v=vids[act];
     const seek=()=>{try{v.currentTime=t}catch(_){}if(wantPlay)v.play().catch(()=>{wantPlay=false;setPP()})};
@@ -2725,7 +2721,7 @@ async function reelPlay(opp,start=0){
   const tick=()=>{if(closed)return;if(!dragging&&cur>=0){const g=gpos();rng.value=String(g);rng.style.setProperty("--p",(g/(total()||1)*100)+"%");$o(".rv-time").textContent=reelDur(g)+" / "+reelDur(total())}requestAnimationFrame(tick)};
   rng.addEventListener("input",()=>{dragging=true;const g=+rng.value;rng.style.setProperty("--p",(g/(total()||1)*100)+"%");$o(".rv-time").textContent=reelDur(g)+" / "+reelDur(total());seekG(g)});
   rng.addEventListener("change",()=>{dragging=false});
-  const close=()=>{if(closed)return;closed=true;vids.forEach(v=>{v.pause();v.removeAttribute("src");v.load()});if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});ov.remove();document.documentElement.classList.remove("reelopen");document.removeEventListener("keydown",key,true);lastFocus&&lastFocus.focus&&lastFocus.focus()};
+  const close=(fromPop)=>{if(closed)return;closed=true;removeEventListener("popstate",onPop);if(!fromPop&&history.state&&history.state.reel)history.back();vids.forEach(v=>{v.pause();v.removeAttribute("src");v.load()});if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});ov.remove();document.documentElement.classList.remove("reelopen");document.removeEventListener("keydown",key,true);lastFocus&&lastFocus.isConnected&&lastFocus.focus&&lastFocus.focus()};
   const fs=()=>{if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});else if(ov.requestFullscreen)ov.requestFullscreen().catch(()=>{});else{const v=vids[act];v.webkitEnterFullscreen&&v.webkitEnterFullscreen()}};
   const act_=k=>({prev:()=>go((vids[act].currentTime>2?cur:cur-1),0),next:()=>go(cur+1),back:()=>seekG(gpos()-5),fwd:()=>seekG(gpos()+5),play:toggle,fs})[k]?.();
   ov.addEventListener("click",e=>{const b=e.target.closest("button[data-k]");if(b){act_(b.dataset.k);showUI();return}if(e.target.closest(".rv-x")){close();return}if(e.target.closest(".rv-stage"))toggle()});
@@ -2734,8 +2730,13 @@ async function reelPlay(opp,start=0){
     const map={" ":"play",k:"play",ArrowLeft:"back",ArrowRight:"fwd",j:"back",l:"fwd",f:"fs",F:"fs",n:"next",N:"next",p:"prev",P:"prev",PageDown:"next",PageUp:"prev"};
     if(map[k]&&!(e.target===rng&&(k==="ArrowLeft"||k==="ArrowRight"))){e.preventDefault();e.stopPropagation();act_(map[k]);showUI()}}
   document.addEventListener("keydown",key,true);
-  addEventListener("popstate",close,{once:true});
-  setPP();go(start);showUI();tick();$o(".rv-pp").focus();
+  function onPop(){close(true)}history.pushState({reel:1},"",location.href);addEventListener("popstate",onPop);
+  setPP();showUI();$o(".rv-x").focus();
+  const fresh=await nfhsResolve(list.map(c=>clipKey(c.url)).filter(Boolean),5000);if(closed)return;
+  list.forEach(c=>{const r=fresh[clipKey(c.url)];if(r&&r.src){c.src=r.src;if(r.dur)c.dur=r.dur}});
+  L=list.filter(c=>c.src);if(!L.length){$o(".rv-msg").textContent="These clips couldn't be loaded from NFHS right now. Try again in a minute.";return}
+  $o(".rv-msg").hidden=true;L.forEach(c=>durs.push(+c.dur||0));ticks();
+  start=Math.max(0,L.indexOf(list[start]));go(start);tick();$o(".rv-pp").focus();
 }
 /* ===== Film clip order: coaches drag the grip (or use arrow keys) to reorder; order saved as clip.ord ===== */
 let clipDrag=null;
@@ -2948,7 +2949,7 @@ function osClean(x,o){const site=["home","away","neutral"].includes(x.site)?x.si
   const tm=x.time==="TBA"?"TBA":(parseTime(String(x.time||""))||"");const src=String(x.src||"").trim();if(src&&!osSrc(src))throw new Error("Source link must start with https://");
   const g={id:x.id||uid("s"),date:x.date,time:tm,opp:nm,site,us,them,exh:!!x.exh};if(src)g.src=src.slice(0,300);if(x.manual)g.manual=true;return g}
 function osSheet(oid,gid){const o=get("opps",oid);if(!o||!isCoach())return;const L=Array.isArray(o.sched)?o.sched:[];const g=gid?L.find(x=>x.id===gid):null;
-  openSheet({title:g?"Edit their game":"Add their game",intro:`A game on ${o.name}'s own schedule. Scores are from ${o.name}'s side.`,
+  openSheet({title:g?"Edit their game":"Add their game",intro:`A game on ${esc(o.name)}'s own schedule. Scores are from ${esc(o.name)}'s side.`,
     fields:[{key:"date",label:"Date",type:"date",req:true,half:true},{key:"time",label:"Time",type:"time",tba:"Time TBA",half:true},{key:"opp",label:"Their opponent",req:true,max:60},
       {key:"site",label:"Where",type:"seg",options:[["home","Home"],["away","Away"],["neutral","Neutral"]],req:true},
       {key:"us",label:o.name.slice(0,30)+" score",type:"number",int:true,half:true},{key:"them",label:"Opponent score",type:"number",int:true,half:true},
@@ -3082,14 +3083,15 @@ function oppAt(play,t,id){const N=(play.phases||[]).length;if(!N)return null;con
 function ballPos(play,t){if(!oppBall(play))return ballAt(play,t);const N=play.phases.length;const k=N===1?0:clamp(Math.floor(t)||0,0,N-2);const hA=ballAtOf(play,k),hB=N===1?hA:ballAtOf(play,k+1);
   if(!hA||!hB||hA===hB)return oppAt(play,t,hA||hB);const g=ease(clamp((t-k-.4)/.6,0,1));const a=oppAt(play,t,hA),b=oppAt(play,t,hB);if(!a||!b)return a||b;return[lerp(a[0],b[0],g),lerp(a[1],b[1],g)]}
 /* A shot: phases[k].shot means the man with the ball in step k shoots once everyone has moved; the ball arcs to the rim */
-const rimOf=play=>isFull(play)?[885,250]:[250,55];
-function shotBall(play,t){if(oppBall(play))return null;const ph=play.phases,N=ph.length;if(!N)return null;const k=clamp(Math.floor(t)||0,0,N-1),f=t-k,R=rimOf(play);
-  if(k+1<N&&ph[k+1].shot&&f>.35){const a=ph[k+1].pos[String(ph[k+1].ball)];if(!a)return null;const g=clamp((f-.35)/.45,0,1),e=ease(g);
-    const d=Math.hypot(R[0]-a[0],R[1]-a[1]),c=[(a[0]+R[0])/2+(a[1]-R[1])*.18,(a[1]+R[1])/2-(a[0]-R[0])*.18];const lift=Math.sin(Math.PI*e);
-    const p=bez(a,c,R,e);p[1]-=lift*Math.min(70,d*.22);
-    return{p,s:1+.75*lift-(g>=1?.15:0),sh:[a[0]+(R[0]-a[0])*e,a[1]+(R[1]-a[1])*e],shO:.35*(1-lift*.5),sw:g>=1?(f-.8)/.2:-1}}
-  if(ph[k].shot&&(k+1>=N||f<.3))return{p:[...R],s:.85,sh:null,sw:-1};return null}
-function shotArrow(play,B,op){if(!B.shot||oppBall(play))return"";const a=B.pos[String(B.ball)],R=rimOf(play);if(!a)return"";const c=[(a[0]+R[0])/2+(a[1]-R[1])*.18,(a[1]+R[1])/2-(a[0]-R[0])*.18];const [s,e]=trimQ(a,c,R,18,14);
+const rimOf=(play,from)=>isFull(play)?(from&&from[0]<470?[55,250]:[885,250]):[250,55];
+function shotBall(play,t){if(oppBall(play))return null;const ph=play.phases,N=ph.length;if(!N)return null;const k=clamp(Math.floor(t)||0,0,N-1),f=t-k;
+  // the shot goes up after the step's cuts and passes are done: flight .62-.9, swish .9-1
+  if(k+1<N&&ph[k+1].shot&&f>.62){const a=ph[k+1].pos[String(ph[k+1].ball)];if(!a)return null;const R=rimOf(play,a);const b0=ballPos(play,k+.62);const S=b0?[b0[0]+13,b0[1]-13]:[a[0]+13,a[1]-13];
+    const g=clamp((f-.62)/.28,0,1),e=ease(g);const d=Math.hypot(R[0]-S[0],R[1]-S[1]),c=[(S[0]+R[0])/2+(S[1]-R[1])*.18,(S[1]+R[1])/2-(S[0]-R[0])*.18];const lift=Math.sin(Math.PI*e);
+    const p=bez(S,c,R,e);p[1]-=lift*Math.min(70,d*.22);
+    return{p,R,s:1+.75*lift-(g>=1?.15:0),sh:[S[0]+(R[0]-S[0])*e,S[1]+(R[1]-S[1])*e],shO:.35*(1-lift*.5),sw:g>=1?(f-.9)/.1:-1}}
+  if(ph[k].shot&&(k+1>=N||f<.3)){const a=ph[k].pos[String(ph[k].ball)];const R=rimOf(play,a);return{p:[...R],R,s:.85,sh:null,sw:-1}}return null}
+function shotArrow(play,B,op){if(!B.shot||oppBall(play))return"";const a=B.pos[String(B.ball)];if(!a)return"";const R=rimOf(play,a);const c=[(a[0]+R[0])/2+(a[1]-R[1])*.18,(a[1]+R[1])/2-(a[0]-R[0])*.18];const [s,e]=trimQ(a,c,R,18,14);
   return `<path d="M${s[0]},${s[1]} Q${c[0]},${c[1]} ${e[0]},${e[1]}" fill="none" stroke="#f08a3c" stroke-width="2.6" stroke-dasharray="2 6" stroke-linecap="round" opacity="${op}"/><circle cx="${R[0]}" cy="${R[1]}" r="17" fill="none" stroke="#f08a3c" stroke-width="2" opacity="${op*.85}"/><text x="${s[0]}" y="${s[1]-12}" text-anchor="middle" font-size="12" font-weight="800" fill="#f08a3c" font-family="Manrope,sans-serif" letter-spacing="1" opacity="${op}">SHOT</text>`}
 function halfCourtLines(){const L="var(--court-line)";return `<rect x="0" y="0" width="500" height="470" fill="none" stroke="${L}" stroke-width="2"/><rect x="190" y="0" width="120" height="190" fill="var(--court-paint)" stroke="${L}" stroke-width="2"/><path d="M190 70h-8M190 80h-8M190 110h-8M190 140h-8M310 70h8M310 80h8M310 110h8M310 140h8" stroke="${L}" stroke-width="2"/><path d="M190 190 A60 60 0 0 0 310 190" fill="none" stroke="${L}" stroke-width="2"/><path d="M190 190 A60 60 0 0 1 310 190" fill="none" stroke="${L}" stroke-width="2" stroke-dasharray="7 7"/><path d="M52.5 0 L52.5 52.5 A197.5 197.5 0 0 0 447.5 52.5 L447.5 0" fill="none" stroke="${L}" stroke-width="2"/><rect x="214" y="36" width="72" height="6" rx="1.5" fill="#eef2f7"/><rect x="246" y="42" width="8" height="5" fill="#c9d1db"/><circle cx="250" cy="55" r="10.5" fill="rgba(224,122,47,.12)" stroke="#e8752a" stroke-width="3.5"/><circle cx="250" cy="55" r="5.5" fill="none" stroke="rgba(255,255,255,.35)" stroke-width="1" stroke-dasharray="2 2"/><path d="M190 470 A60 60 0 0 1 310 470" fill="none" stroke="${L}" stroke-width="2"/>`}
 function courtSVG(full,def){
@@ -3179,7 +3181,7 @@ function paint(play,t,sel,seg,opts={}){
   svg.querySelectorAll(".opm").forEach(g=>{const p=oppAt(play,t,g.dataset.o);if(!p){g.style.display="none";return}g.style.display="";g.setAttribute("transform",`translate(${p[0]},${p[1]})`);const c=g.querySelectorAll("circle");const ring=c[c.length-1];ring.setAttribute("stroke",opts.highlight==="o"+g.dataset.o?"#e07a2f":"rgba(231,236,242,.8)")});
   const sb=shotBall(play,t);const bp=sb?sb.p:ballPos(play,t);const bl=$("#ball");if(bp){const off=sb?0:oppBall(play)?10:13;bl.style.display="";bl.setAttribute("transform",`translate(${bp[0]+off},${bp[1]-off})${sb?` scale(${sb.s.toFixed(3)})`:""}`)}else bl.style.display="none";
   const bs=$("#ballsh");if(bs){if(sb&&sb.sh){bs.style.display="";bs.setAttribute("cx",sb.sh[0]);bs.setAttribute("cy",sb.sh[1]+4);bs.setAttribute("opacity",sb.shO.toFixed(2))}else bs.style.display="none"}
-  const sw=$("#swish");if(sw){const R=rimOf(play);if(sb&&sb.sw>=0&&sb.sw<=1){sw.style.display="";sw.setAttribute("cx",R[0]);sw.setAttribute("cy",R[1]);sw.setAttribute("r",(11+sb.sw*16).toFixed(1));sw.setAttribute("opacity",(1-sb.sw).toFixed(2))}else sw.style.display="none"}
+  const sw=$("#swish");if(sw){const R=sb&&sb.R||rimOf(play);if(sb&&sb.sw>=0&&sb.sw<=1){sw.style.display="";sw.setAttribute("cx",R[0]);sw.setAttribute("cy",R[1]);sw.setAttribute("r",(11+sb.sw*16).toFixed(1));sw.setAttribute("opacity",(1-sb.sw).toFixed(2))}else sw.style.display="none"}
   $("#arrows").innerHTML=arrowsFor(play,seg,sel);
   const gh=$("#ghosts");gh.innerHTML=opts.ghostStep!=null&&opts.ghostStep>=0?["1","2","3","4","5"].map(id=>{const [x,y]=play.phases[opts.ghostStep].pos[id];return `<g opacity=".28"><circle cx="${x}" cy="${y}" r="15" fill="none" stroke="#c2b08a" stroke-width="2" stroke-dasharray="4 3"/><text x="${x}" y="${y+5}" text-anchor="middle" font-family="Barlow Condensed,sans-serif" font-weight="700" font-size="15" fill="#c2b08a">${pLabel(play,id)}</text></g>`}).join(""):"";
 }
@@ -4185,7 +4187,7 @@ function clipSheet(c,isNew){openSheet({title:isNew?"Add film clip":"Edit clip",f
     if(v.t&&!/^\d{1,2}(:\d{2}){1,2}$/.test(v.t))bad("t","Timestamp should look like 4:35 or 1:05:30");
     let url=(v.url||"").trim();if(url&&!/^[a-z][a-z0-9+.-]*:/i.test(url))url="https://"+url;
     if(url){let u=null;try{u=new URL(url)}catch(e){}if(!u||!/^https?:$/.test(u.protocol)||!u.hostname.includes("."))bad("url","That link doesn't look right. Paste the full web address.")}
-    rememberAuthor(v.author);const nc={...c,...v,url,author:v.author||c.author||user.cid};if(!isNew&&url!==(c.url||"")){delete nc.src;delete nc.thumb;delete nc.dur;if(c.reel&&!clipKey(url))nc.reel=false}return saveDoc("clips",isNew?uid("c"):c.id,nc)},del:isNew?null:["clip",c.id]})}
+    rememberAuthor(v.author);const nc={...c,...v,url,author:v.author||c.author||user.cid};if(!isNew&&url!==(c.url||"")){delete nc.src;delete nc.thumb;delete nc.dur;if(c.reel&&!clipKey(url)){nc.reel=false;nc.ord=1e6}}return saveDoc("clips",isNew?uid("c"):c.id,nc)},del:isNew?null:["clip",c.id]})}
 function glossSheet(coll,c){const calls=coll==="calls";const cats=calls?CALL_CATS:GLOSS_GROUPS;
   const value=c?{...c}:(!calls&&GLOSS_GROUPS.includes(glossGrp)?{cat:glossGrp}:{});
   openSheet({title:(c?"Edit ":"Add ")+(calls?"call":"term"),intro:c&&!calls&&!GLOSS_GROUPS.includes(c.cat)?`This term was filed under “${esc(c.cat||"none")}”. Pick one of the current groups.`:"",fields:[{key:"name",label:calls?"Call word":"Term",req:true,max:60},{key:"cat",label:calls?"Type":"Group",type:"select",options:cats,req:true},{key:"def",label:"What it means",type:"textarea",req:true,max:400}],value,saved:(calls?"Call":"Term")+(c?" saved":" added"),
