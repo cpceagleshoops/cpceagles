@@ -3521,6 +3521,10 @@ async function xpMark(on){const p=xpBase()||getPlay();if(!p||!isCoach()||!xpCan(
   stopPlayback();xp=null;pb.t=0;pb.sel=null;render();toastUndo(on?"Motions on. The play's steps are its Opening.":"Motions off. The play is as it was.",snaps)}
 /* Where a new motion starts: players finish the motion they are in first, so it is the last step of a pass's motion. The opening can be left at any step. */
 const xpFrom=()=>{const ph=xp.play.phases;return ph[xpIsOpen(ph)?xpAt():ph.length-1]};
+/* The step that leads into a motion: when its floor is where a step of the opening, or another motion, ends, watching it runs that step first, then the pass from where it ends. */
+function xpLead(base,rd){const f=rd.phases[0],same=a=>String(a.ball)===String(f.ball)&&IDS.every(i=>dist(a.pos[i],f.pos[i])<6),cp=o=>JSON.parse(JSON.stringify(o)),tag=o=>{const {opp:_o,ballAt:_b,shot:_s,...q}=cp(o);q.ball=String(q.ball);q.x={si:null,cut:null,src:"drawn"};return q};
+  if(same(base.phases[0]))return null;for(let k=1;k<base.phases.length;k++)if(same(base.phases[k]))return[tag(base.phases[k-1]),tag(base.phases[k])];
+  for(const r of xpReads(base))if(r.id!==rd.id&&r.phases.length>2&&same(r.phases[r.phases.length-1]))return[tag(r.phases[r.phases.length-2]),tag(r.phases[r.phases.length-1])];return null}
 const XP_ZONES=["Ball at the top","Ball on a wing","Ball in a corner","Ball inside","Ball somewhere else","Any passer"];
 function xpZone(rd){if(rd.any)return 5;const p=rd.phases[0].pos[String(rd.phases[0].ball)];const k=XP_SPOTS.findIndex(q=>dist(q.p,p)<XP_NEAR);return k===0?0:k>0&&k<3?1:k>2?2:xpInside(p)?3:4}
 function xpRules(play){const base=xpBase()||play;if(!xpCan(base))return"";const rds=xpReads(base);
@@ -4375,11 +4379,13 @@ const ACT={...GS_ACT,
   rdOn(){return xpMark(true)},
   rdOff(){return xpMark(false)},
   rdWatch(d){const base=xpBase()||getPlay();if(!base||!xpCan(base))return;const rd=xpReads(base).find(r=>r.id===d.id);if(!rd)return;stopPlayback();const {auto:_a,curve:_c,scrFor:_f,scrAng:_g,cap:_p,...f}=JSON.parse(JSON.stringify(rd.phases[0]));const st={...f,ball:String(f.ball),screens:[],x:{si:null,cut:null,src:"drawn"}},g=[st];
-    xp={id:base.id,play:{...base,phases:g},segs:[g],cur:0};pb.sel=null;pb.t=0;xpDraw();pbIntoView();xpPlay(xpSteps(base,st,String(rd.phases[1].ball),rd.spot||null))},
+    const lead=xpLead(base,rd);if(lead){g.length=0;g.push(lead[0],lead[1],...xpSteps(base,{...lead[1],screens:[]},String(rd.phases[1].ball),rd.spot||null))}
+    xp={id:base.id,play:{...base,phases:g},segs:[g],cur:0};pb.sel=null;pb.t=0;xpDraw();pbIntoView();if(!lead){xpPlay(xpSteps(base,st,String(rd.phases[1].ball),rd.spot||null));return}
+    if(RMo()){pb.t=g.length-1;syncViewer();flushRender();return}animate(xp.play,0,g.length-1,syncViewer,()=>{syncViewer();flushRender()})},
   rdEdit(d){if(!isCoach())return;const base=xpBase()||getPlay();if(!base||!xpCan(base))return;const rd=xpReads(base).find(r=>r.id===d.id);if(!rd)return;xpOpenRead(base,rd,JSON.parse(JSON.stringify(rd.phases)))},
   rdNew(){if(!isCoach())return;const base=xpBase()||getPlay();if(!base||!xpCan(base))return;stopPlayback();const {x:_x,cap:_c,auto:_a,shot:_s,...f}=xpFloor(xp&&xp.id===base.id?xpFrom():xpDrawn(base,0));f.ball=String(f.ball);xpOpenRead(base,null,[f,JSON.parse(JSON.stringify(f))],{cur:1,mode:"pass"});ed.read.any=false;render()},
   async rdSave(){if(!ed||!ed.read)return;endPreview();readEd();const r=ed.read,ph=cleanPhases(ed.play.phases);if(ph.length<3){toast("Add at least one step after the pass",true);return}if(String(ph[0].ball)===String(ph[1].ball)){toast("Step 2 has to be the pass. Go to step 2, tap Pass, then tap who catches it.",true);return}
-    const rd={id:r.id||uid("rd"),mirror:!!r.mirror,phases:ph,author:user.cid,ts:Date.now()};if(r.any)rd.any=true;if(r.spot)rd.spot=r.spot;await xpStore(l=>[...l.filter(x=>x.id!==rd.id),rd],"Motion saved")},
+    const rd={id:r.id||uid("rd"),mirror:!!r.mirror,phases:ph,author:user.cid,ts:Date.now()};if(r.any)rd.any=true;if(r.spot)rd.spot=r.spot;await xpStore(l=>[...l.filter(x=>x.id!==rd.id),rd],"Motion saved");if(!ed&&xpFresh())ACT.rdWatch({id:rd.id})},
   async rdDrop(){if(!ed||!ed.read||!ed.read.id)return;const id=ed.read.id,o=xpStock(ed.read.play,id);await xpStore(l=>[...l.filter(x=>x.id!==id),...(o?[JSON.parse(JSON.stringify(o))]:[])],o?"Back to the original motion":"Back to the automatic motion")},
   xpGo(d){if(!xp||!xp.segs[+d.i])return;stopPlayback();xpShow(+d.i);const ph=xp.play.phases,k=xpIsOpen(ph)?0:Math.max(0,xpSegPass(ph)-1);pb.t=k;xpDraw();if(RMo()){pb.t=ph.length-1;syncViewer();return}animate(xp.play,k,ph.length-1,syncViewer,syncViewer)},
   /* The read's other answer: the man with the ball shoots instead of passing. Undo takes it back like a pass. */
