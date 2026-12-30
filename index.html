@@ -3201,7 +3201,7 @@ function viewerSeg(play){const N=play.phases.length;if(N<2)return -1;if(pb.playi
 /* caption for the action whose arrows are drawn (step numbers match the builder) */
 function capFor(play,seg,t){const ph=play.phases||[];const N=ph.length;if(!N)return"";if(t<1e-6&&!pb.playing&&ph[0]&&ph[0].cap)return ph[0].cap;const i=seg>=0?seg+1:N-1;return(ph[i]&&ph[i].cap)||""}
 const firstOf=(all,side)=>{const g=playGroups(all.filter(x=>sideOf(x)===side),side);return g.length?g[0][1][0]:null};
-const getPlay=()=>{const all=shownPlays();const p=all.find(x=>x.id===curPlay);if(p&&(!pbSide||sideOf(p)===pbSide)){if(!ed&&(!xp||xp.id!==p.id)&&xpCan(p))xpOpen(p);return xp&&xp.id===p.id&&!ed?xp.play:p}return firstOf(all,pbSide||(p?sideOf(p):"offense"))};
+const getPlay=()=>{const all=shownPlays();const p=all.find(x=>x.id===curPlay);if(p&&(!pbSide||sideOf(p)===pbSide)){if(!ed&&(!xp||xp.id!==p.id)&&xpOn(p))xpOpen(p);return xp&&xp.id===p.id&&!ed?xp.play:p}return firstOf(all,pbSide||(p?sideOf(p):"offense"))};
 const PLAY='<svg width="14" height="14" viewBox="0 0 14 14"><path d="M3 1.5v11l9-5.5z" fill="currentColor"/></svg>';
 const PAUSE='<svg width="14" height="14" viewBox="0 0 14 14"><path d="M3 2h3v10H3zM8 2h3v10H8z" fill="currentColor"/></svg>';
 const REPLAY='<svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2.5 7a4.5 4.5 0 1 0 1.4-3.3"/><path d="M2 1.5v3h3"/></svg>';
@@ -3321,6 +3321,8 @@ function xpPush(g){xp.segs.length=xp.cur+1;xp.segs.push(g);while(xp.segs.length>
 const XP_SPOTS=[{n:"the top",p:[250,305]},{n:"the right wing",p:[430,210]},{n:"the left wing",p:[70,210]},{n:"the right corner",p:[462,32]},{n:"the left corner",p:[38,32]}];
 const XP_HOOP=[250,60];
 const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+/* A play is interactive only once it has motions (xpOn). A play with none, which is every play saved before motions existed, is shown, played and edited exactly as before. */
+const xpOn=p=>xpCan(p)&&(p.motion==="own"||xpReads(p).length>0);
 const xpCan=p=>!!p&&!isDefP(p)&&!isFull(p)&&(p.phases||[]).length>0&&p.phases.every(f=>f&&f.pos&&IDS.every(id=>okPt(f.pos[id]))&&IDS.includes(String(f.ball)));
 const xpOut=p=>p[1]<0||p[0]>=480||p[0]<=20;
 const xpRim=p=>!xpOut(p)&&dist(p,XP_HOOP)<75;
@@ -3419,7 +3421,7 @@ function xpRecap(n,n0,o1,o0){if(!n.auto)return;if(n.cap&&/ 5-out again:/.test(n.
   const off=Object.values(n0.scrFor||{});IDS.forEach(id=>{if(sc.includes(id)||(A!==C&&id===C)||dist(n0.pos[id],n.pos[id])<25)return;say.push(id+(off.includes(id)?" comes off the screen to ":" moves to ")+to(id)+".")});
   const c=say.join(" ").slice(0,140);if(c)n.cap=c;else delete n.cap}
 /* After a change to step ed.cur of a motion: carry it through the later steps. base = the steps before the change. */
-const edDep=()=>!!ed&&(!!ed.read||(!isDefP(ed.play)&&!isFull(ed.play)));
+const edDep=()=>!!ed&&(!!ed.read||xpOn(ed.play));
 function edFollow(base){if(!edDep()||!base)return;const p=ed.play.phases,c=ed.cur;if(c>0&&p[c].auto)xpRecap(p[c],p[c-1],base[c],base[c-1]);ed.play.phases=xpFollow(p.slice(0,c+1),base,c+1)}
 const edWas=()=>JSON.parse(ed.hist[ed.hist.length-1]).phases;
 function edFollowed(base,off=0){if(!edDep()||!base)return;const ch=[];ed.play.phases.forEach((f,i)=>{const b=base[i+off];if(i>ed.cur&&b&&(String(b.ball)!==String(f.ball)||IDS.some(id=>dist(b.pos[id],f.pos[id])>5)))ch.push(i+1)});if(ch.length)toast((ch.length>1?"Steps "+ch.slice(0,-1).join(", ")+" and "+ch[ch.length-1]:"Step "+ch[0])+" changed to follow")}
@@ -3512,7 +3514,8 @@ function xpSync(){if(!xp)return;const idle=xpIdle(),svg=$("#court"),ask=$("#xpas
 function xpRuleName(rd){const ph=rd.phases,B=String(ph[1].ball);if(String(ph[0].ball)===B)return"New motion";let pl=xpPlace(ph[1].pos[B]).replace(/^(at|on|in) /,"");
   if(rd.mirror)pl=pl.replace(/^the (right|left) (\w+)$/,(_,s,w)=>(/^[aeiou]/.test(w)?"an ":"a ")+w);
   return rd.spot?"Lead pass to "+pl:rd.any?"Ball to "+pl:"When "+xpPassName(ph)+(rd.mirror?", either side":"")}
-function xpRules(play){const base=xpBase()||play;if(!xpCan(base))return"";const rds=xpReads(base);if(!rds.length&&!isCoach())return"";
+function xpRules(play){const base=xpBase()||play;if(!xpCan(base))return"";const rds=xpReads(base);
+  if(!xpOn(base))return isCoach()?`<section class="rdlist" aria-label="Per spot motion"><button type="button" class="btn sm" data-act="rdNew">${PLUS} Add a motion</button><p class="small muted" style="margin:6px 0 0">Optional. Draw what everyone does after a pass. The play itself stays as it is.</p></section>`:"";
   const row=rd=>{const st=xpStock(base.id,rd.id),n=rd.phases.length-2;return `<li class="rdrow">${miniCourt({court:"half",phases:[rd.phases[1]]})}<div class="rdtxt"><b>${esc(xpRuleName(rd))}</b><span class="small muted">${plural(n,"step")} after the pass${rd.mirror?" · both sides":""}${rd.any?" · any passer":""}${st&&rd.author?" · changed":!st?" · added by a coach":""}</span></div><div class="rdbtns"><button type="button" class="btn sm" data-act="rdWatch" data-id="${esc(rd.id)}" aria-label="Watch: ${esc(xpRuleName(rd))}">Watch</button>${isCoach()?`<button type="button" class="btn sm" data-act="rdEdit" data-id="${esc(rd.id)}" aria-label="Edit: ${esc(xpRuleName(rd))}">Edit</button>`:""}</div></li>`};
   const open=`<li class="rdrow">${miniCourt({court:"half",phases:[base.phases[0]]})}<div class="rdtxt"><b>Opening</b><span class="small muted">${plural(base.phases.length,"step")} from the starting floor</span></div><div class="rdbtns">${base.phases.length>1?'<button type="button" class="btn sm" data-act="rdOpen" aria-label="Watch the opening">Watch</button>':""}${isCoach()?`<button type="button" class="btn sm" data-act="editPlay" data-part="open" data-id="${esc(base.id)}" aria-label="Edit the opening">Edit</button>`:""}</div></li>`;
   return `<section class="rdlist" aria-label="Per spot motion"><div class="spread" style="align-items:center"><h3>Per spot motion</h3>${isCoach()?'<button type="button" class="btn sm" data-act="rdNew">'+PLUS+" Add a motion</button>":""}</div>
@@ -3520,7 +3523,7 @@ function xpRules(play){const base=xpBase()||play;if(!xpCan(base))return"";const 
 function xpOpenRead(base,rd,seg,o={}){stopPlayback();xp=null;ed={read:{play:base.id,k:1,at:0,id:rd?rd.id:null,mine:!!(rd&&rd.author),any:rd?!!rd.any:true,spot:rd&&rd.spot||null,mirror:rd?!!rd.mirror:true,was:JSON.parse(JSON.stringify(seg))},play:{name:base.name,side:"offense",cat:base.cat,court:"half",roles:{},phases:seg},cur:Math.min(2,seg.length-1),mode:"move",isNew:false,id:null,hist:[],rolesOpen:false,scrPick:null,...o};render();window.scrollTo({top:0})}
 /* ================= Playbook views ================= */
 function playbookView(){
-  if(xp&&((ed&&!ed.read)||xp.id!==curPlay||!xpCan(xpBase())))xp=null;
+  if(xp&&((ed&&!ed.read)||xp.id!==curPlay||!xpOn(xpBase())))xp=null;
   const all=shownPlays();{const c=all.find(p=>p.id===curPlay);if(!pbSide)pbSide=c?sideOf(c):"offense"}
   const gp=getPlay();curPlay=gp?gp.id:null;
   const bySide={offense:all.filter(p=>!isDefP(p)),defense:all.filter(isDefP)};
@@ -3818,7 +3821,7 @@ function builderHint(){
   return `<b>Screens in step ${ed.cur+1}.</b> Drag a player to where he sets the screen. Then drag the gold dot to aim it (double-tap the dot to reset). Tap a screener to remove his screen.${sc.length?" Screening now: "+sc.join(", ")+".":""}`;
 }
 /* On a play made of motions, Edit play is the play's details only and its opening is edited from the Opening row (ed.part = "info" | "open"). New plays, defense and full-court plays keep the whole builder. */
-const edPart=()=>ed&&ed.part&&!ed.read&&!ed.isNew&&!isDefP(ed.play)&&!isFull(ed.play)?ed.part:null;
+const edPart=()=>ed&&ed.part&&!ed.read&&!ed.isNew&&xpOn(ed.play)?ed.part:null;
 function builderView(){
   const p=ed.play;const N=p.phases.length;const sd=sideOf(p);const dv=sd==="defense";const part=edPart();if(p.cat==="Half court")p.cat=normCat(p.cat);const cats=CATS[sd].slice();if(p.cat&&!cats.includes(p.cat))cats.push(p.cat);const cap=(p.phases[ed.cur]||{}).cap||"";
   const pv=ed.previewing?`<div class="pvbar" role="group" aria-label="Preview controls"><button class="btn gold icon" type="button" id="edpvplay" data-act="edPvPlay" aria-label="Play or pause">${PLAY}</button><button class="btn sm" type="button" data-act="edPvStop">Back to editing</button></div>`:"";
