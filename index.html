@@ -3505,7 +3505,7 @@ function xpPanel(play){if(!xp)return"";
 function xpSync(){if(!xp)return;const idle=xpIdle(),svg=$("#court"),ask=$("#xpask");if(!svg||!ask)return;const i=xpAt(),st=xp.play.phases[i];svg.classList.toggle("xp-pick",idle);
   svg.querySelectorAll(".pl").forEach(g=>g.classList.toggle("xp-ball",g.dataset.p===String(st.ball)));
   const t=idle?xpPrompt():"Watch how everyone moves. Tap the court to speed it up.";if(ask.dataset.t!==t){ask.dataset.t=t;ask.innerHTML=t}
-  const base=xpBase();{const rf=$("#rdfrom");if(rf)rf.textContent="Add a motion starts from the floor on the court: "+st.ball+" has the ball "+xpPlace(st.pos[st.ball])+"."}
+  const base=xpBase();{const rf=$("#rdfrom");if(rf){const f=xpFrom();rf.textContent="Add a motion starts "+(f===st?"from the floor on the court":"after this motion finishes")+": "+f.ball+" has the ball "+xpPlace(f.pos[f.ball])+"."}}
   const eb=$("#xpedit");if(eb)eb.hidden=!(isCoach()&&idle&&xpChoice()>0);
   const sb=$("#xpshoot");if(sb)sb.hidden=!(idle&&!st.shot);
   const src=$("#xpsrc");if(src)src.textContent=st.shot?"":st.x&&st.x.src==="none"?"No motion for this pass yet, so only the ball moves."+(isCoach()?" Tap Change this motion to add one.":""):st.x&&st.x.src==="coach"?(xpStock(xp.id,st.x.rd)&&!((base.reads||[]).find(r=>r.id===st.x.rd)||{}).author?"This play's motion.":"Your team's motion, drawn by a coach."):st.x&&st.x.src==="rules"?"Off the drawn play: movement follows general motion rules.":"On the play as drawn."}
@@ -3519,6 +3519,8 @@ const xpCanOff=b=>b.motion==="own"&&!xpReads(b).length&&(DEFMAP.plays[b.id]||{})
 async function xpMark(on){const p=xpBase()||getPlay();if(!p||!isCoach()||!xpCan(p)||(on?xpOn(p):!xpCanOff(p)))return;const {id:_i,...obj}=JSON.parse(JSON.stringify(get("plays",p.id)));if(on)obj.motion="own";else delete obj.motion;delete obj.hide;if(isHidden(p))obj.draft=true;obj.side=sideOf(p);
   let snaps;recording=[];try{await saveDoc("plays",p.id,obj);snaps=recording}catch(e){toast(e.message||"Couldn't save",true);return}finally{recording=null}
   stopPlayback();xp=null;pb.t=0;pb.sel=null;render();toastUndo(on?"Motions on. The play's steps are its Opening.":"Motions off. The play is as it was.",snaps)}
+/* Where a new motion starts: players finish the motion they are in first, so it is the last step of a pass's motion. The opening can be left at any step. */
+const xpFrom=()=>{const ph=xp.play.phases;return ph[xpIsOpen(ph)?xpAt():ph.length-1]};
 const XP_ZONES=["Ball at the top","Ball on a wing","Ball in a corner","Ball inside","Ball somewhere else","Any passer"];
 function xpZone(rd){if(rd.any)return 5;const p=rd.phases[0].pos[String(rd.phases[0].ball)];const k=XP_SPOTS.findIndex(q=>dist(q.p,p)<XP_NEAR);return k===0?0:k>0&&k<3?1:k>2?2:xpInside(p)?3:4}
 function xpRules(play){const base=xpBase()||play;if(!xpCan(base))return"";const rds=xpReads(base);
@@ -4375,7 +4377,7 @@ const ACT={...GS_ACT,
   rdWatch(d){const base=xpBase()||getPlay();if(!base||!xpCan(base))return;const rd=xpReads(base).find(r=>r.id===d.id);if(!rd)return;stopPlayback();const {auto:_a,curve:_c,scrFor:_f,scrAng:_g,cap:_p,...f}=JSON.parse(JSON.stringify(rd.phases[0]));const st={...f,ball:String(f.ball),screens:[],x:{si:null,cut:null,src:"drawn"}},g=[st];
     xp={id:base.id,play:{...base,phases:g},segs:[g],cur:0};pb.sel=null;pb.t=0;xpDraw();pbIntoView();xpPlay(xpSteps(base,st,String(rd.phases[1].ball),rd.spot||null))},
   rdEdit(d){if(!isCoach())return;const base=xpBase()||getPlay();if(!base||!xpCan(base))return;const rd=xpReads(base).find(r=>r.id===d.id);if(!rd)return;xpOpenRead(base,rd,JSON.parse(JSON.stringify(rd.phases)))},
-  rdNew(){if(!isCoach())return;const base=xpBase()||getPlay();if(!base||!xpCan(base))return;stopPlayback();const {x:_x,cap:_c,auto:_a,shot:_s,...f}=xpFloor(xp&&xp.id===base.id?xp.play.phases[xpAt()]:xpDrawn(base,0));f.ball=String(f.ball);xpOpenRead(base,null,[f,JSON.parse(JSON.stringify(f))],{cur:1,mode:"pass"});ed.read.any=false;render()},
+  rdNew(){if(!isCoach())return;const base=xpBase()||getPlay();if(!base||!xpCan(base))return;stopPlayback();const {x:_x,cap:_c,auto:_a,shot:_s,...f}=xpFloor(xp&&xp.id===base.id?xpFrom():xpDrawn(base,0));f.ball=String(f.ball);xpOpenRead(base,null,[f,JSON.parse(JSON.stringify(f))],{cur:1,mode:"pass"});ed.read.any=false;render()},
   async rdSave(){if(!ed||!ed.read)return;endPreview();readEd();const r=ed.read,ph=cleanPhases(ed.play.phases);if(ph.length<3){toast("Add at least one step after the pass",true);return}if(String(ph[0].ball)===String(ph[1].ball)){toast("Step 2 has to be the pass. Go to step 2, tap Pass, then tap who catches it.",true);return}
     const rd={id:r.id||uid("rd"),mirror:!!r.mirror,phases:ph,author:user.cid,ts:Date.now()};if(r.any)rd.any=true;if(r.spot)rd.spot=r.spot;await xpStore(l=>[...l.filter(x=>x.id!==rd.id),rd],"Motion saved")},
   async rdDrop(){if(!ed||!ed.read||!ed.read.id)return;const id=ed.read.id,o=xpStock(ed.read.play,id);await xpStore(l=>[...l.filter(x=>x.id!==id),...(o?[JSON.parse(JSON.stringify(o))]:[])],o?"Back to the original motion":"Back to the automatic motion")},
