@@ -458,7 +458,27 @@ html.holiday body{background:radial-gradient(900px 420px at 85% -120px,rgba(63,1
 html.holiday .rail{border-right:0;background:repeating-linear-gradient(-45deg,#d23a43 0 6px,#f6f1ea 6px 12px) right/5px 100% no-repeat,linear-gradient(180deg,#0f1c2e,#0b1624)}
 html.holiday .topbar{border-bottom:0}
 html.holiday .topbar::after{content:"";position:absolute;left:0;right:0;bottom:-4px;height:4px;background:repeating-linear-gradient(-45deg,#d23a43 0 6px,#f6f1ea 6px 12px)}
-@media print{#xmasSnow,#xmasLights,.mk .hat,.holinote,.topbar::after{display:none!important}}
+@media print{#xmasSnow,#xmasLights,.mk .hat,.holinote,.topbar::after,#nyFx{display:none!important}}
+/* New Year (Dec 28 - Jan 4): champagne gold + silver, confetti, party hat, countdown */
+html.newyear{--gold:#e0b84f;--accent:#e0b84f;--gold-2:#cfd8e3;--gold-ink:#fff1c9;--accent-text:#f3d27a;--gold-bg:rgba(224,184,79,.16);--court-line:rgba(224,184,79,.5)}
+html.newyear .btn.gold{color:#1a1406}
+html.newyear .btn.gold:hover{background:#cfa63d;border-color:#cfa63d}
+html.newyear body{background:radial-gradient(900px 420px at 85% -120px,rgba(224,184,79,.13),transparent 60%),radial-gradient(700px 380px at 10% 110%,rgba(207,216,227,.08),transparent 60%),var(--bg);background-attachment:fixed}
+html.newyear .rail{border-right:0;background:linear-gradient(180deg,#e0b84f,#fff3cf 30%,#cfd8e3 55%,#e0b84f 80%,#fff3cf) right/3px 100% no-repeat,linear-gradient(180deg,#0f1c2e,#0b1624)}
+html.newyear .topbar{border-bottom:0}
+html.newyear .topbar::after{content:"";position:absolute;left:0;right:0;bottom:-3px;height:3px;background:linear-gradient(90deg,#e0b84f,#fff3cf,#cfd8e3,#e0b84f,#fff3cf,#e0b84f);background-size:200% 100%;animation:nyShine 6s linear infinite}
+@keyframes nyShine{to{background-position:-200% 0}}
+html.newyear #xmasLights::before{border-bottom-color:rgba(224,184,79,.55)}
+html.newyear #xmasLights i{width:5px;height:5px;border-radius:50%;top:5px}
+html.newyear #xmasLights i::before{display:none}
+html.newyear .holinote{background:linear-gradient(100deg,rgba(224,184,79,.18),rgba(207,216,227,.10));cursor:pointer;user-select:none;-webkit-user-select:none}
+html.newyear .holinote:active{transform:scale(.99)}
+html.newyear .holinote .nyyr{font-variant-numeric:tabular-nums;letter-spacing:.04em}
+html.newyear .holinote .nyhint{font-size:12px;color:var(--muted);margin-left:2px}
+.mk .phat{position:absolute;width:44%;left:22%;top:-36%;transform:rotate(-10deg);filter:drop-shadow(0 1px 1px rgba(0,0,0,.35));pointer-events:none}
+#nyFx{position:fixed;inset:0;z-index:70;pointer-events:none}
+.orn .disco{transform-origin:40px 0;animation:swing 1.6s ease-in-out infinite alternate}
+.orn .glint{animation:twinkle 1.2s ease-in-out infinite}
 
 @media (max-width:1080px){.stage{grid-template-columns:1fr}.g4{grid-template-columns:repeat(2,minmax(0,1fr))}.g3{grid-template-columns:repeat(2,minmax(0,1fr))}.kv{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:820px){
@@ -1880,21 +1900,43 @@ const IC={
 const LABEL={home:"Home",tracker:"Game Tracker",schedule:"Game schedule",calendar:"Calendar",roster:"Roster",stats:"Stats",analytics:"Analytics",scouting:"Scouting",league:"Standings",playbook:"Playbook",glossary:"Basketball glossary",admin:"Staff & changes",more:"More"};
 const ico=k=>`<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[k]}</svg>`;
 /* Holiday mode: on from Dec 1 to Dec 31, off by itself on Jan 1. Snow, string lights, a Santa hat on the eagle. */
-const HOLIDAY=(()=>{const d=new Date();return d.getMonth()===11})();
+// Seasonal theme by Pacific date: Christmas Dec 1-27, New Year Dec 28 - Jan 4, then off.
+const PT_NOW=()=>{const f=new Intl.DateTimeFormat("en-US",{timeZone:"America/Los_Angeles",year:"numeric",month:"numeric",day:"numeric",hour:"numeric",minute:"numeric",second:"numeric",hourCycle:"h23"}).formatToParts(new Date());const g=t=>+f.find(x=>x.type===t).value;return{y:g("year"),m:g("month"),d:g("day"),h:g("hour"),mi:g("minute"),s:g("second")}};
+const THEME=(()=>{const n=PT_NOW();if(n.m===12&&n.d<=27)return"xmas";if((n.m===12&&n.d>=28)||(n.m===1&&n.d<=4))return"newyear";return""})();
+const HOLIDAY=!!THEME;
 const HAT=`<svg class="hat" viewBox="0 0 64 48" aria-hidden="true"><path d="M8 38 C14 18 30 4 46 8 C54 10 58 18 56 28 C52 22 46 20 40 22 C30 26 22 32 18 40 Z" fill="#d42a2a"/><path d="M8 38 C14 18 30 4 46 8" fill="none" stroke="#ff6b6b" stroke-width="2" opacity=".45"/><rect x="4" y="34" width="36" height="10" rx="5" transform="rotate(-14 22 39)" fill="#fff"/><circle cx="56" cy="30" r="6" fill="#fff"/></svg>`;
-if(HOLIDAY)document.documentElement.classList.add("holiday");
-const MARK=(w=36)=>`<span class="mk" style="position:relative;display:block;flex:none;width:${w}px;height:${w}px"><img src="logo.png" width="${w}" height="${w}" alt="" aria-hidden="true" style="display:block;object-fit:contain">${HOLIDAY?HAT:""}</span>`;
-const ORNAMENT=`<div class="orn" aria-hidden="true"><svg viewBox="0 0 80 120" width="80" height="120"><line x1="40" y1="0" x2="40" y2="34" stroke="#c2b08a" stroke-width="1.5"/><rect x="33" y="32" width="14" height="10" rx="2" fill="#c2b08a"/><circle cx="40" cy="30" r="4" fill="none" stroke="#c2b08a" stroke-width="1.5"/><circle cx="40" cy="74" r="32" fill="#e07a2c"/><circle cx="40" cy="74" r="32" fill="url(#og)"/><path d="M8 74 H72 M40 42 V106 M17 52 C30 64 30 84 17 96 M63 52 C50 64 50 84 63 96" fill="none" stroke="#3a1f0d" stroke-width="2.2"/><ellipse cx="29" cy="58" rx="7" ry="4" fill="#fff" opacity=".35" transform="rotate(-30 29 58)"/><defs><radialGradient id="og" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#fff" stop-opacity=".18"/><stop offset="1" stop-color="#000" stop-opacity=".25"/></radialGradient></defs></svg></div>`;
+if(THEME==="xmas")document.documentElement.classList.add("holiday");if(THEME==="newyear")document.documentElement.classList.add("newyear");
+const PHAT=`<svg class="phat" viewBox="0 0 40 52" aria-hidden="true"><defs><clipPath id="phc"><path d="M20 4 L36 46 H4 Z"/></clipPath></defs><path d="M20 4 L36 46 H4 Z" fill="#1d3a6b"/><g clip-path="url(#phc)" stroke="#e0b84f" stroke-width="4"><path d="M-4 22 L44 34"/><path d="M-4 34 L44 46"/></g><circle cx="11" cy="20" r="1.6" fill="#fff"/><circle cx="26" cy="30" r="1.6" fill="#fff"/><circle cx="16" cy="38" r="1.4" fill="#cfd8e3"/><rect x="2" y="44" width="36" height="6" rx="3" fill="#e0b84f"/><circle cx="20" cy="4" r="4.5" fill="#fff3cf"/><path d="M20 4 l-5 -3 M20 4 l5 -3 M20 4 l0 -4" stroke="#e0b84f" stroke-width="1.6" stroke-linecap="round"/></svg>`;
+const MARK=(w=36)=>`<span class="mk" style="position:relative;display:block;flex:none;width:${w}px;height:${w}px"><img src="logo.png" width="${w}" height="${w}" alt="" aria-hidden="true" style="display:block;object-fit:contain">${THEME==="xmas"?HAT:THEME==="newyear"?PHAT:""}</span>`;
+const DISCO=`<div class="orn" aria-hidden="true"><svg viewBox="0 0 80 120" width="80" height="120"><g class="disco"><line x1="40" y1="0" x2="40" y2="40" stroke="#cfd8e3" stroke-width="1.5"/><defs><clipPath id="dbc"><circle cx="40" cy="74" r="30"/></clipPath><radialGradient id="dbg" cx=".35" cy=".3" r=".85"><stop offset="0" stop-color="#ffffff"/><stop offset=".45" stop-color="#cfd8e3"/><stop offset="1" stop-color="#5d6b80"/></radialGradient></defs><circle cx="40" cy="74" r="30" fill="url(#dbg)"/><g clip-path="url(#dbc)" stroke="#33415a" stroke-width="1" opacity=".55">${[50,58,66,74,82,90,98].map(y=>`<line x1="0" y1="${y}" x2="80" y2="${y}"/>`).join("")}${[16,24,32,40,48,56,64].map(x=>`<path d="M${x} 40 Q${x+(x-40)*.35} 74 ${x} 108" fill="none"/>`).join("")}</g><rect x="22" y="58" width="7" height="6" fill="#fff" opacity=".9"/><rect x="34" y="66" width="7" height="6" fill="#e0b84f" opacity=".8"/><g class="glint" fill="#fff3cf"><path d="M62 52 l2 6 6 2 -6 2 -2 6 -2 -6 -6 -2 6 -2z"/></g></g></svg></div>`;
+const ORNAMENT=`<div class="orn\" aria-hidden="true"><svg viewBox="0 0 80 120" width="80" height="120"><line x1="40" y1="0" x2="40" y2="34" stroke="#c2b08a" stroke-width="1.5"/><rect x="33" y="32" width="14" height="10" rx="2" fill="#c2b08a"/><circle cx="40" cy="30" r="4" fill="none" stroke="#c2b08a" stroke-width="1.5"/><circle cx="40" cy="74" r="32" fill="#e07a2c"/><circle cx="40" cy="74" r="32" fill="url(#og)"/><path d="M8 74 H72 M40 42 V106 M17 52 C30 64 30 84 17 96 M63 52 C50 64 50 84 63 96" fill="none" stroke="#3a1f0d" stroke-width="2.2"/><ellipse cx="29" cy="58" rx="7" ry="4" fill="#fff" opacity=".35" transform="rotate(-30 29 58)"/><defs><radialGradient id="og" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#fff" stop-opacity=".18"/><stop offset="1" stop-color="#000" stop-opacity=".25"/></radialGradient></defs></svg></div>`;
 function holidayFx(){if(document.getElementById("xmasLights"))return;
-  const L=document.createElement("div");L.id="xmasLights";L.setAttribute("aria-hidden","true");const C=["#ff4d4d","#3ddc84","#ffd34d","#4da3ff","#ff8ad8"];
+  const L=document.createElement("div");L.id="xmasLights";L.setAttribute("aria-hidden","true");const C=THEME==="newyear"?["#e0b84f","#fff3cf","#cfd8e3","#ffffff"]:["#ff4d4d","#3ddc84","#ffd34d","#4da3ff","#ff8ad8"];
   const n=Math.max(12,Math.round(innerWidth/34));L.innerHTML=Array.from({length:n},(_,k)=>`<i style="--c:${C[k%C.length]};--d:${((k*0.37)%2.4).toFixed(2)}s"></i>`).join("");document.body.appendChild(L);
   if(matchMedia("(prefers-reduced-motion: reduce)").matches)return;
   const cv=document.createElement("canvas");cv.id="xmasSnow";cv.setAttribute("aria-hidden","true");document.body.appendChild(cv);const x=cv.getContext("2d");let W,H,F=[],dpr=Math.min(2,devicePixelRatio||1);
-  const size=()=>{W=innerWidth;H=innerHeight;cv.width=W*dpr;cv.height=H*dpr;x.setTransform(dpr,0,0,dpr,0,0);const want=Math.round(Math.min(90,W*H/16000));while(F.length<want)F.push(flake(true));F.length=want};
-  const flake=(any)=>({x:Math.random()*W,y:any?Math.random()*H:-8,r:.8+Math.random()*2.2,s:.25+Math.random()*.7,w:Math.random()*6.28,a:.35+Math.random()*.5});
+  const size=()=>{W=innerWidth;H=innerHeight;cv.width=W*dpr;cv.height=H*dpr;x.setTransform(dpr,0,0,dpr,0,0);const want=Math.round(Math.min(THEME==="newyear"?55:90,W*H/(THEME==="newyear"?24000:16000)));while(F.length<want)F.push(flake(true));F.length=want};
+  const NY=THEME==="newyear",CC=["#e0b84f","#fff3cf","#cfd8e3","#ffffff","#7aa7ff"];
+  const flake=(any)=>({x:Math.random()*W,y:any?Math.random()*H:-8,r:.8+Math.random()*2.2,s:(NY?.35:.25)+Math.random()*.7,w:Math.random()*6.28,a:.35+Math.random()*.5,rot:Math.random()*6.28,vr:(Math.random()-.5)*.08,c:CC[(Math.random()*CC.length)|0]});
   addEventListener("resize",size);size();let last=0;
-  const tick=t=>{const dt=Math.min(50,t-last||16)/16;last=t;if(!document.hidden){x.clearRect(0,0,W,H);for(const f of F){f.y+=f.s*dt;f.w+=.01*dt;f.x+=Math.sin(f.w)*.3*dt;if(f.y>H+8)Object.assign(f,flake(false));x.globalAlpha=f.a;x.beginPath();x.arc(f.x,f.y,f.r,0,6.283);x.fillStyle="#fff";x.fill()}}requestAnimationFrame(tick)};requestAnimationFrame(tick)}
+  const tick=t=>{const dt=Math.min(50,t-last||16)/16;last=t;if(!document.hidden){x.clearRect(0,0,W,H);for(const f of F){f.y+=f.s*dt;f.w+=.01*dt;f.x+=Math.sin(f.w)*.3*dt;if(f.y>H+8)Object.assign(f,flake(false));x.globalAlpha=f.a;if(NY){f.rot+=f.vr*dt;x.save();x.translate(f.x,f.y);x.rotate(f.rot);x.fillStyle=f.c;x.fillRect(-f.r*1.3,-f.r*.55,f.r*2.6,f.r*1.1*Math.abs(Math.cos(f.w*3)));x.restore()}else{x.beginPath();x.arc(f.x,f.y,f.r,0,6.283);x.fillStyle="#fff";x.fill()}}}requestAnimationFrame(tick)};requestAnimationFrame(tick)}
 if(HOLIDAY)setTimeout(holidayFx,0);
+/* Fireworks: tap the Happy New Year note, and once automatically at midnight Pacific. */
+function nyFireworks(n=5){if(matchMedia("(prefers-reduced-motion: reduce)").matches)return;let cv=document.getElementById("nyFx");if(!cv){cv=document.createElement("canvas");cv.id="nyFx";cv.setAttribute("aria-hidden","true");document.body.appendChild(cv)}
+  const x=cv.getContext("2d"),dpr=Math.min(2,devicePixelRatio||1),W=innerWidth,H=innerHeight;cv.width=W*dpr;cv.height=H*dpr;x.setTransform(dpr,0,0,dpr,0,0);
+  const C=["#e0b84f","#fff3cf","#cfd8e3","#ffffff","#7aa7ff","#ff9f6b"];const P=[];let fired=0,t0=performance.now();
+  const burst=()=>{const cx=W*(.15+Math.random()*.7),cy=H*(.12+Math.random()*.35),c=C[(Math.random()*C.length)|0],c2=C[(Math.random()*C.length)|0],k=46+((Math.random()*20)|0);for(let i=0;i<k;i++){const a=i/k*6.283,v=2+Math.random()*2.6;P.push({x:cx,y:cy,vx:Math.cos(a)*v,vy:Math.sin(a)*v,l:1,c:i%3?c:c2})}};
+  const step=t=>{if(fired<n&&t-t0>fired*420){burst();fired++}x.globalCompositeOperation="destination-out";x.fillStyle="rgba(0,0,0,.22)";x.fillRect(0,0,W,H);x.globalCompositeOperation="lighter";
+    for(const p of P){p.vx*=.975;p.vy=p.vy*.975+.045;p.x+=p.vx;p.y+=p.vy;p.l-=.0125;if(p.l>0){x.globalAlpha=p.l;x.fillStyle=p.c;x.beginPath();x.arc(p.x,p.y,1.8,0,6.283);x.fill()}}
+    for(let i=P.length-1;i>=0;i--)if(P[i].l<=0)P.splice(i,1);
+    if(P.length||fired<n)requestAnimationFrame(step);else cv.remove()};requestAnimationFrame(step)}
+function nyCountdown(){const n=PT_NOW();if(n.m!==12)return null;const left=(23-n.h)*3600+(59-n.mi)*60+(60-n.s);return left}
+if(THEME==="newyear"){document.addEventListener("click",e=>{if(e.target.closest(".holinote"))nyFireworks(4)});document.addEventListener("keydown",e=>{if((e.key==="Enter"||e.key===" ")&&e.target.closest&&e.target.closest(".holinote")){e.preventDefault();nyFireworks(4)}});
+  let wasCounting=nyCountdown()!=null;
+  setInterval(()=>{const el=document.querySelector(".holinote .holipill");const left=nyCountdown();
+    if(wasCounting&&left==null){wasCounting=false;nyFireworks(9);const b=document.querySelector(".holinote");if(b)b.outerHTML=holidayNote()}
+    if(el&&left!=null){const h=Math.floor(left/3600),m=Math.floor(left%3600/60),sx=left%60;el.textContent=h>=1?`${h}h ${String(m).padStart(2,"0")}m to ${PT_NOW().y+1}`:`${m}:${String(sx).padStart(2,"0")} to ${PT_NOW().y+1}`}},1000);
+  try{const k="ny-fx-"+PT_NOW().y;if(PT_NOW().m===1&&!localStorage.getItem(k)){localStorage.setItem(k,"1");setTimeout(()=>nyFireworks(6),900)}}catch(e){}}
 const openSet=new Set(["keys","players-know","play-roles","play-notes","game-scout","their-sched"]);
 function panel(id,title,summary,body,cls=""){return `<details class="panel ${cls}" data-panel="${id}" ${openSet.has(id)?"open":""}><summary>${CHEV}<h2>${title}</h2><span class="sum">${summary||""}</span></summary><div class="pbody">${body}</div></details>`}
 const ebtn=(act,attrs="",label="Edit")=>isCoach()?`<button class="btn sm edit" data-act="${act}" ${attrs}>${PEN}${label}</button>`:"";
@@ -1912,7 +1954,7 @@ function railSlim(){const v=LS.get(RAIL_KEY);if(v==="slim")return true;if(v==="f
 window.addEventListener("resize",()=>{clearTimeout(railSlim._t);railSlim._t=setTimeout(()=>{if(!user)return;const v=railSlim();if(document.documentElement.classList.contains("rail-slim")!==v)requestRender()},150)});
 function render(){document.documentElement.classList.toggle("rail-slim",railSlim());
   refreshToday();pendingRender=false;const app=$("#app");const ae_=document.activeElement;const keepTa=ae_&&ae_.id==="gstext"?{id:ae_.id,s:ae_.selectionStart,e:ae_.selectionEnd}:null;
-  const msgScreen=(msg,btns)=>`<div class="login"><div class="loginbox" style="text-align:center">${HOLIDAY&&/^Loading/.test(msg)?ORNAMENT:MARK(84)}<p class="lead" style="margin-top:16px" role="status">${msg}</p>${btns?`<div class="row" style="justify-content:center;gap:10px;margin-top:16px">${btns}</div>`:""}</div></div>`;
+  const msgScreen=(msg,btns)=>`<div class="login"><div class="loginbox" style="text-align:center">${THEME&&/^Loading/.test(msg)?(THEME=="newyear"?DISCO:ORNAMENT):MARK(84)}<p class="lead" style="margin-top:16px" role="status">${msg}</p>${btns?`<div class="row" style="justify-content:center;gap:10px;margin-top:16px">${btns}</div>`:""}</div></div>`;
   if(SB_FATAL){app.innerHTML=msgScreen("Couldn't load the team site. Check your connection and refresh.",`<button class="btn gold" data-act="sbReload">Refresh</button>`);return}
   if(SB&&sbBooting){app.innerHTML=msgScreen("Loading The Nest…");return}
   if(SB&&sbRecovery){app.innerHTML=loginView();bindLogin();return}
@@ -2220,7 +2262,11 @@ function pastTalksHTML(){const L=pastTalks();if(!L.length)return '<p class="mute
 /* ================= Home ================= */
 function admReqNotice(){if(!isAdmin())return"";if(ADM.reqs===null){if(!ADM.reqsBusy)setTimeout(admLoadReqs,0);return""}const n=ADM.reqs.length;if(!n)return"";
   return `<div class="tip" role="note"><span class="grow"><b>${n===1?"1 coach is":n+" coaches are"} waiting for approval.</b></span><button class="btn sm" data-act="admGoReqs">Review</button></div>`}
-function holidayNote(){if(!HOLIDAY)return"";const d=new Date(),day=d.getDate();
+function holidayNote(){if(!HOLIDAY)return"";
+  if(THEME==="newyear"){const n=PT_NOW(),left=nyCountdown();const yr=n.m===12?n.y+1:n.y;
+    const pill=left!=null?(left>=3600?`${Math.floor(left/3600)}h ${String(Math.floor(left%3600/60)).padStart(2,"0")}m to ${yr}`:`${Math.floor(left/60)}:${String(left%60).padStart(2,"0")} to ${yr}`):`Welcome to <span class="nyyr">${yr}</span>`;
+    return `<div class="holinote" role="button" tabindex="0" aria-label="Happy New Year. Tap for fireworks"><span aria-hidden="true">🎆</span><b>HAPPY NEW YEAR</b><span class="nyhint" aria-hidden="true">Tap for fireworks</span><span class="holipill num">${pill}</span></div>`}
+  const d=new Date(),day=d.getDate();
   const pill=day<25?(25-day===1?"1 day to go":(25-day)+" days to go"):day===25?"Today!":"Happy New Year";
   return `<div class="holinote" role="note"><span aria-hidden="true">🎄</span><b>MERRY CHRISTMAS</b><span class="holipill num">${pill}</span></div>`}
 function homeView(){return admReqNotice()+holidayNote()+`<div class="homewrap">${homeView0()}</div>`}
